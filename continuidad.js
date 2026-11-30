@@ -273,3 +273,39 @@
      lo que cualquiera espera. Volver al menú ya no reanuda, por el candado. */
   location.href = d.url;
 })();
+
+/* ============================================================
+   La sesión del día — 30-nov-2026 (v325, plan del login · Fase 2)
+   ============================================================
+   La sesión vence a las 23:00 de México (cfg.vence) y el SERVIDOR deja de
+   aceptar su llave a esa hora. Sin esto, una pantalla abierta a las 23:00
+   seguiría pintando lo que ya tenía y fallaría callada al guardar.
+
+   Vive aquí porque este archivo lo cargan TODAS las pantallas (tablero,
+   Captura, Comisiones, Admin, Horarios y el menú): una sola revisión.
+
+   · Solo actúa si HAY sesión del tablero (hes1217_store). Si no la hay, la
+     pantalla decide sola (Horarios tiene su propio login).
+   · Una sesión sin `vence` es de antes del PIN personal: también se pide.
+   · En el menú (index.html) no redirige: allí `init()` ya pide el PIN.
+   · Se revisa al abrir, cada minuto y al volver a la app.
+   ============================================================ */
+(function(){
+  'use strict';
+  function vencida(){
+    var cfg = null;
+    try { cfg = JSON.parse(localStorage.getItem('hes1217_store') || 'null'); } catch(e) { return false; }   // ilegible: que lo resuelva el menú
+    if (!cfg || !cfg.store_id) return false;
+    var v = Date.parse(cfg.vence || '');
+    return !v || Date.now() >= v;
+  }
+  function enMenu(){ return /(^|\/)(index\.html)?$/.test(location.pathname); }
+  function revisar(){
+    if (enMenu() || !vencida()) return;
+    location.replace('index.html');   // replace: que el «atrás» no regrese a una pantalla sin sesión
+  }
+  revisar();
+  setInterval(revisar, 60000);
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden) revisar(); });
+  window.addEventListener('pageshow', revisar);
+})();

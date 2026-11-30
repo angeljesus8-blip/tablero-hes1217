@@ -274,7 +274,7 @@ body { font-family:'Montserrat',sans-serif; background:var(--fondo); color:var(-
     <button onclick="tab('preventa',this);cargarPreventaAdmin()">🎁 Preventa</button>
     <button onclick="tab('avisos',this);cargarListaAvisos()">📢 Avisos</button>
     <button onclick="tab('comis',this);cargarComisionesCloud()">💰 Comisiones</button>
-    <button onclick="tab('equipo',this);cargarEquipo();cargarTecnicos();repaMeses()">👥 Equipo</button>
+    <button onclick="tab('equipo',this);cargarPines();cargarEquipo();cargarTecnicos();repaMeses()">👥 Equipo</button>
     <button onclick="tab('concurso',this);cargarConcursoAdmin()">🏆 Concurso</button>
     <button onclick="tab('config',this);loadConfig()">⚙️ Config</button>
   </div>
@@ -597,6 +597,14 @@ body { font-family:'Montserrat',sans-serif; background:var(--fondo); color:var(-
   <!-- Reporte de accesorios (SKU genérico 43739) para el Excel regional -->
 
   <div class="pane" id="pane-equipo">
+    <!-- PIN personal (30-nov-2026): funciona con tu PIN o con tu correo; el servidor decide si eres gerencia -->
+    <div class="card" id="pinesCard">
+      <h2>🔑 PIN del equipo</h2>
+      <p class="note">Cada persona entra con su número y <b>su PIN de 6 dígitos</b>. La primera vez, o si olvidó su PIN, genera aquí su <b>código de alta</b> y dáselo <b>en persona</b>: sirve una sola vez y vence en 24 horas. «Cerrar sesiones» saca a esa persona de todos sus teléfonos (por ejemplo, si lo perdió).</p>
+      <div id="pinesCodigo"></div>
+      <div id="pinesLista"><p class="note centro suave">Cargando…</p></div>
+    </div>
+
     <div class="card">
       <h2>👥 Quién entra a la app</h2>
       <p class="note">Cada persona entra con <b>su número de empleado</b>. Aquí das de alta a los nuevos, das de baja a quien se va y decides quién puede abrir esta pantalla de Admin.</p>
@@ -1262,6 +1270,75 @@ async function altaEmpleado(){
   document.getElementById('nuevoEmpAdmin').checked = false;
   document.getElementById('nuevoEmpEmail').value = '';
   showResult('resEquipo', true, '✅ ' + nombre.split(' ')[0] + ' ya puede entrar con el número ' + empno + (admin ? ' y abrir Admin.' : '.'));
+}
+
+/* ── 🔑 PIN del equipo (30-nov-2026, plan del login · Fase 2b) ──────────────
+   Ángel: «tengo que poder generar códigos de la app sin depender del SQL».
+   Funciona con la sesión del PIN (equipo_lista con la llave de la sesión) o con el correo de gerente (RLS de empleados).
+   Quién puede, lo decide el SERVIDOR (alta_pin_generar / sesiones_cerrar_de → es_gerencia_), no esta pantalla.
+   El código se enseña UNA vez y no se guarda en ningún lado: en la base solo queda su hash. */
+let _pinEquipo = [];
+function quienSoy_(){
+  try{ const e = JSON.parse(localStorage.getItem('hes1217_empleado')||'null'); return e && e.empno ? String(e.empno) : ''; }
+  catch(x){ return ''; }   // ficha ilegible: se intenta con el correo de gerente
+}
+async function cargarPines(){
+  const cont = document.getElementById('pinesLista');
+  if(!cont) return;
+  if(!sb && !initSB()){ cont.innerHTML = '<p class="note">Sin conexión. Revisa tu señal e intenta de nuevo.</p>'; return; }
+  const tok = String((_cfg && _cfg.gas_token) || '');
+  let filas = [];
+  const r = await sb.rpc('equipo_lista', { p_store: _cfg.store_id, p_token: tok, p_quien: quienSoy_() });
+  if(!r.error && Array.isArray(r.data) && r.data.length) filas = r.data;
+  else {
+    const q = await sb.from('empleados').select('id,empno,nombre,puesto,activo,admin').eq('store_id', _cfg.store_id);
+    if(!q.error && Array.isArray(q.data)) filas = q.data;
+  }
+  _pinEquipo = filas.filter(function(e){ return e.activo; }).sort(function(a,b){ return String(a.nombre).localeCompare(String(b.nombre)); });
+  if(!_pinEquipo.length){
+    cont.innerHTML = '<p class="note">No pude leer el equipo. Para generar códigos entra con <b>tu PIN</b> o con tu <b>correo de gerente</b>.</p>';
+    return;
+  }
+  cont.innerHTML = _pinEquipo.map(function(e){
+    return '<div class="eq-row"><span class="eq-num">' + escHtml(e.empno) + '</span>' +
+      '<div class="eq-info"><b>' + escHtml(e.nombre) + '</b><span>' + escHtml(e.puesto || '—') + '</span></div>' +
+      '<div class="eq-tags">' +
+        '<button class="eq-btn on" data-n="' + escHtml(e.empno) + '" onclick="pinCodigo(this.dataset.n)">🔑 Código de alta</button>' +
+        '<button class="eq-btn" data-n="' + escHtml(e.empno) + '" onclick="pinCerrar(this.dataset.n)">Cerrar sesiones</button>' +
+      '</div></div>';
+  }).join('');
+}
+function nombreDe_(empno){ const e = _pinEquipo.filter(function(x){ return String(x.empno) === String(empno); })[0]; return e ? e.nombre : empno; }
+function errorPin_(r){
+  if(r && r.error) return /does not exist|Could not find|PGRST202/i.test(r.error.message || '')
+    ? 'Falta pegar supabase_pin_diario.sql en Supabase.' : 'No se pudo: ' + (r.error.message || 'sin conexión');
+  const d = (r && r.data) || {};
+  return d.error === 'sin_permiso' ? 'Solo gerencia puede hacer esto (entra con tu PIN o tu correo de gerente).'
+       : d.error === 'no_existe'   ? 'Esa persona ya no está activa en el equipo.'
+       : 'No se pudo. Intenta de nuevo.';
+}
+async function pinCodigo(empno){
+  const caja = document.getElementById('pinesCodigo');
+  if(!sb && !initSB()){ toast('Sin conexión. Revisa tu señal e intenta de nuevo.', false); return; }
+  const r = await sb.rpc('alta_pin_generar', { p_store: _cfg.store_id, p_token: String((_cfg && _cfg.gas_token) || ''), p_empno: String(empno) });
+  if(r.error || !r.data || !r.data.ok){ toast(errorPin_(r), false); return; }
+  const c = String(r.data.codigo || ''), vence = new Date(r.data.vence);
+  const hora = isNaN(vence) ? '' : vence.toLocaleString('es-MX', { timeZone:'America/Mexico_City', weekday:'short', hour:'2-digit', minute:'2-digit' });
+  caja.innerHTML = '<div class="note" style="background:var(--ok-bg);border-color:var(--ok);margin-bottom:12px">' +
+    'Código de alta de <b>' + escHtml(nombreDe_(empno)) + '</b>:' +
+    '<div style="font-family:ui-monospace,Menlo,monospace;font-size:30px;font-weight:800;letter-spacing:4px;margin:6px 0">' + escHtml(c.slice(0,4) + ' ' + c.slice(4)) + '</div>' +
+    'Dáselo <b>en persona</b>. Sirve <b>una sola vez</b>' + (hora ? ' y vence el ' + escHtml(hora) : '') + '. Si generas otro, este deja de servir. ' +
+    'Al abrir la app: su número → «¿Primera vez? Tengo un código de alta».' +
+    '<div style="margin-top:8px"><button class="eq-btn" onclick="document.getElementById(\'pinesCodigo\').innerHTML=\'\'">Ya se lo di · ocultar</button></div></div>';
+  caja.scrollIntoView({ behavior:'smooth', block:'center' });
+}
+async function pinCerrar(empno){
+  const nom = nombreDe_(empno);
+  if(!confirm('¿Cerrar las sesiones de ' + nom + ' en todos sus teléfonos?\n\nTendrá que volver a entrar con su PIN.')) return;
+  if(!sb && !initSB()){ toast('Sin conexión. Revisa tu señal e intenta de nuevo.', false); return; }
+  const r = await sb.rpc('sesiones_cerrar_de', { p_store: _cfg.store_id, p_token: String((_cfg && _cfg.gas_token) || ''), p_empno: String(empno) });
+  if(r.error || !r.data || !r.data.ok){ toast(errorPin_(r), false); return; }
+  toast(r.data.cerradas ? 'Se cerraron ' + r.data.cerradas + ' sesión(es) de ' + String(nom).split(' ')[0] : String(nom).split(' ')[0] + ' no tenía sesiones abiertas', true);
 }
 
 /* ===== TABS ===== */
