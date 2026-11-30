@@ -216,6 +216,29 @@ se quita a la semana, y entonces no queda ninguna. Los casos 3, 4 y 6 de
 `pruebas/admin_sesion_ajena.js` son exactamente eso, y el 5 es su límite: no
 poder comprobar tampoco significa «pasa».
 
+### Cadena 1-quinquies · La tarjeta «Arqueo y alarmas» *(30-nov-2026, v324)*
+
+La app de **arqueo de fondos y prueba quincenal de alarmas** vive aparte, en
+Cloudflare (`02-Apps/arqueo/`), y no se muda aquí: comparte Supabase pero no la
+sesión. El menú (`index.html` → `CARDS`) solo le pone una tarjeta que la abre en
+otra pestaña.
+
+```
+CARDS { soloGerente:true, ext:true }  →  rol gerente  ó  hes1217_empleado.admin
+      ↓ (enlace)
+arqueo-hes1217…workers.dev → su propio login → admin_de + sesión del día (servidor)
+```
+
+**El criterio es el de Admin (`admin`), no el de Resurtir (`puesto`).** Quien
+decide si entras al arqueo es `admin_de` en el servidor; enseñar la tarjeta a
+quien luego no pasa sería una puerta que no abre. Esconderla no es la seguridad:
+la seguridad es el login del arqueo y su servidor. Lo sujeta
+`pruebas/menu_arqueo.js` (comprobado quitando `soloGerente`: caen 3 casos).
+
+**Cuando llegue el login con PIN diario** (plan del 26-nov-2026), el arqueo
+debería aceptar esa misma sesión y dejar de pedir correo; ese día se decide si
+se queda aparte o se muda aquí.
+
 ---
 
 ## Cadena 2 · Escrituras al Apps Script — **ya no queda ninguna** *(17-ago-2026, v170)*

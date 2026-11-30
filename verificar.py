@@ -31,6 +31,8 @@ GS = ['GAS_Codigo.gs', 'GAS_ventas_detalle.gs', 'GAS_arreglo_apartados.gs',
       'GAS_fechas.gs', 'GAS_guardian.gs', 'GAS_exportar.gs']
 
 fallas, avisos = [], []
+# True con `--publicacion`: la carpeta entera se va a subir, así que nada se salta (ni `_privado/`).
+PUBLICACION = False
 def falla(regla, msg): fallas.append((regla, msg))
 def aviso(regla, msg): avisos.append((regla, msg))
 def leer(p):
@@ -1105,7 +1107,7 @@ def r_personales():
 
     for p in sorted(publicados):
         if p.endswith('/') or p.lower().endswith(BINARIO): continue
-        if p.replace('\\', '/').startswith('_privado/'): continue
+        if p.replace('\\', '/').startswith('_privado/') and not PUBLICACION: continue   # publicando: TODO lo de la carpeta sale
         # verificar.py NO se excluye: ya no lleva los apellidos dentro, así que
         # se audita como cualquier otro. Excluirlo dejaría abierta justo la
         # puerta por la que entraron la primera vez.
@@ -1430,6 +1432,74 @@ def r_secretos():
         for rx, que in patrones:
             if re.search(rx, s):
                 falla('secretos', '%s contiene %s' % (p, que))
+
+
+# ── 5b · Gobernanza: documentos y formatos internos ─────────
+# Extensiones de DOCUMENTO: un archivo así dentro de lo publicado es un formato o
+# un reporte, no código. (`.pdf` también está en BINARIO: ahí significa «no lo
+# leas»; aquí, «no lo publiques».)
+DOCUMENTOS = ('.xlsx', '.xls', '.xlsm', '.xlsb', '.csv', '.ods', '.pdf', '.docx',
+              '.doc', '.odt', '.pptx', '.ppt')
+# Lo que delata que un archivo de texto carga un documento adentro: el inicio de
+# un .zip (.xlsx/.docx/.pptx) o de un PDF, en base64.
+_INCRUSTADO = [(r'UEsDB[BA][A-Za-z0-9+/]{40,}', 'un .xlsx/.docx/.zip en base64'),
+               (r'JVBERi0[A-Za-z0-9+/]{40,}', 'un PDF en base64')]
+# Señas de contenido de seguridad o de uso interno. Escritas como regex (\s+, clases)
+# para que ESTE archivo, que también se audita, no las contenga al pie de la letra.
+_INTERNO = [(r'DETECTOR\s+DE\s+MOVIMIENTO|CONTACTO\s+MAGN[EÉ]TICO|BOT[OÓ]N\s+DE\s+P[AÁ]NICO|ZONA\s+ALARMADA',
+             'el mapa de zonas de la alarma'),
+            (r'uso\s+exclusivo\s+de\s+Office\s+Depot', 'un formato interno de Office Depot'),
+            (r'Id\s+Extendido|RSH\s*-\s*A\d{2,}', 'datos de la cuenta de la central de alarmas'),
+            (r'NI[ÑN]O\s+POBLANO\s*#', 'la dirección de la tienda')]
+
+
+def _archivos_publicados():
+    publicados = por_publicar()
+    if publicados is None:
+        publicados = [os.path.relpath(r, BASE).replace('\\', '/')
+                      for r in glob.glob(os.path.join(BASE, '**', '*'), recursive=True)
+                      if os.path.isfile(r)]
+    return sorted(p.replace('\\', '/') for p in publicados if not p.endswith('/'))
+
+
+def r_documentos():
+    """Que lo publicado no lleve documentos, formatos internos ni el mapa de la alarma.
+
+    30-nov-2026: al proponer la prueba quincenal de alarmas dentro de la app del
+    arqueo, el plan ponía `plantilla_alarmas.xlsx` junto a la página, igual que
+    ya estaba `plantilla.xlsx` del arqueo. La página pide login, pero el login
+    protege los DATOS de Supabase, no los ARCHIVOS de la página: cualquiera con
+    la URL habría bajado el mapa de zonas de la alarma y un formato de uso
+    interno. No llegó a publicarse porque Ángel preguntó por la gobernanza antes.
+    Las plantillas pasaron a la base (formatos_privados, tras admin_de).
+
+    Tres puertas, porque cada una sola deja abierta la siguiente:
+      · por EXTENSIÓN: un .xlsx/.pdf/.csv… publicado es un documento;
+      · INCRUSTADO: el mismo documento metido en base64 dentro de un .js;
+      · por CONTENIDO: los nombres de zonas, la leyenda de uso interno, la cuenta
+        y la dirección, aunque vengan copiados a mano en el código.
+    Corre en este repo (público) y, con `--publicacion <carpeta>`, sobre lo que
+    otra app está por subir (el arqueo lo llama desde publicar.sh)."""
+    for p in _archivos_publicados():
+        bajo = p.lower()
+        if (p.startswith('_privado/') or p.startswith('eol/')) and not PUBLICACION: continue
+        if bajo.endswith(DOCUMENTOS):
+            falla('gobernanza', '%s es un documento (%s) dentro de lo que se publica. '
+                                'Los formatos y reportes van en Supabase tras el login, '
+                                'no junto a la página.' % (p, os.path.splitext(bajo)[1]))
+            continue
+        if bajo.endswith(BINARIO): continue
+        s = leer(p)
+        if s is None: continue
+        for rx, que in _INCRUSTADO:
+            if re.search(rx, s):
+                falla('gobernanza', '%s lleva %s adentro: es publicar el documento '
+                                    'por otra puerta.' % (p, que))
+        for rx, que in _INTERNO:
+            m = re.search(rx, s, re.I)
+            if m:
+                falla('gobernanza', '%s trae %s («%s»). Eso no va en lo publicado.'
+                      % (p, que, m.group(0)[:40]))
 
 
 # ── 6 · Errores que se tragan en silencio ───────────────────
@@ -1836,7 +1906,7 @@ def r_pruebas():
                'captura_nombres_seguro.js', 'horario_hoy.js',
                'equipo_bajas.js', 'horario_publicado.js', 'recarga_en_su_sitio.js',
                'cea_precio_lista.js', 'captura_fecha.js', 'eol_cache.js',
-               'captura_promos_vacias.js', 'trf_solicitud.js')
+               'captura_promos_vacias.js', 'trf_solicitud.js', 'menu_arqueo.js')
 
     # La lista de arriba es explícita a propósito —así falta un archivo y se
     # nota—, pero eso deja el hueco contrario: una prueba escrita y no añadida
@@ -2437,6 +2507,30 @@ def main():
         print('Nombres del equipo: nada que no deba publicarse.')
         return 0
 
+    # `--publicacion <carpeta>`: las reglas de GOBERNANZA (datos del equipo y
+    # documentos/formatos internos) sobre la carpeta que otra app está por subir.
+    # 30-nov-2026: lo llama publicar.sh del arqueo. No pide git: lo que se revisa
+    # es la carpeta tal cual va a salir, archivo por archivo.
+    # (BASE ya está declarado `global` arriba, en --solo-datos: vale para toda la función.)
+    if '--publicacion' in sys.argv:
+        i = sys.argv.index('--publicacion')
+        if i + 1 >= len(sys.argv) or not os.path.isdir(sys.argv[i + 1]):
+            print('  FALLA  [gobernanza] --publicacion necesita la carpeta que se va a publicar.')
+            return 1
+        privado = os.path.join(BASE, PRIVADO)     # la lista del equipo vive en la 1217
+        BASE = os.path.abspath(sys.argv[i + 1])
+        globals()['PRIVADO'] = os.path.relpath(privado, BASE)
+        globals()['PUBLICACION'] = True
+        globals()['por_publicar'] = lambda: None  # la carpeta entera, no lo que diga un git de más arriba
+        r_personales(); r_documentos()
+        for regla, msg in avisos: print('  aviso  [%s] %s' % (regla, msg))
+        for regla, msg in fallas: print('  FALLA  [%s] %s' % (regla, msg))
+        if fallas:
+            print('\n%d problema(s) de gobernanza. No se publica.' % len(fallas))
+            return 1
+        print('Gobernanza: nada de datos del equipo, documentos ni formatos internos en %s.' % BASE)
+        return 0
+
     staged = '--staged' in sys.argv
     # Va PRIMERA: si git no contesta, las reglas que lo consultan no corren, y
     # conviene saberlo antes de leer 24 «ok» que no cubren lo que parecen.
@@ -2446,7 +2540,7 @@ def main():
     r_preventa_sb(); r_preventa_stock(); r_cargas_sb(); r_lectura_con_escritura()
     r_porteros(); r_contrato_sql(); r_join_sql()
     r_sql_volatilidad(); r_galeria(); r_reparaciones_fuera(); r_alias_variable(); r_returns_table_drop(); r_funcion_repetida(); r_candado_anon()
-    r_personales(); r_nombres_forma(); r_secretos(); r_silencios(); r_cadenas(); r_precache(); r_paleta(); r_scripts_locales(); r_ejemplos_no_datos(); r_tablas_que_existen(); r_pruebas()
+    r_personales(); r_nombres_forma(); r_secretos(); r_documentos(); r_silencios(); r_cadenas(); r_precache(); r_paleta(); r_scripts_locales(); r_ejemplos_no_datos(); r_tablas_que_existen(); r_pruebas()
 
     for regla, msg in avisos:
         print('  aviso  [%s] %s' % (regla, msg))
