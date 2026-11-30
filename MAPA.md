@@ -61,6 +61,42 @@ tiene que aparecer en algún `RETURNS TABLE` de `login_asesor`.
 guardado en `hes_store` no se actualiza solo. Lo mismo al correr el SQL de
 arriba: la sesión vieja no trae los campos nuevos.
 
+**PIN personal y sesión del día (30-nov-2026, v325 · Fases 1 y 2 del plan del login).**
+Ya no se entra con el número solo. `supabase_pin_diario.sql`:
+
+```
+número (el teléfono lo recuerda: hes1217_numero) + PIN 6 dígitos
+      ↓ login_pin  → { ok, fila }   ← la fila de login_empleado_filas_, con
+                                       gas_token = LLAVE DE LA SESIÓN y vence = hoy 23:00
+      ↓ (primera vez: sin_pin → código de alta 8 dígitos → pin_crear)
+index.html → entrarConFila → hes1217_store.gas_token / .vence
+      ↓ las ~40 funciones reciben p_token como siempre
+escritura_ok_  =  llave de tienda  O  sesion_valida_ (viva, de alguien activo)
+```
+
+- **La llave de la sesión viaja por `gas_token` a propósito:** ninguna pantalla
+  ni función de escritura tuvo que cambiar. Por eso `escritura_ok_` se
+  redefine en `supabase_pin_diario.sql`. **Repegar `supabase_preventa_series.sql`
+  la regresaría a la versión sin sesiones** y nadie con PIN podría guardar: si
+  hay que repegarlo, repegar después el del PIN.
+- **Vence a las 23:00.** Lo exige el servidor. En pantalla: `init()`
+  (`sesionVencida`) y `continuidad.js`, que cargan todas las pantallas y
+  mandan al menú una sesión vencida o sin `vence` (de antes del PIN). El
+  correo del gerente también lleva `vence` (`venceHoy()`).
+- **Códigos de alta: Admin → 👥 Equipo → 🔑 PIN del equipo** (`admin_pines.js`).
+  Funciona con la sesión del PIN (`equipo_lista` con la llave y quién soy) o con
+  el correo; quién puede lo decide `es_gerencia_` en el servidor. El código se
+  enseña una vez y no se guarda. Un solo uso, 24 h. «Cerrar sesiones» saca a
+  alguien de todos sus teléfonos. Respaldo sin app: `altas_pin_todos_` /
+  `alta_pin_de_` desde el SQL Editor. Un PIN nuevo cierra las sesiones viejas
+  de esa persona; dar de baja las invalida al momento.
+- **Lo que falta (Fase 3):** la llave de tienda sigue sirviendo (la da el correo
+  del gerente y el login viejo por número sigue existiendo en la base); las
+  lecturas por número sin llave (horario propio, tareas, Ley Silla) siguen
+  abiertas; Admin, horario y encargos aún dependen del correo.
+- Pruebas: `pruebas/sql_pin_diario.mjs` (Postgres de verdad, a mano: usa la
+  PGlite de `../arqueo`), `pruebas/login_pin.js` y `pruebas/login_limite.js`.
+
 **Límite de intentos y PIN de tienda cerrado (26-nov-2026, v323).** Desde
 `supabase_login_limite.sql`, `login_empleado` es una **puerta**: la función de
 verdad se llama `login_empleado_filas_` (sin permisos) y la puerta bloquea la IP

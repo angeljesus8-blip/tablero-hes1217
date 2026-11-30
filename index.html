@@ -148,8 +148,8 @@
 <!-- ── ASESOR · PIN ── -->
 <div id="scPin" class="sc">
   <img class="auth-logo" src="logo_odemas.png" alt="Odemás">
-  <h1 class="auth-title">Bienvenido</h1>
-  <p class="auth-sub">Ingresa tu número de empleado<br><span class="auth-hint">o el PIN de la tienda y luego ✓</span></p>
+  <h1 class="auth-title" id="pinTitulo">Bienvenido</h1>
+  <p class="auth-sub" id="pinSub">Ingresa tu número de empleado</p>
   <div class="pin-dots">
     <div class="pin-dot" id="pd0"></div>
     <div class="pin-dot" id="pd1"></div>
@@ -157,6 +157,9 @@
     <div class="pin-dot" id="pd3"></div>
     <div class="pin-dot" id="pd4"></div>
     <div class="pin-dot" id="pd5"></div>
+    <!-- el código de alta es de 8 dígitos: estos dos solo se ven en ese paso -->
+    <div class="pin-dot" id="pd6" style="display:none"></div>
+    <div class="pin-dot" id="pd7" style="display:none"></div>
   </div>
   <div class="pin-err" id="pinErr"></div>
   <div class="numpad">
@@ -173,6 +176,8 @@
     <button onclick="pinKey('0')">0</button>
     <button onclick="pinCheck()">✓</button>
   </div>
+  <span class="auth-link" id="pinPrimeraVez" style="display:none;margin-top:10px" onclick="irACodigo()">¿Primera vez? Tengo un código de alta</span>
+  <span class="auth-link" id="pinCambiarNum" style="display:none;margin-top:10px" onclick="cambiarNumero()">¿No eres tú? Cambiar número</span>
   <div class="auth-div"><span>soy gerente</span></div>
   <span class="auth-link" onclick="showScreen('login')">Iniciar sesión con correo →</span>
 </div>
@@ -362,12 +367,26 @@ function showScreen(name){ sc(name); }
 function showErr(id, msg) { const el=document.getElementById(id); el.textContent=msg; el.classList.add('show'); }
 function hideErr(id) { document.getElementById(id).classList.remove('show'); }
 
-/* ── PIN (asesores) ──
-   Cada quien entra con SU número de empleado (6 dígitos). El PIN de la tienda
-   (4 dígitos) sigue aceptándose como respaldo mientras se termina de registrar
-   a todo el equipo: con 4 dígitos hay que darle al ✓, con 6 entra solo. */
-const PIN_LARGO = 6;
-let pinVal = '';
+/* ── Entrar: número + PIN personal (30-nov-2026, plan del login · Fase 2) ──
+   Antes bastaba el número de empleado, y los números estuvieron públicos. Ahora:
+     · el teléfono RECUERDA el número (hes1217_numero) y cada día pide solo el PIN de 6 dígitos;
+     · la primera vez (o tras un reinicio) se escribe el CÓDIGO DE ALTA de 8 dígitos que da la
+       gerencia en persona, y se crea el PIN (dos veces, para no equivocarse);
+     · la sesión vence a las 23:00 (cfg.vence) y lo exige el SERVIDOR: su llave viaja en
+       cfg.gas_token, el mismo campo que la llave de tienda, así que las demás pantallas no cambian.
+   Todo lo valida la base (supabase_pin_diario.sql): login_pin y pin_crear. Aquí no se decide nada. */
+const NUM_KEY = 'hes1217_numero';
+const LARGO = { numero:6, pin:6, codigo:8, nuevo:6, confirmar:6 };
+const PIN_LARGO = 8;   // puntos que existen en pantalla (el código de alta usa 8)
+let modo = 'numero', pinVal = '', _num = '', _codigo = '', _nuevo = '';
+let _pinTimer = null;
+const TEXTOS = {
+  numero:    ['Bienvenido',       'Ingresa tu número de empleado'],
+  pin:       ['Tu PIN',           'Escribe tu PIN de 6 dígitos'],
+  codigo:    ['Primera vez',      'Escribe el código de alta de 8 dígitos que te dio tu gerente'],
+  nuevo:     ['Crea tu PIN',      'Elige 6 dígitos que solo tú sepas'],
+  confirmar: ['Confirma tu PIN',  'Escríbelo otra vez'],
+};
 function pinLimpiar() {
   pinVal = '';
   for (let i=0;i<PIN_LARGO;i++) {
@@ -375,95 +394,118 @@ function pinLimpiar() {
     if (d) d.classList.remove('on');
   }
 }
-/* Los números no miden todos igual: los de la tienda son de 6 dígitos y hay
-   uno de 5. Así que se intenta solo al completar 6, y también cuando lleva
-   5 o más y deja de teclear un momento. Ese intento automático es SILENCIOSO si
-   falla: si estaba a medias de escribir un número más largo, no le borra lo que
-   ya puso ni le grita "número incorrecto". */
-let _pinTimer = null;
+function ponerModo(m, msg) {
+  modo = m; clearTimeout(_pinTimer); pinLimpiar();
+  const t = TEXTOS[m];
+  const tit = document.getElementById('pinTitulo'), sub = document.getElementById('pinSub');
+  if (tit) tit.textContent = t[0];
+  if (sub) sub.textContent = (m === 'pin' && _num) ? t[1] + ' · número ' + _num : t[1];
+  for (let i=6;i<8;i++) { const d = document.getElementById('pd'+i); if (d) d.style.display = (LARGO[m] > i) ? '' : 'none'; }
+  const cam = document.getElementById('pinCambiarNum');
+  if (cam) cam.style.display = m === 'numero' ? 'none' : '';
+  // Quien aún no tiene PIN no debería tener que «adivinar» uno para llegar al código de alta
+  const prim = document.getElementById('pinPrimeraVez');
+  if (prim) prim.style.display = m === 'pin' ? '' : 'none';
+  const err = document.getElementById('pinErr');
+  if (err) { err.style.color = ''; err.textContent = msg || ''; }
+}
+/* La pantalla de entrada: si el teléfono ya sabe quién eres, directo al PIN. */
+function pantallaEntrada(msg) {
+  let n = null;
+  try { n = localStorage.getItem(NUM_KEY); } catch(e) {}   // sin almacenamiento: se pide el número, que es lo seguro
+  if (n) { _num = n; ponerModo('pin', msg); } else { _num = ''; ponerModo('numero', msg); }
+  sc('pin');
+}
+function irACodigo() { _codigo = ''; _nuevo = ''; ponerModo('codigo'); }
+function cambiarNumero() {
+  try { localStorage.removeItem(NUM_KEY); } catch(e) {}   // si no se puede borrar, igual se pide el número abajo
+  _num = ''; ponerModo('numero');
+}
 function pinKey(d) {
-  if (pinVal.length >= PIN_LARGO) return;
+  if (pinVal.length >= LARGO[modo]) return;
   pinVal += d;
   document.getElementById('pd'+(pinVal.length-1)).classList.add('on');
   document.getElementById('pinErr').textContent = '';
   clearTimeout(_pinTimer);
-  if (pinVal.length === PIN_LARGO) { pinCheck(); return; }
-  if (pinVal.length >= 5) _pinTimer = setTimeout(()=>pinCheck(true), 1200);
+  // Completo, se manda solo. El número de 5 dígitos (hay uno) se confirma con ✓.
+  if (pinVal.length === LARGO[modo]) pinCheck();
 }
 function pinDel() {
   if (!pinVal.length) return;
   pinVal = pinVal.slice(0, -1);
   document.getElementById('pd'+pinVal.length).classList.remove('on');
 }
-// auto=true → intento en segundo plano mientras teclea: si falla, no molesta
-async function pinCheck(auto) {
-  const pin = pinVal;
+const dispositivo_ = () => { try { return String(navigator.userAgent || '').slice(0, 120); } catch(e) { return ''; } };
+
+async function pinCheck() {
+  const val = pinVal;
   clearTimeout(_pinTimer);
-  document.getElementById('pinErr').textContent = '';
-  if (pin.length < 4) { if(!auto) document.getElementById('pinErr').textContent = 'Escribe tu número de empleado'; return; }
-  if (!sb) { if(!auto){ document.getElementById('pinErr').textContent = 'Sin conexión. Intenta de nuevo.'; pinLimpiar(); } return; }
-  /* El PIN se valida EN EL SERVIDOR (función login_asesor), que devuelve solo
-     lo que la app del asesor necesita. Antes se hacía un select('*') sobre
-     `tiendas`, que bajaba al teléfono el admin_pin y las URLs de la hoja.
-     Si la función todavía no está creada en Supabase, se usa el camino viejo
-     para no dejar al equipo sin entrar (ver supabase_acceso.sql). */
-  /* Primero se prueba como número de empleado (identifica a la persona) y luego
-     como PIN de tienda. Todo se valida EN EL SERVIDOR: antes se hacía un
-     select('*') sobre `tiendas` y el teléfono se llevaba el admin_pin. */
-  const uno = r => (Array.isArray(r) ? r[0] : r) || null;
-  let data = null, quien = null;
-
-  const porEmp = await sb.rpc('login_empleado', { p_pin: pin });
-  if (!porEmp.error) {
-    const e = uno(porEmp.data);
-    if (e) {
-      data = e;
-      // emp_admin: quién puede abrir Admin (el gerente y el subgerente). Es una
-      // pista para pintar el menú; Admin lo vuelve a preguntar al servidor.
-      quien = { empno:e.emp_no, nombre:e.emp_nombre, puesto:e.emp_puesto||'', admin: e.emp_admin === true };
-    }
-  } else if (/demasiados_intentos/.test(porEmp.error.message || '')) {
-    /* Límite de intentos (supabase_login_limite.sql, 26-nov-2026): esta conexión
-       falló demasiadas veces y está bloqueada unos minutos. NO se sigue por la
-       ruta de respaldo —seguiría probando— y se dice, incluso en el intento
-       automático: callarse aquí se vería como una app que no responde.
-       Mismo arreglo que odemás (2-oct-2026). */
-    document.getElementById('pinErr').textContent = 'Demasiados intentos. Espera unos minutos y vuelve a probar.';
-    pinLimpiar();
-    return;
-  } else {
-    console.warn('login_empleado no disponible todavía:', porEmp.error.message);
+  const err = document.getElementById('pinErr');
+  err.textContent = '';
+  if (modo === 'numero') {
+    if (val.length < 5) { err.textContent = 'Escribe tu número de empleado'; return; }
+    _num = val; ponerModo('pin'); return;
   }
-
-  if (!data) {
-    const porTienda = await sb.rpc('login_asesor', { p_pin: pin });
-    if (porTienda.error) {
-      console.warn('login_asesor no disponible, usando el modo anterior:', porTienda.error.message);
-      const vieja = await sb.from('tiendas').select('store_id,nombre,ciudad,gas_token,vendedores,sku_reparacion').eq('store_id', pin).eq('activo', true).maybeSingle();
-      data = vieja.data;
-    } else {
-      data = uno(porTienda.data);
-    }
+  if (modo === 'codigo') {
+    if (val.length < 8) { err.textContent = 'El código de alta es de 8 dígitos'; return; }
+    _codigo = val; ponerModo('nuevo'); return;
   }
-
-  if (!data) {
-    // Si fue el intento automático, se queda callado: puede que siga escribiendo
-    if (auto) return;
-    document.getElementById('pinErr').textContent = 'No reconozco ese número, intenta de nuevo';
-    pinLimpiar();
-    return;
+  if (modo === 'nuevo') {
+    if (val.length < 6) { err.textContent = 'El PIN es de 6 dígitos'; return; }
+    _nuevo = val; ponerModo('confirmar'); return;
   }
-  // gas_token: sin esto el Apps Script rechaza cada llamada del tablero. Lo
-  // devuelven login_asesor y login_empleado; se arma el objeto campo por campo,
-  // asi que hay que nombrarlo o se pierde en silencio.
-  const cfg = { store_id:data.store_id, nombre:data.nombre, ciudad:data.ciudad||'', gas_token:data.gas_token||'', hoja_auth:data.hoja_auth||'', sheet_url:data.sheet_url||'', vendedores:Array.isArray(data.vendedores)?data.vendedores:[], sku_reparacion:data.sku_reparacion||'' };
+  if (val.length < 6) { err.textContent = 'El PIN es de 6 dígitos'; return; }
+  if (modo === 'confirmar' && val !== _nuevo) { ponerModo('nuevo', 'No coinciden. Escribe tu PIN nuevo otra vez.'); return; }
+  if (!sb) { err.textContent = 'Sin conexión. Intenta de nuevo.'; pinLimpiar(); return; }
+  const resp = modo === 'pin'
+    ? await sb.rpc('login_pin', { p_empno: _num, p_pin: val, p_dispositivo: dispositivo_() })
+    : await sb.rpc('pin_crear', { p_empno: _num, p_codigo: _codigo, p_pin: _nuevo, p_dispositivo: dispositivo_() });
+  if (resp.error) {
+    console.warn('login:', resp.error.message);
+    err.textContent = /demasiados_intentos/.test(resp.error.message || '')
+      ? 'Demasiados intentos. Espera unos minutos y vuelve a probar.'
+      : 'Sin conexión con el servidor. Intenta de nuevo.';
+    pinLimpiar(); return;
+  }
+  const r = resp.data || {};
+  if (r.ok && r.fila) { entrarConFila(r.fila); return; }
+  switch (r.error) {
+    case 'sin_pin':        _codigo = ''; _nuevo = ''; ponerModo('codigo'); break;
+    case 'pin_incorrecto': ponerModo('pin', 'PIN incorrecto' + (r.quedan ? ' · te quedan ' + r.quedan + ' intento' + (r.quedan === 1 ? '' : 's') : '')); break;
+    case 'pin_bloqueado':  ponerModo('pin', 'Demasiados PIN equivocados. Espera 15 minutos o pide a tu gerente un código nuevo.'); break;
+    case 'demasiados_intentos': ponerModo(modo === 'pin' ? 'pin' : 'codigo', 'Demasiados intentos. Espera unos minutos y vuelve a probar.'); break;
+    case 'codigo_invalido': ponerModo('codigo', 'Ese código no es válido o ya venció. Pídele uno nuevo a tu gerente.'); break;
+    case 'pin_debil':      ponerModo('nuevo', r.mensaje || 'Ese PIN es muy fácil. Elige otro.'); break;
+    default:               ponerModo(modo === 'confirmar' ? 'nuevo' : 'pin', 'No se pudo entrar. Intenta de nuevo.');
+  }
+}
+
+/* La fila que devuelve la base es la MISMA forma de siempre (la de login_empleado), con la llave de la sesión en
+   gas_token y su vencimiento en vence. Se arma campo por campo: lo que no se nombra aquí se pierde (MAPA, cadena 1). */
+function entrarConFila(data) {
+  const quien = { empno:data.emp_no, nombre:data.emp_nombre, puesto:data.emp_puesto||'', admin: data.emp_admin === true };
+  const cfg = { store_id:data.store_id, nombre:data.nombre, ciudad:data.ciudad||'', gas_token:data.gas_token||'', hoja_auth:data.hoja_auth||'', sheet_url:data.sheet_url||'', vendedores:Array.isArray(data.vendedores)?data.vendedores:[], sku_reparacion:data.sku_reparacion||'', vence:data.vence||'' };
   localStorage.setItem('hes1217_store', JSON.stringify(cfg));
   localStorage.setItem('hes1217_role', 'asesor');
   // Quién entró: lo usan el tablero y Captura de Series para no preguntar el nombre
-  if (quien) localStorage.setItem('hes1217_empleado', JSON.stringify(quien));
-  else localStorage.removeItem('hes1217_empleado');
+  localStorage.setItem('hes1217_empleado', JSON.stringify(quien));
+  try { localStorage.setItem(NUM_KEY, String(data.emp_no || _num)); } catch(e) {}   // sin esto mañana pide el número otra vez, nada más
+  _codigo = ''; _nuevo = ''; pinLimpiar();
   applyStoreConfig(cfg, 'asesor');
   sc('menu');
+}
+
+/* La sesión del día: vence a las 23:00 de México (lo exige el servidor; aquí es para pedir el PIN con un aviso claro).
+   Una sesión SIN `vence` es de antes del PIN: también se vuelve a pedir. México centro ya no cambia de horario (UTC−6). */
+function sesionVencida(cfg) {
+  const v = cfg && Date.parse(cfg.vence || '');
+  return !v || Date.now() >= v;
+}
+function venceHoy() {
+  const p = new Intl.DateTimeFormat('en-CA', { timeZone:'America/Mexico_City', year:'numeric', month:'2-digit', day:'2-digit' })
+    .formatToParts(new Date()).reduce((o, x) => (o[x.type] = x.value, o), {});
+  const t = Date.UTC(+p.year, +p.month - 1, +p.day + 1, 5, 0);   // 23:00 de México = 05:00 UTC del día siguiente
+  return new Date(Date.now() >= t ? Date.now() + 3600000 : t).toISOString();
 }
 
 /* ── Gerente login ── */
@@ -521,7 +563,7 @@ async function doLogin() {
       : 'Este correo no está dado de alta en ninguna tienda. Pide al gerente que registre tu correo en Admin → Equipo.');
     return;
   }
-  const cfg = { store_id:tienda.store_id, nombre:tienda.nombre, ciudad:tienda.ciudad||'', gas_token:tienda.gas_token||'', sheet_url:tienda.sheet_url||'', hoja_auth:tienda.hoja_auth||'', vendedores:Array.isArray(tienda.vendedores)?tienda.vendedores:[], sku_reparacion:tienda.sku_reparacion||'' };
+  const cfg = { store_id:tienda.store_id, nombre:tienda.nombre, ciudad:tienda.ciudad||'', gas_token:tienda.gas_token||'', sheet_url:tienda.sheet_url||'', hoja_auth:tienda.hoja_auth||'', vendedores:Array.isArray(tienda.vendedores)?tienda.vendedores:[], sku_reparacion:tienda.sku_reparacion||'', vence:venceHoy() };   // la sesión del día también para el correo (30-nov-2026)
   /* Quien entra por su ficha se identifica igual que si hubiera usado su número.
      `esDuena` va primero desde el 15-sep-2026: ahora el dueño SÍ puede traer
      ficha, y si la suya no tiene `admin` marcado —cosa que hasta hoy daba
@@ -597,12 +639,15 @@ async function doRegister() {
 
 async function doLogout() {
   const role = localStorage.getItem('hes1217_role');
+  // La sesión personal se cierra EN EL SERVIDOR: borrarla solo del teléfono la dejaría viva hasta las 23:00.
+  let tok = '';
+  try { tok = (JSON.parse(localStorage.getItem('hes1217_store') || '{}') || {}).gas_token || ''; } catch(e) { tok = ''; }   // sesión ilegible: no hay llave que cerrar, se sale igual
+  if (sb && /^S[0-9a-f]{64}$/.test(tok)) { try { await sb.rpc('sesion_cerrar', { p_token: tok }); } catch(e) { console.warn('sesion_cerrar:', e); } }
   if (role === 'gerente' && sb) await sb.auth.signOut();
   localStorage.removeItem('hes1217_store');
   localStorage.removeItem('hes1217_role');
   localStorage.removeItem('hes1217_empleado');
-  pinLimpiar();
-  sc('pin');
+  pantallaEntrada();
 }
 
 /* ¿Hay que volver a pedir el número de empleado? (9-ago-2026)
@@ -655,13 +700,23 @@ async function init() {
     initSB();
     const stored = localStorage.getItem('hes1217_store');
     const role   = localStorage.getItem('hes1217_role');
-    if (!stored || !role) { sc('pin'); return; }
+    if (!stored || !role) { pantallaEntrada(); return; }
     let cfg;
     try { cfg = JSON.parse(stored); } catch(e) { cfg = null; }
-    if (!cfg || !cfg.store_id) { localStorage.removeItem('hes1217_store'); localStorage.removeItem('hes1217_role'); sc('pin'); return; }
+    if (!cfg || !cfg.store_id) { localStorage.removeItem('hes1217_store'); localStorage.removeItem('hes1217_role'); pantallaEntrada(); return; }
     if (role === 'gerente' && sb) {
       const { data } = await sb.auth.getSession();
-      if (!data || !data.session) { localStorage.removeItem('hes1217_store'); localStorage.removeItem('hes1217_role'); sc('pin'); return; }
+      if (!data || !data.session) { localStorage.removeItem('hes1217_store'); localStorage.removeItem('hes1217_role'); pantallaEntrada(); return; }
+    }
+
+    /* ── La sesión del día (30-nov-2026) ──
+       Vence a las 23:00 de México, y una sesión SIN vencimiento es de antes del PIN personal: las dos se vuelven a pedir.
+       El servidor ya no acepta la llave vencida; esto es para que la pantalla lo diga en vez de fallar callada. */
+    if (sesionVencida(cfg)) {
+      if (role === 'gerente' && sb) { try { await sb.auth.signOut(); } catch(e) { console.warn('signOut:', e); } }
+      localStorage.removeItem('hes1217_store'); localStorage.removeItem('hes1217_role'); localStorage.removeItem('hes1217_empleado');
+      pantallaEntrada(cfg.vence ? 'Tu sesión terminó a las 23:00. Escribe tu PIN.' : 'Desde hoy se entra con tu PIN personal.');
+      return;
     }
 
     /* ── Una sesión guardada a medias se vuelve a pedir (9-ago-2026) ──
@@ -692,9 +747,9 @@ async function init() {
       if (aviso) {
         // Gris, no rojo: no se equivocaron en nada, solo hay que ponerse al día
         aviso.style.color = 'var(--tinta-2)';
-        aviso.textContent = 'Teclea tu número de empleado para ponerte al día';
+        aviso.textContent = 'Teclea tu PIN para ponerte al día';
       }
-      sc('pin');
+      pantallaEntrada(aviso ? aviso.textContent : '');
       return;
     }
     /* Si se pidió y AÚN falta algo, se entra igual pero queda dicho en el menú.
@@ -709,7 +764,7 @@ async function init() {
     sc('menu');
   } catch(e) {
     console.error('init error:', e);
-    sc('pin');
+    pantallaEntrada();
   }
 }
 

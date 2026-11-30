@@ -66,6 +66,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS apartados_serie_unica
 -- Script (etapa 5) se renombra a `write_token`; renombrarla ahora obligaria a
 -- tocar el login y las seis apps en el mismo movimiento, y esto tiene que poder
 -- entrar solo.
+-- ⚠️ 30-nov-2026: escritura_ok_ VIGENTE está en supabase_pin_diario.sql (acepta también la sesión personal del PIN).
+-- Si repegas ESTE archivo, repega aquel después: si no, nadie con PIN podría guardar nada.
 CREATE OR REPLACE FUNCTION public.escritura_ok_(p_store text, p_token text)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public

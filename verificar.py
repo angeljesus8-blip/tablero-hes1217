@@ -1601,10 +1601,14 @@ def r_cadenas():
             for f in archivos:
                 try: s = io.open(os.path.join(d, f), encoding='utf-8').read()
                 except OSError: continue
-                for ret in re.findall(r'login_asesor\s*\([^)]*\)\s*\n?\s*RETURNS TABLE\s*\(((?:[^()]|\([^()]*\))*)\)',
+                # 30-nov-2026: la sesión del asesor ya sale de `login_pin` → `fila_sesion_`, que es la fila de
+                # login_empleado MÁS lo que le agrega con jsonb_build_object (la llave de la sesión y `vence`).
+                for ret in re.findall(r'login_(?:asesor|empleado)\s*\([^)]*\)\s*\n?\s*RETURNS TABLE\s*\(((?:[^()]|\([^()]*\))*)\)',
                                       s, re.I):
                     hay_sql = True
                     entregados |= set(re.findall(r'(\w+)\s+(?:text|jsonb|boolean|int)', ret))
+                for cuerpo in re.findall(r'FUNCTION\s+public\.fila_sesion_\s*\([\s\S]*?\$\$([\s\S]*?)\$\$', s, re.I):
+                    entregados |= set(re.findall(r"'(\w+)'\s*,", cuerpo))
         faltan = pedidos - entregados - {'vendedores'}
         if hay_sql and faltan:
             falla('cadena', 'index.html lee de la sesión %s, y login_asesor no lo(s) '
@@ -1906,7 +1910,7 @@ def r_pruebas():
                'captura_nombres_seguro.js', 'horario_hoy.js',
                'equipo_bajas.js', 'horario_publicado.js', 'recarga_en_su_sitio.js',
                'cea_precio_lista.js', 'captura_fecha.js', 'eol_cache.js',
-               'captura_promos_vacias.js', 'trf_solicitud.js', 'menu_arqueo.js')
+               'captura_promos_vacias.js', 'trf_solicitud.js', 'menu_arqueo.js', 'login_pin.js', 'admin_pines.js')
 
     # La lista de arriba es explícita a propósito —así falta un archivo y se
     # nota—, pero eso deja el hueco contrario: una prueba escrita y no añadida
@@ -2416,8 +2420,13 @@ def r_candado_anon():
     # `login_bloqueos`: `login_empleado` escribe (anota los fallos) y NO puede
     # pedir token, porque es la función que lo entrega. Su defensa es el límite
     # de intentos por IP (supabase_login_limite.sql, 26-nov-2026; odemás igual).
+    # 30-nov-2026 (PIN personal, supabase_pin_diario.sql): `login_pin` y `pin_crear` son las que ENTREGAN la llave,
+    # igual que login_empleado; su defensa es el mismo límite por IP (`ip_bloqueada_`) más el bloqueo por número.
+    # `alta_pin_generar` y `sesiones_cerrar_de` piden ser gerencia (`es_gerencia_`: sesión personal o correo).
+    # `sesion_cerrar` solo toca la fila cuyo hash es el del token que trae: la llave ES la credencial.
     CANDADO = re.compile(r'\b(escritura_ok_|candado_ok_|admin_de|puede_admin|'
-                         r'tecnico_ok_)\s*\(|auth\.uid\s*\(|\.gas_token\b|\blogin_bloqueos\b', re.I)
+                         r'tecnico_ok_|es_gerencia_|ip_bloqueada_)\s*\(|auth\.uid\s*\(|\.gas_token\b|\blogin_bloqueos\b|'
+                         r'token_hash\s*=\s*public\.hash_token_\s*\(\s*p_token\s*\)', re.I)
     DEF = re.compile(r'CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(\w+)\s*\(', re.I)
 
     archivos = {}
