@@ -2004,7 +2004,7 @@ def r_pruebas():
                'captura_nombres_seguro.js', 'horario_hoy.js',
                'equipo_bajas.js', 'horario_publicado.js', 'recarga_en_su_sitio.js',
                'cea_precio_lista.js', 'captura_fecha.js', 'eol_cache.js',
-               'captura_promos_vacias.js', 'trf_solicitud.js', 'menu_arqueo.js', 'login_pin.js', 'admin_pines.js', 'admin_equipo_sesion.js', 'horario_gerencia_pin.js')
+               'captura_promos_vacias.js', 'trf_solicitud.js', 'menu_arqueo.js', 'menu_ventas.js', 'login_pin.js', 'admin_pines.js', 'admin_equipo_sesion.js', 'horario_gerencia_pin.js')
 
     # La lista de arriba es explícita a propósito —así falta un archivo y se
     # nota—, pero eso deja el hueco contrario: una prueba escrita y no añadida
