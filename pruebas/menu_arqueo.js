@@ -51,6 +51,12 @@ t('el icono existe en el repo', fs.existsSync(path.join(__dirname, '..', 'iconos
 
 t('la tarjeta lleva la marca de traspaso', /data-traspaso="1"/.test(enlace));
 
+/* 1-dic-2026: Admin va SIEMPRE al final del menú, vea quien vea más o menos tarjetas. */
+const ultimaEs = (h) => { const hs = [...h.matchAll(/<a [^>]*href="([^"]+)"/g)].map(m => m[1]); return hs[hs.length - 1]; };
+t('gerente: Admin es la última tarjeta', ultimaEs(g) === 'admin.html');
+t('subgerente (ve también Ventas semanales): Admin es la última tarjeta',
+  ultimaEs(pinta('asesor', { empno: '1000002', nombre: 'Elena Navarro Gálvez', admin: true, puesto: 'subgerente' })) === 'admin.html');
+
 /* Fase 4 (30-nov-2026): al tocarla se pide un código de un solo uso con la llave de la sesión y el arqueo se abre con #c=código.
    La pestaña se abre ANTES de esperar al servidor (si no, el teléfono la bloquea). Se corre la función REAL de index.html. */
 const fn = html.match(/async function abrirConTraspaso\([\s\S]*?\n\}/);
