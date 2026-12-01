@@ -1030,8 +1030,15 @@ const ERRORES_EQUIPO = {
   ya_existe: 'Ya hay alguien activo con ese número.',
   numero_invalido: 'El número de empleado debe traer solo dígitos (mínimo 4).',
   nombre_corto: 'Escribe el nombre completo.',
-  no_existe: 'Esa persona ya no está en el equipo. Recarga la lista.'
+  no_existe: 'Esa persona ya no está en el equipo. Recarga la lista.',
+  tu_puesto: 'Tu propio puesto no lo cambias tú: si te quitas «Gerente» te quedas sin Equipo. Usa la cuenta de tienda.',
+  valor_invalido: 'Ese puesto no está en la lista.',
+  campo_invalido: 'Falta pegar supabase_equipo_gerencia.sql en Supabase (la versión que cambia el puesto).'
 };
+/* Puestos que puede llevar una FICHA (alta y «✎ Puesto»). Es PUESTOS_CONOCIDOS (los que imprime Sonar, que usa el lector
+   de comisiones y por eso no se toca) más los que no salen en Sonar. La MISMA lista vive en equipo_cambiar
+   (supabase_equipo_gerencia.sql). «Fieldmaster» (1-dic-2026): ve Ventas semanales en el menú; no lleva la tienda. */
+const PUESTOS_FICHA = ['Gerente de Tienda','Subgerente de Tienda','Asesor de Tienda','Encargado de Tienda','Auxiliar de Tienda','Fieldmaster'];
 async function equipoRpc_(fn, params){
   const r = await sb.rpc(fn, Object.assign({ p_store: (_cfg && _cfg.store_id) || '', p_token: GAS_TOKEN }, params));
   if(r.error) return { ok:false, msg: /PGRST202|Could not find/.test(r.error.message || '') ? 'Falta pegar supabase_equipo_gerencia.sql en Supabase.' : (r.error.message || 'sin conexión') };
@@ -1115,7 +1122,7 @@ async function cargarEquipo(){
   // El <select> de puestos usa la misma lista que el resto de Admin
   const sel = document.getElementById('nuevoEmpPuesto');
   if(sel && !sel.options.length)
-    sel.innerHTML = PUESTOS_CONOCIDOS.map(p=>'<option value="'+p+'">'+p+'</option>').join('');
+    sel.innerHTML = PUESTOS_FICHA.map(p=>'<option value="'+p+'">'+p+'</option>').join('');
 
   if(!sb) initSB();
   /* Fase 3d (30-nov-2026): primero POR LA SESIÓN (PIN o correo ligado) — equipo_admin_lista decide en el servidor si
@@ -1214,6 +1221,7 @@ function pintarEquipo(){
         /* 30-nov-2026: editarCorreo() existía desde septiembre pero ningún botón la llamaba, así que no había forma de
            ligar un correo a una ficha. Con el correo ligado, entrar por correo abre una sesión personal (Fase 3b). */
         '<button class="eq-btn" onclick="editarCorreo(' + e.id + ')">✎ Correo</button>' +
+        '<button class="eq-btn" onclick="editarPuesto(' + e.id + ')">✎ Puesto</button>' +
       '</div></div>';
   }).join('') +
   '<p class="note mt12 t-sm">Hay <b>' + admins + '</b> persona(s) con acceso a Admin.' +
@@ -1276,6 +1284,32 @@ async function editarCorreo(id){
   }
   pintarEquipo();
   toast(email ? 'Correo guardado — ahora ' + e.nombre.split(' ')[0] + ' puede crear su cuenta' : 'Correo quitado', true);
+}
+
+/* 1-dic-2026: el puesto decide lo que cada quien ve en el menú (Ventas semanales: gerente, subgerente y fieldmaster) y
+   en las pantallas (gerente/subgerente llevan la tienda). Solo puestos de PUESTOS_FICHA; el servidor vuelve a revisarlo.
+   El cambio se nota en su teléfono la próxima vez que entre con su PIN. */
+async function editarPuesto(id){
+  const e = _equipo.filter(function(x){ return x.id === id; })[0];
+  if(!e) return;
+  const lista = PUESTOS_FICHA.map(function(p, i){ return (i + 1) + ') ' + p + (p === e.puesto ? '   ← hoy' : ''); }).join('\n');
+  const r = prompt('Puesto de ' + e.nombre.split(' ')[0] + '. Escribe el número:\n\n' + lista, '');
+  if(r === null || !r.trim()) return;
+  const puesto = PUESTOS_FICHA[parseInt(r, 10) - 1];
+  if(!puesto || !/^\d+$/.test(r.trim())){ toast('Escribe solo el número del puesto (1 a ' + PUESTOS_FICHA.length + ')', false); return; }
+  if(puesto === e.puesto) return;
+
+  if(_equipoViaSesion){
+    const res = await equipoRpc_('equipo_cambiar', { p_id: id, p_campo: 'puesto', p_valor: puesto });
+    if(!res.ok){ toast(res.msg, false); return; }
+    Object.assign(e, res.fila);
+  } else {
+    const { error } = await sb.from('empleados').update({ puesto: puesto }).eq('id', id);
+    if(error){ toast(errorEquipo(error), false); return; }
+    e.puesto = puesto;
+  }
+  pintarEquipo();
+  toast(e.nombre.split(' ')[0] + ' ahora es ' + puesto + ' ✓ (lo verá al volver a entrar)', true);
 }
 
 async function altaEmpleado(){

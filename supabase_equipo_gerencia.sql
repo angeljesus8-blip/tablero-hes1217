@@ -55,7 +55,7 @@ AS $$
 $$;
 
 
--- ── 2 · Cambiar a alguien: admin, activo o correo ──
+-- ── 2 · Cambiar a alguien: admin, activo, correo o puesto (puesto desde el 1-dic-2026) ──
 CREATE OR REPLACE FUNCTION public.equipo_cambiar(p_store text, p_token text, p_id bigint, p_campo text, p_valor text)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_temp
@@ -89,6 +89,15 @@ BEGIN
        SET email = v_mail,
            user_id = CASE WHEN coalesce(lower(email), '') = coalesce(v_mail, '') THEN user_id ELSE NULL END
      WHERE id = e.id;
+  ELSIF p_campo = 'puesto' THEN
+    -- 1-dic-2026: la fieldmaster estaba como «Asesor de Tienda» y el menú decide por puesto. Solo puestos de la lista
+    -- (la misma que PUESTOS_FICHA de admin.html). Nadie se cambia el suyo: el gerente no se quita «Gerente» por error
+    -- y se queda fuera de es_gerente_.
+    IF p_valor NOT IN ('Gerente de Tienda','Subgerente de Tienda','Asesor de Tienda','Encargado de Tienda','Auxiliar de Tienda','Fieldmaster') THEN
+      RETURN jsonb_build_object('ok', false, 'error', 'valor_invalido');
+    END IF;
+    IF e.empno = v_yo THEN RETURN jsonb_build_object('ok', false, 'error', 'tu_puesto'); END IF;
+    UPDATE public.empleados SET puesto = p_valor WHERE id = e.id;
   ELSE
     RETURN jsonb_build_object('ok', false, 'error', 'campo_invalido');
   END IF;
@@ -139,3 +148,5 @@ NOTIFY pgrst, 'reload schema';
 
 -- COMPROBAR: con una llave falsa no sale nadie. Esperado: 0.
 SELECT count(*) AS con_llave_falsa FROM public.equipo_admin_lista('1217', 'llave-falsa');
+-- COMPROBAR (1-dic-2026): ya cambia el puesto. Esperado: true.
+SELECT position('Fieldmaster' in pg_get_functiondef('public.equipo_cambiar(text,text,bigint,text,text)'::regprocedure)) > 0 AS cambia_puesto;

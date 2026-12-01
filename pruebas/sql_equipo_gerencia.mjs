@@ -96,7 +96,18 @@ r = await cambia(tok['100010'], id['100030'], 'activo', 'false');
 t('dar de baja a un asesor', r.ok && r.fila.activo === false);
 t('…y su sesión de PIN deja de abrir al momento', !(await q(`select public.escritura_ok_('1217',$1) r`, [tok['100030']]))[0].r);
 t('una ficha de OTRA tienda no se toca desde la 1217', (await cambia(tok['100010'], id['900001'], 'admin', 'false')).error === 'no_existe');
-t('campo no permitido (p. ej. empno o puesto): rechazado', (await cambia(tok['100010'], id['100030'], 'empno', '1')).error === 'campo_invalido');
+t('campo no permitido (p. ej. empno): rechazado', (await cambia(tok['100010'], id['100030'], 'empno', '1')).error === 'campo_invalido');
+
+console.log('— puesto (1-dic-2026)');
+r = await cambia(tok['100010'], id['100020'], 'puesto', 'Fieldmaster');
+t('el gerente cambia un puesto a Fieldmaster', r.ok && r.fila.puesto === 'Fieldmaster', JSON.stringify(r));
+t('…y el login lo entrega (el menú decide por él)', (await q(`select emp_puesto from public.login_empleado_filas_('100020')`))[0].emp_puesto === 'Fieldmaster');
+t('puesto fuera de la lista: rechazado', (await cambia(tok['100010'], id['100020'], 'puesto', 'Gerente General')).error === 'valor_invalido');
+t('cebo: mayúsculas distintas tampoco pasan', (await cambia(tok['100010'], id['100020'], 'puesto', 'fieldmaster')).error === 'valor_invalido');
+t('el gerente NO se cambia el suyo (se quedaría fuera de es_gerente_)', (await cambia(tok['100010'], id['100010'], 'puesto', 'Asesor de Tienda')).error === 'tu_puesto');
+t('el subgerente NO cambia puestos', (await cambia(tok['100020'], id['100010'], 'puesto', 'Asesor de Tienda')).error === 'sin_permiso');
+r = await cambia(tok['100010'], id['100020'], 'puesto', 'Subgerente de Tienda');
+t('se regresa a Subgerente', r.ok && r.fila.puesto === 'Subgerente de Tienda');
 
 console.log('— altas');
 const alta = async (token, n, nom, mail) => (await q(`select public.equipo_alta('1217',$1,$2,$3,'Asesor de Tienda',false,$4) r`, [token, n, nom, mail]))[0].r;
