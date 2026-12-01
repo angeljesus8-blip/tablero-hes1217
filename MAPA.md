@@ -109,6 +109,9 @@ mandan la llave. **La regla `r_llave_en_llamadas` de verificar.py** falla si una
 llama algo sin `p_token` (salvo `SIN_LLAVE_POR_DISENO`, cada una con su porqué); las del
 horario quedan como aviso hasta la Fase 3c. Repegar un .sql viejo de esas funciones crea
 otra versión sin llave: repegar después el de lecturas, que la borra sola.
+**Y quien las llama por dentro va a la interna** (sección 4, el mismo 30-nov): `tablero_todo`
+llamaba a `ventas_hoy(p_store)` sin llave y el attach del día desapareció del tablero. El SQL
+reescribe la definición viva de cada llamador interno para que use `<nombre>__abierta_`.
 
 **Auditoría desde fuera (30-nov-2026).** `pruebas/auditoria_desde_fuera.mjs` llama SIN
 llave cada función de los .sql y de las pantallas, y lee cada tabla, con GET (solo

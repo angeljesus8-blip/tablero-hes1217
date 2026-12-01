@@ -88,6 +88,37 @@ BEGIN
   END LOOP;
 END $do$;
 
+-- ── 4 · Quien las llama POR DENTRO va a la interna (30-nov-2026, el mismo día) ──
+-- Error mío al cerrarlas: `tablero_todo` (que ya revisa la llave al entrar) llamaba por dentro
+-- a ventas_hoy(p_store) SIN llave; al quedar la puerta, recibía vacío y el attach del día dejó de
+-- verse en el tablero. Toda función que llame por dentro a una de éstas pasa a llamar a su
+-- __abierta_. Se reescribe la definición QUE VIVE EN LA BASE (pg_get_functiondef), no una copia
+-- del repo: así no se regresa nada viejo. CREATE OR REPLACE conserva dueño y permisos.
+DO $do$
+DECLARE
+  nombres text[] := ARRAY['ventas_hoy','ventas_detalle','accesorios_reporte','concurso_lista','concurso_marcador',
+                          'concurso_participantes_lista','equipo_divergencias','preventa_lista',
+                          'accesorios_catalogo_lista','concurso_config','captura_config',
+                          'concurso_detalle','concurso_roles_lista'];
+  patron text;
+  r record; d text; n int := 0;
+BEGIN
+  patron := 'public\.(' || array_to_string(nombres, '|') || ')\s*\(';
+  FOR r IN SELECT p.oid, p.proname FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace
+            WHERE s.nspname = 'public'
+              AND p.prokind = 'f'
+              AND NOT (p.proname = ANY (nombres))
+              AND p.proname NOT LIKE '%\_\_abierta\_'
+              AND p.prosrc ~ patron LOOP
+    d := pg_get_functiondef(r.oid);
+    d := regexp_replace(d, '(public\.(' || array_to_string(nombres, '|') || '))(\s*\()', '\1__abierta_\3', 'g');
+    EXECUTE d;
+    n := n + 1;
+    RAISE NOTICE 'Ahora llama a la interna: %', r.proname;
+  END LOOP;
+  RAISE NOTICE 'Funciones que llamaban por dentro, corregidas: %', n;
+END $do$;
+
 NOTIFY pgrst, 'reload schema';
 
 -- COMPROBAR (lo último es lo que enseña el editor): con una llave falsa, todas en cero.
