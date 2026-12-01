@@ -62,6 +62,26 @@ body { font-family:'Montserrat',sans-serif; background:var(--fondo); color:var(-
 /* --tinta-2 (6.7:1): era gris claro (2.3:1), y las notas son lo que más se lee aquí. */
 .card .note { font-size:12px;color:var(--tinta-2);margin-bottom:12px;line-height:1.5; }
 
+/* Pestañas que juntan varios trabajos (1-dic-2026): título de sección,
+   atajos arriba y lo que se usa poco plegado. */
+.grupo-tit { font-size:13px;font-weight:800;color:var(--tinta-2);text-transform:uppercase;
+  letter-spacing:.04em;margin:26px 2px 10px;padding-bottom:6px;border-bottom:2px solid var(--linea);
+  scroll-margin-top:12px; }
+.grupo-tit:first-of-type { margin-top:6px; }
+.saltos { display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px; }
+.saltos a { font-size:12px;font-weight:700;color:var(--tinta-2);text-decoration:none;
+  padding:6px 12px;border:1.5px solid var(--linea);border-radius:999px;background:#fff; }
+.plegable > summary { cursor:pointer;font-size:13px;font-weight:800;color:var(--tinta-2);
+  padding:12px 14px;background:#fff;border:1px solid var(--linea);border-radius:14px;margin-bottom:14px; }
+.plegable[open] > summary { margin-bottom:14px; }
+/* Una tarjeta entera plegada: el resumen hace de título (como .card h2). */
+.plegable-card > summary { cursor:pointer;font-size:14px;font-weight:800; }
+.plegable-card[open] > summary { margin-bottom:12px; }
+/* «¿Cómo funciona?»: la explicación larga de una tarjeta, a un toque. */
+.como { margin:-4px 0 12px; }
+.como > summary { cursor:pointer;font-size:12px;font-weight:700;color:var(--tinta-3); }
+.como > .note { margin:8px 0 0; }
+
 /* FORM */
 .field { margin-bottom:10px; }
 .field label { font-size:11px;font-weight:700;color:var(--tinta-2);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:4px; }
@@ -261,25 +281,22 @@ body { font-family:'Montserrat',sans-serif; background:var(--fondo); color:var(-
   <!-- El aviso de cuadre se fue con la hoja (fase 6, 17-ago-2026): ya no hay
        dos lados que comparar. Ver el comentario de `revisarCuadre` abajo. -->
 
+  <!-- Pestañas reacomodadas el 1-dic-2026: de 9 a 6, ordenadas por trabajo.
+       Las direcciones viejas (#eol, #preventa, #config…) caen en su pestaña
+       nueva por TAB_VIEJAS, más abajo. Bundles (retirado el 4-ago) se borró de
+       aquí; la tabla y su historial en Supabase siguen intactos. -->
   <div class="tab-bar">
-    <button class="on" onclick="tab('cat',this);cargarCatAcc()">📦 Catálogo</button>
-    <button onclick="tab('promos',this)">🔥 Promos</button>
-    <!-- Bundles retirado el 4-ago-2026: la tienda dejó de manejar paquetes.
-         Sin este botón no hay forma de llegar a #pane-bundles, así que ya no se
-         pueden crear ni borrar. El panel y su código se quedan abajo, sin uso,
-         y en el servidor no se ha tocado nada: la hoja `Bundles`, la tabla de
-         Supabase y los 20 combos históricos siguen intactos. Para reactivarlo,
-         devolver este botón. -->
-    <button onclick="tab('eol',this)">🏷️ EOL</button>
-    <button onclick="tab('preventa',this);cargarPreventaAdmin()">🎁 Preventa</button>
+    <button class="on" onclick="tab('cat',this)">📦 Inventario</button>
+    <button onclick="tab('promos',this);cargarPreventaAdmin()">🔥 Promos y EOL</button>
     <button onclick="tab('avisos',this);cargarListaAvisos()">📢 Avisos</button>
     <button onclick="tab('comis',this);cargarComisionesCloud()">💰 Comisiones</button>
-    <button onclick="tab('equipo',this);cargarPines();cargarEquipo();cargarTecnicos();repaMeses()">👥 Equipo</button>
-    <button onclick="tab('concurso',this);cargarConcursoAdmin()">🏆 Concurso</button>
-    <button onclick="tab('config',this);loadConfig()">⚙️ Config</button>
+    <button onclick="tab('equipo',this);cargarPines();cargarEquipo();loadConfig()">👥 Equipo</button>
+    <button onclick="tab('mrfix',this);cargarCatAcc();cargarTecnicos();repaMeses();loadConfig()">🔧 Mr Fix y accesorios</button>
+    <!-- Solo se enseña con un concurso vigente (concursoBoton_), igual que en el tablero. -->
+    <button id="tabConcurso" style="display:none" onclick="tab('concurso',this);cargarConcursoAdmin()">🏆 Concurso</button>
   </div>
 
-  <!-- CATÁLOGO -->
+  <!-- INVENTARIO -->
   <div class="pane on" id="pane-cat">
     <div class="card">
       <h2>📦 Catálogo e inventario</h2>
@@ -303,7 +320,10 @@ body { font-family:'Montserrat',sans-serif; background:var(--fondo); color:var(-
       <div class="result" id="resExhib"></div>
     </div>
 
-    <div class="card mt14">
+
+    <details class="plegable mt14">
+      <summary>Otros archivos y herramientas</summary>
+    <div class="card">
       <h2>📋 Catálogo de referencia</h2>
       <p class="note">Excel con <b>todos los productos que maneja la tienda</b> (SKU · descripción · EAN/UPC). Sin existencias ni precios — complementa el informe de artículos.</p>
       <input type="file" id="fileCatRef" accept=".xlsx,.xls" hidden>
@@ -325,72 +345,17 @@ body { font-family:'Montserrat',sans-serif; background:var(--fondo); color:var(-
       <div id="sinTrad"></div>
     </div>
 
-    <!-- Accesorios del SKU genérico (20-ago-2026, v198).
-         Estuvo unas horas en Captura de Series, junto al Excel del mes, porque
-         el momento en que se descubre que falta un producto es capturando un
-         ticket. Se movió aquí por una razón que pesa más: quien no se acuerda
-         de dónde estaba busca los catálogos donde están todos los catálogos.
-         En Captura queda una línea que dice dónde se agregan. -->
-    <div class="card mt14">
-      <h2>🔌 Accesorios · SKU genérico</h2>
-      <p class="note">Micas, cargadores, kits y los productos de Mr&nbsp;Fix. Este
-        <b>no se sube, se escribe</b>: son dos docenas y cambian de uno en uno.
-        Es la lista que sale al capturar un ticket de accesorio.</p>
-      <div id="catAccLista"><p class="note">Abre esta pestaña para cargar…</p></div>
-      <button class="btn-pri" onclick="catAccNuevo()"
-              style="width:auto;padding:10px 14px;margin-top:10px">＋ Producto nuevo</button>
-
-      <!-- La ficha. Se llena al tocar un producto, o vacía para dar de alta. -->
-      <div id="catAccFicha" style="display:none;margin-top:14px;padding-top:14px;
-           border-top:2px solid var(--linea)">
-        <div id="catAccUsos" class="note" style="display:none;background:var(--fondo);
-             border-radius:8px;padding:9px 11px;margin-bottom:10px"></div>
-
-        <div class="field">
-          <label>Nombre del producto</label>
-          <input id="catAccNombre" autocapitalize="characters" autocomplete="off"
-                 placeholder="MICA HR">
-        </div>
-        <div class="field">
-          <label>Código de artículo</label>
-          <input id="catAccArt" autocapitalize="characters" autocomplete="off"
-                 placeholder="43739-MICAHR" oninput="catAccMirarArt()">
-          <p class="note mt5">El que teclea el cajero en «N. de
-            serie». De aquí sale la propuesta automática al leer el ticket: sin él,
-            este producto <b>nunca se propondrá solo</b>.<br>
-            Si el POS lo imprime de varias formas, ponlas <b>todas separadas por
-            coma</b> — el cargador de 100W sale unas veces como
-            <code>CARGA100WTS</code> y otras como <code>CARGADOR100</code>, y con
-            un solo código la mitad de sus tickets no lo encuentra.</p>
-          <div id="catAccAvisoArt" class="cat-av" style="display:none"></div>
-        </div>
-        <div class="field">
-          <label>Precio de referencia</label>
-          <input id="catAccPrecio" inputmode="decimal" autocomplete="off"
-                 oninput="catAccMirarPrecio()">
-          <p class="note mt5">Ayuda a ordenar la lista, no es el
-            precio de venta: el real sale del ticket.</p>
-          <div id="catAccAvisoPrecio" class="cat-av" style="display:none"></div>
-        </div>
-        <div class="field">
-          <label>SKU con el que se cobra</label>
-          <input id="catAccSku" inputmode="numeric" autocomplete="off" placeholder="43739">
-          <p class="note mt5">Casi todo va con el genérico
-            <b>43739</b>. Los Office no: Personal es 63602 y Familia 57518. Es la
-            columna E del Excel de comisiones.</p>
-        </div>
-        <div class="field">
-          <label>Orden en la lista</label>
-          <input id="catAccOrden" inputmode="numeric" autocomplete="off" placeholder="100">
-        </div>
-        <button class="btn-pri" onclick="catAccGuardar()">Guardar producto</button>
-        <div class="result" id="resCatAcc"></div>
-      </div>
-    </div>
+    </details>
   </div>
 
-  <!-- PROMOS CEA -->
+  <!-- PROMOS Y EOL: lo que llega por circular del corporativo. -->
   <div class="pane" id="pane-promos">
+    <nav class="saltos">
+      <a href="javascript:void 0" onclick="saltarA_('secPromos')">🔥 Promos</a>
+      <a href="javascript:void 0" onclick="saltarA_('secEol')">🏷️ EOL</a>
+      <a href="javascript:void 0" onclick="saltarA_('secPreventa')">🎁 Preventa</a>
+    </nav>
+    <h3 class="grupo-tit" id="secPromos">🔥 Promociones</h3>
     <div class="card">
       <h2>🔥 Promociones CEA</h2>
       <p class="note">Sube el PDF del CEA de promociones. La app extrae promos y productos EOL — ambos se guardan automáticamente.</p>
@@ -418,59 +383,12 @@ body { font-family:'Montserrat',sans-serif; background:var(--fondo); color:var(-
     <!-- Lo que el CEA lanza y la tienda nunca ha tenido: se ofrece abrirlo como
          preventa. Lo llena pvCeaPreparar() al leer el archivo. -->
     <div class="card" id="pvCea" style="display:none"></div>
-  </div>
 
-  <!-- BUNDLES -->
-  <div class="pane" id="pane-bundles">
+    <h3 class="grupo-tit" id="secEol">🏷️ EOL</h3>
     <div class="card">
-      <h2>📎 Desde CEA Bundle (PDF)</h2>
-      <p class="note">Sube el PDF del comunicado y la app extrae los bundles automáticamente — nombre, SKUs, precio y vigencia.</p>
-      <input type="file" id="filePdfBundle" accept="application/pdf,.pdf" hidden>
-      <div class="filebox" id="fboxBundle" onclick="document.getElementById('filePdfBundle').click()">
-        <div class="ph" id="fphBundle">📄 Toca para elegir el PDF del CEA Bundle</div>
-      </div>
-      <div id="previewBundles" style="display:none">
-        <div class="prev-hdr" id="prevHdr"></div>
-        <div id="prevList"></div>
-        <button class="btn-pri" id="btnSaveAll" onclick="saveBundlesFromPdf()">💾 Guardar todos en la nube</button>
-      </div>
-    </div>
-    <div class="divider">o agregar manualmente</div>
-    <div class="card">
-      <h2>Nuevo bundle</h2>
-      <div class="field"><label>Nombre del bundle</label><input id="bNom" placeholder="Ej: Bundle FreeBuds Pro 5"></div>
-      <div class="field">
-        <label>SKUs participantes (uno por línea o separados por coma)</label>
-        <textarea id="bSkus" placeholder="100285218&#10;100285200&#10;100285197"></textarea>
-      </div>
-      <div class="field"><label>Precio total del bundle</label><input id="bPx" type="number" placeholder="5999" inputmode="numeric"></div>
-      <div class="g2">
-        <div class="field"><label>Desde</label><input id="bD1" type="date"></div>
-        <div class="field"><label>Hasta</label><input id="bD2" type="date"></div>
-      </div>
-      <button class="btn-pri" id="btnB" onclick="addBundle()">Agregar bundle</button>
-    </div>
-    <div class="list-hdr" style="display:flex;align-items:center;justify-content:space-between">
-      <span>Bundles activos</span>
-      <button onclick="clearBundles()" style="font-size:11px;padding:4px 10px;border:1.5px solid var(--alerta-borde);background:var(--alerta-bg);color:var(--rojo);border-radius:8px;cursor:pointer;font-family:inherit;font-weight:700">🗑️ Limpiar todos</button>
-    </div>
-    <div id="listB"></div>
-  </div>
-
-  <!-- EOL -->
-  <div class="pane" id="pane-eol">
-    <div class="card">
-      <h2>📊 Subir lista desde Excel</h2>
-      <p class="note">Excel con columna <b>SKU</b> (obligatoria) y opcionalmente <b>Descripcion</b>/<b>Precio</b>. Útil para agregar muchos SKUs de golpe — por ejemplo la lista de "Discontinued" del inventario corporativo.</p>
-      <input type="file" id="fileEolXlsx" accept=".xlsx,.xls" hidden>
-      <div class="filebox" id="fboxEolXlsx" onclick="document.getElementById('fileEolXlsx').click()">
-        <div class="ph" id="fphEolXlsx">📄 Toca para elegir el Excel de EOL</div>
-      </div>
-    </div>
-    <div class="divider">o desde CEA de Promos (PDF)</div>
-    <div class="card">
-      <h2>📎 Desde CEA de listado EOL (PDF)</h2>
-      <p class="note">Sube el PDF del CEA o del ADENDUM del <b>listado de artículos EOL</b> (el CEA 189 y sus adendums): los renglones con ESTATUS EOL, <b>sin precio</b>. Aquí la tienda cobra la última pieza de exhibición al <b>50% del precio regular</b>.<br><br>⚠️ Si el comunicado trae <b>precio de promoción</b> —como «PROMOCIONES EOL»— va por la pestaña <b>Promociones</b>, no por aquí: ahí se guarda el precio que el CEA manda cobrar, con su vigencia y sus MSI.</p>
+      <h2>📎 CEA de listado EOL (PDF)</h2>
+      <p class="note">El CEA 189 y sus adendums: renglones con ESTATUS EOL, <b>sin precio</b>. La última pieza de exhibición se cobra al <b>50% del precio regular</b>.</p>
+      <p class="note t-rojo">⚠️ Si el comunicado trae <b>precio de promoción</b> —como «PROMOCIONES EOL»— súbelo <b>arriba, en Promociones</b>: ahí se guarda el precio que el CEA manda cobrar, con su vigencia y sus MSI.</p>
       <input type="file" id="filePdfEol" accept="application/pdf,.pdf" hidden>
       <div class="filebox" id="fboxEol" onclick="document.getElementById('filePdfEol').click()">
         <div class="ph" id="fphEol">📄 Toca para elegir el PDF del CEA</div>
@@ -482,18 +400,69 @@ body { font-family:'Montserrat',sans-serif; background:var(--fondo); color:var(-
       <div id="prevListEol"></div>
       <button class="btn-pri" id="btnSaveEol" onclick="saveEolFromPdf()">💾 Guardar todos en la nube</button>
     </div>
-    <div class="divider">o agregar manualmente</div>
+    <details class="plegable">
+      <summary>Otras formas: Excel o a mano</summary>
     <div class="card">
-      <h2>Nuevo EOL</h2>
-      <p class="note">Agrega los SKUs del comunicado de Huawei. Los que ya están en el sistema siguen vigentes.</p>
+      <h2>📊 Lista desde Excel</h2>
+      <p class="note">Columna <b>SKU</b> (obligatoria) y opcionalmente <b>Descripcion</b>/<b>Precio</b>. Para muchos SKUs de golpe, como la lista de «Discontinued» del inventario corporativo.</p>
+      <input type="file" id="fileEolXlsx" accept=".xlsx,.xls" hidden>
+      <div class="filebox" id="fboxEolXlsx" onclick="document.getElementById('fileEolXlsx').click()">
+        <div class="ph" id="fphEolXlsx">📄 Toca para elegir el Excel de EOL</div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>✍️ Un EOL a mano</h2>
+      <p class="note">Los que ya están en el sistema siguen vigentes.</p>
       <div class="g2">
         <div class="field"><label>SKU</label><input id="eSku" placeholder="100261822" inputmode="numeric"></div>
         <div class="field"><label>Precio regular</label><input id="ePx" type="number" placeholder="2998" inputmode="numeric"></div>
       </div>
       <button class="btn-pri" id="btnE" onclick="addEol()">Agregar EOL</button>
     </div>
+    </details>
     <div class="list-hdr">EOL en la nube</div>
     <div id="listE"></div>
+
+    <h3 class="grupo-tit" id="secPreventa">🎁 Preventa</h3>
+    <div class="card">
+      <h2>🎁 Preventa abierta</h2>
+      <p class="note">Equipos que se pueden apartar <b>aunque no hayan llegado</b>.</p>
+      <details class="como"><summary>¿Cómo funciona?</summary>
+      <p class="note">No están en el catálogo ni en el inventario, así que el nombre y el
+        precio salen de aquí. Mientras la preventa esté abierta, el cupo <b>frena</b> los
+        apartados; al terminarla, el SKU se libera y sigue su vida normal en el tablero.</p>
+      </details>
+      <div id="pvLista"></div>
+      <button class="btn-del" id="pvBtnTodo" style="width:100%;margin-top:12px;display:none"
+              onclick="pvTerminar(null)">🛑 Terminar toda la preventa</button>
+      <div class="result" id="resPvFin"></div>
+    </div>
+
+    <div class="card">
+      <h2>➕ Abrir preventa de un equipo</h2>
+      <p class="note">Lo que dice la circular. Si el corporativo aún no da el <b>cupo</b>,
+        déjalo <b>vacío</b>: la preventa abre igual y nadie se queda sin apartar por un número inventado.</p>
+      <div class="eq-grid mt12">
+        <div class="field">
+          <label>SKU (como sale en el ticket)</label>
+          <input id="pvSku" inputmode="numeric" placeholder="9 dígitos" maxlength="12">
+        </div>
+        <div class="field">
+          <label>Producto (así se ve en la tarjeta)</label>
+          <input id="pvProducto" placeholder="PURA 90S 12+512 NEGRO">
+        </div>
+        <div class="field">
+          <label>Precio</label>
+          <input id="pvPrecio" inputmode="decimal" placeholder="19999">
+        </div>
+        <div class="field">
+          <label>Cupo en piezas (vacío = sin límite)</label>
+          <input id="pvCupo" inputmode="numeric" placeholder="36" maxlength="5">
+        </div>
+      </div>
+      <button class="btn-pri" onclick="pvAbrir()">🎁 Abrir la preventa</button>
+      <div class="result" id="resPvAlta"></div>
+    </div>
   </div>
 
   <!-- AVISOS CEA / LEA -->
@@ -547,7 +516,10 @@ body { font-family:'Montserrat',sans-serif; background:var(--fondo); color:var(-
   <div class="pane" id="pane-comis">
     <div class="card">
       <h2>📊 Captura de "Comisiones HES" (Sonar)</h2>
-      <p class="note"><b>Lo más confiable:</b> en Sonar selecciona la tabla con el mouse, <b>Ctrl+C</b>, da clic en el cuadro de abajo y <b>Ctrl+V</b>. Los datos entran exactos y con el nombre completo — sin OCR y sin revisar dígitos. Si prefieres la captura de pantalla, también sirve: te pedirá marcar la zona de la tabla, y ahí sí conviene revisar los números.</p>
+      <p class="note">En Sonar selecciona la tabla, <b>Ctrl+C</b>, clic en el cuadro y <b>Ctrl+V</b>.</p>
+      <details class="como"><summary>¿Y con captura de pantalla?</summary>
+      <p class="note">Pegar la tabla copiada es lo más confiable: entra exacta y con el nombre completo, sin OCR. La captura de pantalla también sirve: te pedirá marcar la zona de la tabla, y ahí sí conviene revisar los números.</p>
+      </details>
       <input type="file" id="fileComis" accept="image/*" hidden>
       <div class="filebox" id="fboxComis" tabindex="0" onclick="document.getElementById('fileComis').click()">
         <div class="ph" id="fphComis">📋 Da clic aquí y pega con Ctrl+V la tabla copiada de Sonar (o una captura)</div>
@@ -561,7 +533,7 @@ body { font-family:'Montserrat',sans-serif; background:var(--fondo); color:var(-
 
     <div class="card mt14">
       <h2>🛡️ Captura de "Garantías por fechas" (Sonar Attach)</h2>
-      <p class="note">Igual que arriba: <b>Ctrl+C</b> en Sonar y <b>Ctrl+V</b> aquí es lo más seguro (esta tabla es la que peor se lee por OCR, por sus celdas de color). Se cruza automáticamente con la lista de arriba por número de empleado.</p>
+      <p class="note">Igual que arriba. Aquí pegar es todavía más importante: por sus celdas de color, esta tabla es la que peor se lee por OCR. Se cruza sola con la de arriba por número de empleado.</p>
       <input type="file" id="fileGar" accept="image/*" hidden>
       <div class="filebox" id="fboxGar" tabindex="0" onclick="document.getElementById('fileGar').click()">
         <div class="ph" id="fphGar">📋 Da clic aquí y pega con Ctrl+V la tabla copiada de Sonar (o una captura)</div>
@@ -592,15 +564,15 @@ body { font-family:'Montserrat',sans-serif; background:var(--fondo); color:var(-
     <div id="comisCloudInfo"><p class="vacio-chico">Abre esta pestaña para cargar…</p></div>
   </div>
 
-  <!-- CONFIG TIENDA -->
   <!-- EQUIPO -->
-  <!-- Reporte de accesorios (SKU genérico 43739) para el Excel regional -->
-
   <div class="pane" id="pane-equipo">
     <!-- PIN personal (30-nov-2026): funciona con tu PIN o con tu correo; el servidor decide si eres gerencia -->
     <div class="card" id="pinesCard">
       <h2>🔑 PIN del equipo</h2>
-      <p class="note">Cada persona entra con su número y <b>su PIN de 6 dígitos</b>. La primera vez, o si olvidó su PIN, genera aquí su <b>código de alta</b> y dáselo <b>en persona</b>: sirve una sola vez y vence en 24 horas. «Cerrar sesiones» saca a esa persona de todos sus teléfonos (por ejemplo, si lo perdió).</p>
+      <p class="note">Primera vez u olvidó su PIN: genera su <b>código de alta</b> y dáselo <b>en persona</b>.</p>
+      <details class="como"><summary>¿Cómo funciona?</summary>
+      <p class="note">Cada persona entra con su número y <b>su PIN de 6 dígitos</b>. El código de alta sirve una sola vez y vence en 24 horas. «Cerrar sesiones» saca a esa persona de todos sus teléfonos (por ejemplo, si lo perdió).</p>
+      </details>
       <div id="pinesCodigo"></div>
       <div id="pinesLista"><p class="note centro suave">Cargando…</p></div>
     </div>
@@ -613,8 +585,10 @@ body { font-family:'Montserrat',sans-serif; background:var(--fondo); color:var(-
       <div id="divergEquipo" class="note" style="display:none;margin-top:12px;background:var(--alerta-bg);border-color:var(--alerta-borde);color:var(--alerta)"></div>
     </div>
 
+    <!-- Plegada (1-dic-2026): se usa cuando entra alguien, no cada vez que se abre Equipo. -->
     <div class="card" id="equipoAltaCard">
-      <h2>➕ Dar de alta</h2>
+      <details class="plegable-card">
+      <summary>➕ Dar de alta a alguien</summary>
       <div class="eq-grid">
         <div class="field">
           <label>Número de empleado</label>
@@ -639,25 +613,135 @@ body { font-family:'Montserrat',sans-serif; background:var(--fondo); color:var(-
       <label class="eq-check"><input type="checkbox" id="nuevoEmpAdmin"> <span>Puede abrir <b>Admin</b> (subir catálogo, promos, EOL y comisiones)</span></label>
       <button class="btn-pri" onclick="altaEmpleado()">➕ Agregar al equipo</button>
       <div class="result" id="resEquipo"></div>
+      </details>
+    </div>
+
+    <!-- Venía de ⚙️ Config (1-dic-2026). Se queda junto a la ficha del equipo
+         porque el aviso de nombres sin cuadrar compara justo estas dos listas. -->
+    <div class="card">
+      <h2>📋 Vendedores en Captura</h2>
+      <p class="note">La lista que sale al capturar una venta y la que suma comisiones en el Excel regional.</p>
+      <div class="field">
+        <label>Vendedores del equipo (uno por línea)</label>
+        <!-- ⚠️ El ejemplo NO puede tener forma de nombre real. El anterior decía
+     «Ana Quiroga / Luis Bermúdez / María Zepeda», y el 21-sep-2026
+     apareció una venta de ANA QUIROGA en la 1217: un nombre de ejemplo
+     acabó dentro de la lista del equipo y de ahí, en el desplegable de
+     Captura y en una venta de la Hoja. Un ejemplo que se puede confundir
+     con un dato acaba siendo un dato. Ahora dice qué hacer, no un nombre. -->
+        <textarea id="cfgVend" rows="6" placeholder="Un nombre por línea, como viene en nómina"></textarea>
+        <p class="pie-chico">Escritos <b>igual</b> que en «Quién entra a la app». Con una letra de diferencia la comisión de ese asesor no se suma a nadie en el Excel regional.</p>
+      </div>
+      <div class="field">
+        <label>Quién más ve «Ventas del día» en Captura</label>
+        <input id="cfgHoja" placeholder="Nombre como está en la lista de arriba">
+        <p class="pie-chico">Gerente y subgerente ya lo ven. Aquí va el nombre exacto del asesor que coteja las ventas: las ve y baja el CSV, pero no puede corregirlas.</p>
+      </div>
+      <button class="btn-pri" id="btnCfgEquipo" onclick="guardarConfig(['vendedores','hoja_auth'],'btnCfgEquipo','resCfgEquipo')">💾 Guardar</button>
+      <div class="result" id="resCfgEquipo"></div>
+    </div>
+  </div>
+
+  <!-- MR FIX Y ACCESORIOS (1-dic-2026): todo lo del 43739 y del servicio técnico
+       junto. Antes estaba repartido entre Catálogo, Equipo y Config. -->
+  <div class="pane" id="pane-mrfix">
+    <!-- Accesorios del SKU genérico (20-ago-2026, v198).
+         Estuvo unas horas en Captura de Series, junto al Excel del mes, porque
+         el momento en que se descubre que falta un producto es capturando un
+         ticket. Se movió aquí por una razón que pesa más: quien no se acuerda
+         de dónde estaba busca los catálogos donde están todos los catálogos.
+         En Captura queda una línea que dice dónde se agregan. -->
+    <div class="card">
+      <h2>🔌 Accesorios · SKU genérico</h2>
+      <p class="note">La lista que sale al capturar un ticket de accesorio: micas, cargadores, kits y lo de Mr&nbsp;Fix.
+        <b>No se sube, se escribe</b>, uno por uno.</p>
+      <div id="catAccLista"><p class="note">Abre esta pestaña para cargar…</p></div>
+      <button class="btn-pri" onclick="catAccNuevo()"
+              style="width:auto;padding:10px 14px;margin-top:10px">＋ Producto nuevo</button>
+
+      <!-- La ficha. Se llena al tocar un producto, o vacía para dar de alta. -->
+      <div id="catAccFicha" style="display:none;margin-top:14px;padding-top:14px;
+           border-top:2px solid var(--linea)">
+        <div id="catAccUsos" class="note" style="display:none;background:var(--fondo);
+             border-radius:8px;padding:9px 11px;margin-bottom:10px"></div>
+
+        <div class="field">
+          <label>Nombre del producto</label>
+          <input id="catAccNombre" autocapitalize="characters" autocomplete="off"
+                 placeholder="MICA HR">
+        </div>
+        <div class="field">
+          <label>Código de artículo</label>
+          <input id="catAccArt" autocapitalize="characters" autocomplete="off"
+                 placeholder="43739-MICAHR" oninput="catAccMirarArt()">
+          <p class="note mt5">El que teclea el cajero en «N. de
+            serie». De aquí sale la propuesta automática al leer el ticket: sin él,
+            este producto <b>nunca se propondrá solo</b>.<br>
+            Si el POS lo imprime de varias formas, ponlas <b>todas separadas por
+            coma</b> — el cargador de 100W sale unas veces como
+            <code>CARGA100WTS</code> y otras como <code>CARGADOR100</code>, y con
+            un solo código la mitad de sus tickets no lo encuentra.</p>
+          <div id="catAccAvisoArt" class="cat-av" style="display:none"></div>
+        </div>
+        <div class="field">
+          <label>Precio de referencia</label>
+          <input id="catAccPrecio" inputmode="decimal" autocomplete="off"
+                 oninput="catAccMirarPrecio()">
+          <p class="note mt5">Ayuda a ordenar la lista, no es el
+            precio de venta: el real sale del ticket.</p>
+          <div id="catAccAvisoPrecio" class="cat-av" style="display:none"></div>
+        </div>
+        <div class="field">
+          <label>SKU con el que se cobra</label>
+          <input id="catAccSku" inputmode="numeric" autocomplete="off" placeholder="43739">
+          <p class="note mt5">Casi todo va con el genérico
+            <b>43739</b>. Los Office no: Personal es 63602 y Familia 57518. Es la
+            columna E del Excel de comisiones.</p>
+        </div>
+        <div class="field">
+          <label>Orden en la lista</label>
+          <input id="catAccOrden" inputmode="numeric" autocomplete="off" placeholder="100">
+        </div>
+        <button class="btn-pri" onclick="catAccGuardar()">Guardar producto</button>
+        <div class="result" id="resCatAcc"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🔢 Códigos de reparación</h2>
+      <!-- Con esto la app sabe SOLA, al leer el ticket, si la linea es una
+           reparacion o un accesorio. Los accesorios ya se reconocen por su
+           codigo (43739 y los dos de Office); este es el del servicio tecnico.
+           Vacio = el asesor lo elige a mano, que es como estaba. -->
+      <div class="field">
+        <label>Códigos del servicio Mr Fix</label>
+        <input id="cfgSkuRep" placeholder="100175537, 100175545">
+        <p class="note mt6">El que sale en el ticket después de <code>SERVICIO:</code>.
+          <b>Si son varios, sepáralos con coma.</b> Con él, Captura distingue sola una
+          reparación de un accesorio; vacío, el asesor lo elige a mano.</p>
+      </div>
+      <button class="btn-pri" id="btnCfgRep" onclick="guardarConfig(['sku_reparacion'],'btnCfgRep','resCfgRep')">💾 Guardar</button>
+      <div class="result" id="resCfgRep"></div>
     </div>
 
     <div class="card">
       <h2>🔧 Técnicos externos</h2>
-      <p class="note">No son del equipo ni entran con número de empleado: son de
-        Mr&nbsp;Fix y solo consultan <b>las ventas de accesorios</b> y sus tickets.
-        Ni tablero, ni inventario, ni comisiones, ni nombres del equipo.<br>
-        Entran por su cuenta en <code>accesorios_tecnico.html</code>, con la clave
-        que sale aquí.</p>
+      <p class="note">Los de Mr&nbsp;Fix: solo consultan <b>las ventas de accesorios</b> y sus tickets.</p>
+      <details class="como"><summary>¿Cómo funciona?</summary>
+      <p class="note">No son del equipo ni entran con número de empleado. No ven tablero,
+        inventario, comisiones ni nombres del equipo. Entran por su cuenta en
+        <code>accesorios_tecnico.html</code>, con la clave que sale aquí.</p>
+      <p class="note">Dar de baja corta el acceso al momento.
+        No se borra: así queda constancia de si esa clave llegó a usarse y hasta cuándo.
+        <b>clave</b> le pone la que tú elijas, y la anterior deja de servir en el acto.
+        Mínimo 8 caracteres con letras y números: esa consulta está abierta en
+        internet y una corta se adivina probando.</p>
+      </details>
       <div id="tecLista"><p class="note">Cargando…</p></div>
       <div style="display:flex;gap:8px;margin-top:10px">
         <input id="tecNombre" class="campo f1" placeholder="Nombre del técnico">
         <button class="btn-pri btn-auto" onclick="tecAlta()">＋ Alta</button>
       </div>
-      <p class="note mt8">Dar de baja corta el acceso al momento.
-        No se borra: así queda constancia de si esa clave llegó a usarse y hasta cuándo.<br>
-        <b>clave</b> le pone la que tú elijas, y la anterior deja de servir en el acto.
-        Mínimo 8 caracteres con letras y números: esa consulta está abierta en
-        internet y una corta se adivina probando.</p>
     </div>
 
     <!-- Reparaciones del mes (24-ago-2026).
@@ -684,51 +768,8 @@ body { font-family:'Montserrat',sans-serif; background:var(--fondo); color:var(-
   </div>
 
   <!-- Concurso Oro y Plata (17-sep-2026). Pestaña propia a propósito: es un
-       periodo con fecha de término, y el día que acabe se quita entera sin
-       tocar nada de lo demás. Hasta hoy las dos cosas de aquí se hacían
-       pegando SQL en el panel de Supabase. -->
-  <!-- PREVENTA -->
-  <div class="pane" id="pane-preventa">
-    <div class="card">
-      <h2>🎁 Preventa abierta</h2>
-      <p class="note">Un equipo en preventa <b>aparece en el tablero y se puede apartar aunque
-        no haya llegado</b>: no está en el catálogo ni en el inventario, así que el nombre y el
-        precio salen de aquí. Mientras la preventa esté abierta, el cupo <b>frena</b> los
-        apartados; al terminarla, el SKU se libera y sigue su vida normal en el tablero.</p>
-      <div id="pvLista"></div>
-      <button class="btn-del" id="pvBtnTodo" style="width:100%;margin-top:12px;display:none"
-              onclick="pvTerminar(null)">🛑 Terminar toda la preventa</button>
-      <div class="result" id="resPvFin"></div>
-    </div>
-
-    <div class="card">
-      <h2>➕ Abrir preventa de un equipo</h2>
-      <p class="note">Sube lo que dice la circular. El <b>cupo</b> es cuántas piezas tiene
-        asignadas la tienda; déjalo <b>vacío</b> si el corporativo todavía no lo dice —así la
-        preventa abre igual y nadie se queda sin apartar por un número inventado.</p>
-      <div class="eq-grid mt12">
-        <div class="field">
-          <label>SKU (como sale en el ticket)</label>
-          <input id="pvSku" inputmode="numeric" placeholder="9 dígitos" maxlength="12">
-        </div>
-        <div class="field">
-          <label>Producto (así se ve en la tarjeta)</label>
-          <input id="pvProducto" placeholder="PURA 90S 12+512 NEGRO">
-        </div>
-        <div class="field">
-          <label>Precio</label>
-          <input id="pvPrecio" inputmode="decimal" placeholder="19999">
-        </div>
-        <div class="field">
-          <label>Cupo en piezas (vacío = sin límite)</label>
-          <input id="pvCupo" inputmode="numeric" placeholder="36" maxlength="5">
-        </div>
-      </div>
-      <button class="btn-pri" onclick="pvAbrir()">🎁 Abrir la preventa</button>
-      <div class="result" id="resPvAlta"></div>
-    </div>
-  </div>
-
+       periodo con fecha de término. Desde el 1-dic-2026 su botón solo sale
+       mientras hay un concurso vigente (concursoBoton_). -->
   <div class="pane" id="pane-concurso">
     <div class="card">
       <h2>🏆 Quién sale en el marcador</h2>
@@ -783,50 +824,6 @@ body { font-family:'Montserrat',sans-serif; background:var(--fondo); color:var(-
       <div id="cnRolSolo" class="note" style="display:none"></div>
       <button class="btn-pri" onclick="cnGuardarRol()">💾 Guardar el papel</button>
       <div class="result" id="resCnRol"></div>
-    </div>
-  </div>
-
-  <div class="pane" id="pane-config">
-    <div class="card">
-      <h2>⚙️ Configuración de tienda</h2>
-      <p class="note">Datos necesarios para que la app de <b>Captura de Series</b> funcione en todos los dispositivos del equipo.</p>
-      <!-- Con esto la app sabe SOLA, al leer el ticket, si la linea es una
-           reparacion o un accesorio. Los accesorios ya se reconocen por su
-           codigo (43739 y los dos de Office); este es el del servicio tecnico.
-           Vacio = el asesor lo elige a mano, que es como estaba. -->
-      <div class="field">
-        <label>Códigos de reparación (Mr Fix)</label>
-        <input id="cfgSkuRep" placeholder="100175537, 100175545">
-        <p class="note mt6">Sale en el ticket después de
-          <code>SERVICIO:</code>, igual que el <code>43739</code> de los accesorios.
-          <b>Si son varios, sepáralos con coma.</b>
-          Con él puesto, Captura de Series distingue sola las reparaciones de los
-          accesorios. <b>Si lo dejas vacío</b>, el asesor lo elige a mano.</p>
-      </div>
-      <div class="field">
-        <label>URL de la hoja de ventas (Google Sheets)</label>
-        <input id="cfgSheet" type="url" placeholder="https://docs.google.com/spreadsheets/d/…/edit">
-        <p class="pie-chico">Link de la hoja donde se concentran las ventas del equipo.</p>
-      </div>
-      <div class="field">
-        <label>Responsable de descargas</label>
-        <input id="cfgHoja" placeholder="Nombre de la hoja">
-        <p class="pie-chico">Nombre exacto del asesor que puede abrir la hoja desde Captura de Series.</p>
-      </div>
-      <div class="field">
-        <label>Vendedores del equipo (uno por línea)</label>
-        <!-- ⚠️ El ejemplo NO puede tener forma de nombre real. El anterior decía
-     «Ana Quiroga / Luis Bermúdez / María Zepeda», y el 21-sep-2026
-     apareció una venta de ANA QUIROGA en la 1217: un nombre de ejemplo
-     acabó dentro de la lista del equipo y de ahí, en el desplegable de
-     Captura y en una venta de la Hoja. Un ejemplo que se puede confundir
-     con un dato acaba siendo un dato. Ahora dice qué hacer, no un nombre. -->
-        <textarea id="cfgVend" rows="6" placeholder="Un nombre por línea, como viene en nómina"></textarea>
-        <p class="pie-chico">Escritos <b>igual</b> que en 👥 Equipo. Con una letra de diferencia la comisión de ese asesor no se suma a nadie en el Excel regional.</p>
-        <div id="divergCfg" class="note" style="display:none;margin-top:8px;background:var(--alerta-bg);border-color:var(--alerta-borde);color:var(--alerta)"></div>
-      </div>
-      <button class="btn-pri" id="btnConfig" onclick="guardarConfig()">💾 Guardar configuración</button>
-      <div class="result" id="resConfig"></div>
     </div>
   </div>
 </div>
@@ -908,15 +905,31 @@ function abrirAdmin(){
   fijarSubAdmin();
   document.getElementById('pinWrap').style.display = 'none';
   document.getElementById('app').style.display = 'block';
-  // loadBundles() se quitó con la pestaña (4-ago-2026): era un viaje al Apps
-  // Script en cada apertura de Admin para pintar un panel al que ya no se llega.
   loadEol();
-  /* El catálogo de accesorios se carga aquí y no solo al pulsar la pestaña,
-     porque 📦 Catálogo es la que está abierta al entrar: quien no la vuelva a
-     pulsar nunca vería más que «Abre esta pestaña para cargar…». */
-  cargarCatAcc();
+  /* El catálogo de accesorios ya no se carga aquí (1-dic-2026): se mudó a
+     🔧 Mr Fix, y su botón lo carga al abrirla. Antes estaba en 📦 Catálogo,
+     que es la pestaña abierta al entrar. */
   // Si venía de otra pestaña (recarga por versión nueva), se vuelve a ella.
   tabDeLaUrl_();
+  concursoBoton_();
+}
+
+/* El botón 🏆 solo sale con un concurso vigente (1-dic-2026), igual que la
+   tarjeta del tablero (`concursoVigente`). El de Oro y Plata acabó el 15-oct y
+   la pestaña seguía ahí, con un periodo «ya terminó». Nada se borra: el día que
+   la base tenga otro periodo vigente, el botón vuelve solo. Sin red o sin
+   respuesta se queda escondido — es lo que pasa también en el tablero. */
+async function concursoBoton_(){
+  const btn = document.getElementById('tabConcurso');
+  if(!btn) return;
+  let vigente = false;
+  try{
+    const { filas, error } = await sbLeerMotivo('concurso_config', { p_token: GAS_TOKEN });
+    vigente = !error && !!(filas && filas[0] && filas[0].vigente);
+  }catch(e){ vigente = false; }
+  btn.style.display = vigente ? '' : 'none';
+  // Quien recargó estando en 🏆 vuelve a ella ahora que ya se sabe si existe.
+  if(vigente && (location.hash || '') === '#concurso') tabDeLaUrl_();
 }
 
 /* `revisarCuadre` se retiró en la fase 6 (17-ago-2026, v170).
@@ -1063,7 +1076,7 @@ function equipoAviso(msg){
 }
 
 /* ── Los nombres que no cuadran entre las dos listas (28-ago-2026) ──────
-   La lista de vendedores (Configuración) y la tabla `empleados` (Equipo) son
+   La lista de vendedores (Equipo → Vendedores en Captura) y la tabla `empleados` (Equipo) son
    DOS listas escritas a mano, y `accesorios_reporte` las casa POR NOMBRE. Una
    letra de diferencia y la comisión de ese asesor no se suma a nadie en el
    Excel regional — sin que el Excel avise.
@@ -1080,7 +1093,7 @@ function equipoAviso(msg){
    No bloquea nada. La lista puede tener un nombre viejo sin limpiar y eso no
    impide trabajar; solo hay que verlo. */
 async function pintarDivergencias(){
-  const dest = ['divergEquipo','divergCfg']
+  const dest = ['divergEquipo']
     .map(function(id){ return document.getElementById(id); })
     .filter(Boolean);
   if(!dest.length) return;
@@ -1110,7 +1123,7 @@ async function pintarDivergencias(){
              escHtml(f.problema) + '</li>';
     }).join('') +
     '</ul><p style="margin:8px 0 0;font-size:11.5px">Se arregla escribiendo el ' +
-    'nombre <b>igual</b> en las dos listas: 👥 Equipo y ⚙️ Configuración.</p>';
+    'nombre <b>igual</b> en las dos listas de esta pestaña: «Quién entra a la app» y «Vendedores en Captura».</p>';
 
   dest.forEach(function(el){ el.innerHTML = html; el.style.display = 'block'; });
 }
@@ -1444,14 +1457,29 @@ function tab(id,btn){
 }
 /* Abre la pestaña que diga la dirección, pulsando SU botón: así corre también
    lo que carga esa pestaña (preventa, avisos…), igual que si se tocara. */
+/* Pestañas que se juntaron con otra el 1-dic-2026. Una dirección guardada
+   (#eol de antes de la actualización, un marcador) cae en su pestaña nueva y
+   en su sección, no en 📦 Inventario. */
+const TAB_VIEJAS = { eol:['promos','secEol'], preventa:['promos','secPreventa'],
+                     config:['equipo',null] };
 function tabDeLaUrl_(){
-  const id = (location.hash || '').replace(/^#/, '');
+  let id = (location.hash || '').replace(/^#/, '');
+  let seccion = null;
+  if(TAB_VIEJAS[id]){ seccion = TAB_VIEJAS[id][1]; id = TAB_VIEJAS[id][0]; }
   if(!id || id === 'cat' || !document.getElementById('pane-' + id)) return false;
   const btn = [...document.querySelectorAll('.tab-bar button')]
     .find(b => (b.getAttribute('onclick') || '').indexOf("tab('" + id + "'") >= 0);
-  if(!btn) return false;
+  // Un botón escondido (el 🏆 sin concurso vigente) no se pulsa: no hay a qué volver.
+  if(!btn || (btn.style && btn.style.display === 'none')) return false;
   btn.click();
+  if(seccion) saltarA_(seccion);
   return true;
+}
+/* Los atajos de arriba de 🔥 Promos y EOL: la pestaña junta tres trabajos y
+   sin ellos lo de abajo (preventa) queda a varias pantallas de distancia. */
+function saltarA_(id){
+  const el = document.getElementById(id);
+  if(el && el.scrollIntoView) el.scrollIntoView({ behavior:'smooth', block:'start' });
 }
 
 /* ===== HELPERS ===== */
@@ -3071,219 +3099,11 @@ async function subirCambioLista(){
   _vigPromosPintar();
 }
 
-/* ================================================================
-   TAB BUNDLES — PDF parser dual (texto descriptivo + tablas SKU)
-   ================================================================ */
-async function parseBundlePDF(file){
-  if(typeof pdfjsLib==='undefined') throw new Error('PDF.js no disponible');
-  const buf=await file.arrayBuffer();
-  const pdf=await pdfjsLib.getDocument({data:buf}).promise;
-  const allItems=[];
-  for(let p=1;p<=pdf.numPages;p++){
-    const pg=await pdf.getPage(p);
-    const vp=pg.getViewport({scale:1});
-    const tc=await pg.getTextContent();
-    tc.items.forEach(i=>{
-      if(i.str.trim()) allItems.push({str:i.str.trim(),x:i.transform[4],y:vp.height-i.transform[5],pg:p});
-    });
-  }
-
-  // Texto plano (une todo, fusiona digitos separados por espacio)
-  let texto=allItems.map(i=>i.str).join(' ');
-  texto=texto.replace(/(\d{1,8})\s+(\d{1,8})/g,(m,a,b)=>(a+b).length===9?a+b:m);
-
-  // Vigencia
-  const MESES={enero:1,febrero:2,marzo:3,abril:4,mayo:5,junio:6,julio:7,agosto:8,septiembre:9,octubre:10,noviembre:11,diciembre:12};
-  let d1='',d2='',vigTxt='';
-  for(const pat of [
-    /del\s+(\d{1,2})\s+al\s+(\d{1,2})\s+de\s+([A-Za-záéíóúÁÉÍÓÚ]+)\s+de\s+(\d{4})/i,
-    /(\d{1,2})\s+al\s+(\d{1,2})\s+de\s+([A-Za-záéíóúÁÉÍÓÚ]+)\s+(?:de\s+)?(\d{4})/i,
-  ]){
-    const vm=texto.match(pat);
-    if(vm){ const mes=MESES[vm[3].toLowerCase()]||1,y=+vm[4];
-      d1=`${y}-${String(mes).padStart(2,'0')}-${String(+vm[1]).padStart(2,'0')}`;
-      d2=`${y}-${String(mes).padStart(2,'0')}-${String(+vm[2]).padStart(2,'0')}`;
-      vigTxt=`${vm[1]} al ${vm[2]} de ${vm[3]} ${vm[4]}`; break; }
-  }
-
-  // Limpiar nombre de producto (abreviaturas Huawei del catalogo)
-  const COLOR_RE=/\s*\b(negro|negra|blanco|blanca|plata|plateado|dorado|azul|verde|rojo|gris|midnight|silver|gold|black|white|morado|beige|naranja|titanio|grafito)\b.*/i;
-  function productName(desc){
-    let n=desc
-      .replace(/^(AUDÍF|AUDIF)\s+(IN\s+EAR|OVER\s+EAR|OPEN\s+EAR|TRUE\s+WRL|WT)\s+HW\s*/i,'')
-      .replace(/^(WATCH|RELOJ)\s+HW\s*/i,'')
-      .replace(/^HW\s+/i,'').replace(/^HUAWEI\s+/i,'')
-      .replace(COLOR_RE,'')
-      .replace(/\s*\b(AN|BN|NG|VD|RS|BL|GR|VT|NR|AZ|PL|DO)\b\s*$/i,'')
-      .replace(/\s*\d+[.,]\d+"\s*(VID|AMOLED|LCD)?.*/i,'')
-      .replace(/\s*\$[\d,].*/,'').replace(/\s+/g,' ').trim().slice(0,40);
-    n=n.split(' ').map(w=>w.length>1?w[0].toUpperCase()+w.slice(1).toLowerCase():w).join(' ');
-    n=n.replace(/\bF[-\s]?buds\b/i,'FreeBuds').replace(/\bFreebuds\b/,'FreeBuds')
-       .replace(/\bFreeclip\b/,'FreeClip').replace(/\bEarbuds\b/,'Earbuds');
-    return n;
-  }
-
-  const bundles=[], seen={};
-
-  /* MODO A: PDF descriptivo — busca "BUNDLE NOMBRE:" en texto plano */
-  const HDR_RE=/BUNDLE\s+([A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ0-9\s\-']{1,50}?)\s*(?:[:/,]|\bo\b)/g;
-  const hdrMatches=[...texto.matchAll(HDR_RE)].filter(m=>{
-    const nm=m[1].trim().toUpperCase();
-    return !/^(ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE|SEMANA|WEEK|BLOQUE|CEA\s|HUAWEI\s+\d|\d)/.test(nm);
-  });
-
-  if(hdrMatches.length>=1){
-    for(let m=0;m<hdrMatches.length;m++){
-      const match=hdrMatches[m];
-      const rawName=match[1].trim();
-      const secStart=match.index+match[0].length;
-      const secEnd=m+1<hdrMatches.length
-        ?hdrMatches[m+1].index
-        :Math.min(texto.length,secStart+700);
-      const sec=texto.slice(secStart,secEnd);
-      const pm=sec.match(/\$\s*([\d,]{4,})/);
-      if(!pm) continue;
-      const precio=pm[1].replace(/,/g,'');
-      const secSkus=[...new Set([...sec.matchAll(/\b(\d{9})\b/g)].map(x=>x[1]))];
-      const key=rawName.toUpperCase().replace(/\s+/g,'_');
-      if(seen[key]) continue; seen[key]=1;
-      const nombre='Bundle '+productName(rawName);
-      bundles.push({nombre,skus:secSkus.join('|'),precio,d1,d2});
-    }
-  }
-
-  /* MODO B: PDF de tabla — pares de renglones SKU proximos en Y */
-  if(bundles.length===0){
-    const renglones=[];
-    for(const item of allItems){
-      let row=renglones.find(r=>r.pg===item.pg&&Math.abs(r.y-item.y)<4);
-      if(!row){ row={y:item.y,pg:item.pg,items:[]}; renglones.push(row); }
-      row.items.push(item);
-    }
-    renglones.sort((a,b)=>a.pg!==b.pg?a.pg-b.pg:a.y-b.y);
-    for(const row of renglones){
-      row.items.sort((a,b)=>a.x-b.x);
-      row.text=row.items.map(i=>i.str).join(' ')
-        .replace(/(\d{1,8})\s+(\d{1,8})/g,(m,a,b)=>(a+b).length===9?a+b:m);
-    }
-    const skuRows=[];
-    for(const row of renglones){
-      const ms=[...row.text.matchAll(/\b(\d{9})\b/g)];
-      if(ms.length!==1) continue;
-      const sku=ms[0][1];
-      const desc=row.text.replace(/\b\d{9}\b/,'').replace(/\$[\d,.]+/g,'').replace(/\s+/g,' ').trim();
-      skuRows.push({y:row.y,pg:row.pg,sku,desc});
-    }
-    let i=0;
-    while(i<skuRows.length){
-      if(i+1>=skuRows.length){i++;continue;}
-      const r0=skuRows[i],r1=skuRows[i+1];
-      if(r0.pg!==r1.pg||r1.y-r0.y>45){i++;continue;}
-      const par=[r0,r1];
-      if(i+2<skuRows.length&&skuRows[i+2].pg===r1.pg&&skuRows[i+2].y-r1.y<=45) par.push(skuRows[i+2]);
-      i+=par.length;
-      const skus=[...new Set(par.map(r=>r.sku))];
-      if(skus.length<2) continue;
-      const key=skus.slice().sort().join(',');
-      if(seen[key]) continue; seen[key]=1;
-      const pg=r0.pg,maxSkuY=Math.max(...par.map(r=>r.y)),minSkuY=Math.min(...par.map(r=>r.y));
-      const isSkuRow=row=>par.some(c=>Math.abs(c.y-row.y)<5);
-      let precio='';
-      for(const row of renglones){
-        if(row.pg!==pg||row.y<=maxSkuY||row.y>maxSkuY+160||isSkuRow(row)) continue;
-        const pm=[...row.text.matchAll(/\$\s*([\d,]{4,})/g)];
-        if(pm.length){precio=pm[pm.length-1][1].replace(/,/g,'');break;}
-      }
-      if(!precio){for(const row of renglones){
-        if(row.pg!==pg||row.y<minSkuY-120||row.y>maxSkuY+160||isSkuRow(row)) continue;
-        const pm=[...row.text.matchAll(/\$\s*([\d,]{4,})/g)];
-        if(pm.length) precio=pm[pm.length-1][1].replace(/,/g,'');
-      }}
-      const mainDesc=par[0].desc||par[1].desc||'';
-      const nombre=mainDesc?'Bundle '+productName(mainDesc):'Bundle '+(bundles.length+1);
-      bundles.push({nombre,skus:skus.join('|'),precio,d1,d2});
-    }
-  }
-
-  const modoUsado=hdrMatches.length>=1?'A':'B';
-  const hdrInfo='[Modo '+modoUsado+'] Headers: '+hdrMatches.length+' -> '+hdrMatches.map(function(m){return m[1].trim();}).join(' | ')+'\n\n';
-  return {bundles,vig:vigTxt,debugText:hdrInfo+texto.slice(0,600)};
-}
-
-document.getElementById('filePdfBundle').onchange=async function(e){
-  const f=e.target.files&&e.target.files[0]; if(!f) return;
-  const ph=document.getElementById('fphBundle');
-  const fbox=document.getElementById('fboxBundle');
-  fbox.classList.remove('ok');
-  ph.innerHTML='<em>Leyendo PDF…</em>';
-  document.getElementById('previewBundles').style.display='none';
-  try{
-    const result=await parseBundlePDF(f);
-    if(!result.bundles.length){
-      fbox.classList.remove('ok');
-      const dt=result.debugText||'';
-      ph.innerHTML=dt
-        ? `⚠️ Sin bundles · mándame captura de esto:<br><span style="font-family:monospace;font-size:10px;white-space:pre-wrap;word-break:break-all;color:var(--tinta-2)">${dt.replace(/</g,'&lt;').slice(0,400)}</span>`
-        : '⚠️ El PDF no tiene texto — puede ser imagen escaneada';
-      document.getElementById('previewBundles').style.display='none';
-      return;
-    }
-    document.getElementById('btnSaveAll').style.display='';
-    fbox.classList.add('ok');
-    const dbgLine=result.debugText.split('\n')[0]||'';
-    ph.innerHTML=`✓ ${f.name}<br>${result.bundles.length} bundle(s) · vigencia ${result.vig||'no detectada'}<br><span style="font-size:10px;color:var(--tinta-3)">${dbgLine.replace(/</g,'&lt;')}</span>`;
-    document.getElementById('prevHdr').textContent=result.bundles.length+' bundles encontrados:';
-    document.getElementById('prevList').innerHTML=result.bundles.map(b=>{
-      const n=b.skus.split(',').length;
-      return `<div class="prev-item">
-        <strong>${b.nombre}</strong>
-        <span>${n} variante${n!==1?'s':''} (cualquier combinación de 2) · ${money(+b.precio)}</span>
-        ${b.d1?`<span>📅 ${b.d1} al ${b.d2}</span>`:''}
-      </div>`;
-    }).join('');
-    document.getElementById('btnSaveAll')._bundles=result.bundles;
-    document.getElementById('btnSaveAll')._vig=result.vig||'';
-    document.getElementById('previewBundles').style.display='block';
-  }catch(err){
-    fbox.classList.remove('ok');
-    ph.textContent='📄 Toca para elegir el PDF del CEA Bundle';
-    toast(err.message,false);
-  }
-};
-
-async function saveBundlesFromPdf(){
-  const btn=document.getElementById('btnSaveAll');
-  const bundles=btn._bundles||[];
-  if(!bundles.length) return;
-  btn.disabled=true;
-  const failed=[];
-  for(let i=0;i<bundles.length;i++){
-    const b=bundles[i];
-    btn.textContent=`Guardando ${i+1}/${bundles.length}…`;
-    try{
-      /* Los SKUs van con coma, no con `|`: el `|` era para esquivar el parseo
-         de la URL del Apps Script y aquí ya no hay URL que esquivar —el cuerpo
-         va en JSON—. La base parte por coma y arma el array de verdad. */
-      const r=await sbEscribir('bundle_guardar',{p_nombre:b.nombre, p_skus:b.skus, p_precio:Number(b.precio)||0, p_desde:b.d1||null, p_hasta:b.d2||null});
-      if(!r||!r.ok) failed.push(b.nombre);
-    }catch(e){ failed.push(b.nombre); }
-    /* La espera de 500 ms era por la cola del Apps Script, que descarta las
-       llamadas encimadas. Supabase no tiene esa cola, pero se conserva: subir
-       veinte combos de golpe no es urgente y el ritmo lento no molesta a nadie.
-       Si algún día estorba, quitarla es seguro. */
-    if(i<bundles.length-1) await new Promise(r=>setTimeout(r,500));
-  }
-  const ok=bundles.length-failed.length;
-  if(failed.length){
-    toast(`${ok}/${bundles.length} guardados ⚠️  Falló: ${failed.join(' | ')}`,false);
-  } else {
-    toast(`${bundles.length} bundle${bundles.length!==1?'s':''} guardados ✓`);
-    const vig=btn._vig||'';
-    notificarEquipo(`🎁 ${bundles.length} bundle${bundles.length!==1?'s':''} nuevos en el tablero${vig?' · vigencia '+vig:''}`);
-  }
-  btn.textContent='💾 Guardar todos en la nube'; btn.disabled=false;
-  if(ok) loadBundles();
-}
+/* Bundles: el lector del PDF, la lista y los botones se borraron el
+   1-dic-2026. La pestaña no tenía botón desde el 4-ago-2026 (la tienda dejó
+   de manejar paquetes). En Supabase no se tocó nada: `bundle_guardar`,
+   `bundles_vigentes` y los 20 combos históricos siguen ahí. Para volver,
+   recuperar este bloque y su panel de git (commit anterior a esta fecha). */
 
 /* El push sale de Supabase desde el 7-ago-2026. La llave de OneSignal ya no
    vive en las Propiedades del Apps Script: está en `notif_config`, una tabla que
@@ -3306,81 +3126,6 @@ async function notificarEquipo(msg){
      baja, sin bloquear ni deshacer nada. */
   toast('Se guardó, pero la notificación no salió' +
         (r && r.error ? ' · ' + r.error : ''), false);
-}
-
-async function loadBundles(){
-  document.getElementById('listB').innerHTML='<div class="empty">Cargando…</div>';
-  try{
-    /* En Supabase `skus` es un array de verdad y aqui se espera "a,b,c" --igual
-       que en el tablero, ver _deSupabase--. Y las fechas se llaman
-       vigente_desde/hasta, no d1/d2. */
-    renderBundles((await sbLeer('bundles_vigentes', { p_token: GAS_TOKEN })).map(function(b){
-      return { id:String(b.id), nombre:b.nombre,
-               skus: Array.isArray(b.skus) ? b.skus.join(',') : String(b.skus||''),
-               precio:b.precio, d1:b.vigente_desde, d2:b.vigente_hasta };
-    }));
-  }
-  catch{ document.getElementById('listB').innerHTML='<div class="empty">Error al cargar</div>'; }
-}
-function renderBundles(list){
-  if(!Array.isArray(list)) list=[];
-  const el=document.getElementById('listB');
-  if(!list.length){ el.innerHTML='<div class="empty">No hay bundles activos</div>'; return; }
-  el.innerHTML=list.map(b=>{
-    const skus=(b.skus||'').split(',').filter(Boolean);
-    return `<div class="item">
-      <div class="item-info">
-        <strong>${escHtml(b.nombre||'Bundle')}</strong>
-        <span>${skus.length} variante${skus.length!==1?'s':''} · ${money(b.precio)}${b.d2?' · hasta '+b.d2:''}</span>
-      </div>
-      <button class="btn-del" onclick="delBundle('${b.id}')">🗑️</button>
-    </div>`;
-  }).join('');
-}
-async function addBundle(){
-  const nom=document.getElementById('bNom').value.trim();
-  const skusRaw=document.getElementById('bSkus').value.trim();
-  const px=document.getElementById('bPx').value.trim();
-  const d1=document.getElementById('bD1').value;
-  const d2=document.getElementById('bD2').value;
-  if(!nom||!skusRaw||!px){ toast('Completa nombre, SKUs y precio',false); return; }
-  const skus=skusRaw.split(/[\n,]+/).map(s=>s.trim()).filter(s=>/^\d+$/.test(s));
-  if(!skus.length){ toast('Ingresa al menos un SKU válido',false); return; }
-  const btn=document.getElementById('btnB'); btn.disabled=true; btn.textContent='Guardando…';
-  try{
-    const r=await sbEscribir('bundle_guardar',{p_nombre:nom, p_skus:skus.join(','), p_precio:Number(px)||0, p_desde:d1||null, p_hasta:d2||null});
-    if(!r.ok){ toast(r.error||'Error al guardar',false); btn.disabled=false; btn.textContent='Agregar bundle'; return; }
-    toast('Bundle agregado ✓');
-    ['bNom','bPx','bD1','bD2'].forEach(id=>document.getElementById(id).value='');
-    document.getElementById('bSkus').value='';
-    loadBundles();
-  }catch{ toast('Error al guardar',false); }
-  btn.disabled=false; btn.textContent='Agregar bundle';
-}
-async function delBundle(id){
-  if(!confirm('¿Eliminar este bundle?')) return;
-  const r = await sbEscribir('bundle_eliminar', { p_id: Number(id) });
-  if(r.ok){ toast('Eliminado'); loadBundles(); }
-  else toast(r.error || 'Error', false);
-}
-async function clearBundles(){
-  if(!confirm('¿Eliminar TODOS los bundles? Tendrás que volverlos a subir del PDF.')) return;
-  const btn=document.querySelector('[onclick="clearBundles()"]');
-  if(btn){ btn.disabled=true; btn.textContent='Limpiando…'; }
-  try{
-    /* Se cayó el camino de respaldo que borraba uno por uno. Existía porque el
-       Apps Script podía no tener `bundle_clear` desplegado todavía, y entonces
-       había que recorrer la lista. En Supabase la función o está o no está: si
-       falta, el error lo dice, y borrar veinte veces "por si acaso" solo servía
-       para que un fallo a medias dejara la mitad de los combos vivos sin que
-       nadie supiera cuáles. */
-    const r = await sbEscribir('bundle_limpiar', {});
-    if(!r.ok){ toast(r.error || 'Error al limpiar', false); return; }
-    const n = Number(r.borradas) || 0;
-    toast(n + ' bundle' + (n!==1?'s':'') + ' eliminados ✓');
-    loadBundles();
-  }catch(e){ toast('Error: '+e.message,false); }
-  finally{ if(btn){ btn.disabled=false; btn.textContent='🗑️ Limpiar todos'; } }
 }
 
 /* ================================================================
@@ -4563,7 +4308,7 @@ document.getElementById('fboxComis').addEventListener('paste', function(e){ alPe
 document.getElementById('fboxGar').addEventListener('paste', function(e){ alPegar(e,'gar'); });
 
 /* ================================================================
-   TAB CONFIG — Configuración de tienda
+   CONFIG DE TIENDA — repartida entre 👥 Equipo y 🔧 Mr Fix (1-dic-2026)
    ================================================================ */
 /* Pinta la config y DESPUES la refresca desde el servidor.
 
@@ -4576,14 +4321,17 @@ document.getElementById('fboxGar').addEventListener('paste', function(e){ alPega
    hay red; luego se pide lo bueno y se corrige lo que difiera. Si la lectura
    falla no se toca nada: mas vale un dato viejo a la vista que un formulario
    vacio que, al guardarse, borra lo que habia. */
+/* Desde el 1-dic-2026 la config ya no tiene pestaña propia: vendedores y
+   hoja_auth viven en 👥 Equipo, sku_reparacion en 🔧 Mr Fix. Las dos pestañas
+   llaman a loadConfig y cada una guarda SOLO sus campos (guardarConfig).
+   La «URL de la hoja de Google» se quitó: nada la lee desde que la hoja se
+   apagó (fase 6). El dato sigue en `tiendas.sheet_url`, sin tocar. */
 function loadConfig(){
   const cfg = _cfg || {};
-  document.getElementById('cfgSheet').value = cfg.sheet_url || '';
   document.getElementById('cfgHoja').value  = cfg.hoja_auth || '';
   document.getElementById('cfgVend').value  = (cfg.vendedores||[]).join('\n');
   document.getElementById('cfgSkuRep').value = cfg.sku_reparacion || '';
   refrescarConfig();
-  pintarDivergencias();
 }
 
 async function refrescarConfig(){
@@ -4592,11 +4340,10 @@ async function refrescarConfig(){
     const storeId = (_cfg && _cfg.store_id) || '';
     if(!storeId) return;
     const { data, error } = await sb.from('tiendas')
-      .select('sheet_url,hoja_auth,vendedores,sku_reparacion')
+      .select('hoja_auth,vendedores,sku_reparacion')
       .eq('store_id', storeId).maybeSingle();
     if(error || !data) return;      // sin red o sin permiso: se queda lo pintado
 
-    document.getElementById('cfgSheet').value = data.sheet_url || '';
     document.getElementById('cfgHoja').value  = data.hoja_auth || '';
     document.getElementById('cfgVend').value  = (data.vendedores||[]).join('\n');
     document.getElementById('cfgSkuRep').value = data.sku_reparacion || '';
@@ -4612,26 +4359,30 @@ async function refrescarConfig(){
   }catch(e){}     // nunca debe impedir abrir la pestaña
 }
 
-async function guardarConfig(){
-  const sheet_url  = document.getElementById('cfgSheet').value.trim();
-  const hoja_auth  = document.getElementById('cfgHoja').value.trim();
-  const vendedores = document.getElementById('cfgVend').value
+/* Guarda SOLO los campos que se le piden (1-dic-2026). Desde que la config
+   se repartió entre 👥 Equipo y 🔧 Mr Fix, cada pestaña tiene su botón; si
+   guardara los cuatro campos, el de una pestaña podría pisar con lo pintado
+   lo que la otra acaba de cambiar en otro teléfono. */
+function leerCampoConfig_(campo){
+  if(campo === 'hoja_auth') return document.getElementById('cfgHoja').value.trim();
+  if(campo === 'vendedores') return document.getElementById('cfgVend').value
     .split('\n').map(s=>s.trim()).filter(Boolean);
   /* En MAYUSCULAS y sin espacios, como los codigos del catalogo: el del ticket
      viene asi, y compararlos con distinto formato no casaria nunca — y no daria
      error, solo dejaria de detectar reparaciones en silencio. */
-  const sku_reparacion = document.getElementById('cfgSkuRep').value
+  if(campo === 'sku_reparacion') return document.getElementById('cfgSkuRep').value
     .trim().toUpperCase();
+  throw new Error('campo de config desconocido: ' + campo);
+}
 
-  const btn = document.getElementById('btnConfig');
+async function guardarConfig(campos, btnId, resId){
+  const cambios = {};
+  campos.forEach(function(c){ cambios[c] = leerCampoConfig_(c); });
+
+  const btn = document.getElementById(btnId);
+  const textoBtn = btn.textContent;
   btn.disabled = true;
   btn.innerHTML = '<span class="spin"></span>Guardando…';
-
-  try{
-    const stored = JSON.parse(localStorage.getItem('hes1217_store')||'{}');
-    const updated = Object.assign({}, stored, {sheet_url, hoja_auth, vendedores, sku_reparacion});
-    localStorage.setItem('hes1217_store', JSON.stringify(updated));
-  }catch(e){}   // cuota llena: lo que importa es que quede en Supabase, abajo
 
   /* Antes esto decía "✅ Guardado" pasara lo que pasara: el catch solo escribía
      en la consola y el error que devuelve Supabase —que NO lanza excepción, lo
@@ -4647,27 +4398,31 @@ async function guardarConfig(){
       if(!storeId){
         problema = 'no hay tienda en la sesión; vuelve a entrar desde el menú';
       }else{
-        const { error } = await sb.from('tiendas')
-          .update({sheet_url, hoja_auth, vendedores, sku_reparacion})
-          .eq('store_id', storeId);
+        const { error } = await sb.from('tiendas').update(cambios).eq('store_id', storeId);
         if(error) problema = error.message || 'Supabase rechazó el cambio';
       }
     }
   }catch(e){ problema = String(e && e.message ? e.message : e); }
 
   btn.disabled = false;
-  btn.textContent = '💾 Guardar configuración';
+  btn.textContent = textoBtn;
   if(problema){
-    showResult('resConfig', false,
+    showResult(resId, false,
       '⚠ NO se guardó: ' + problema + '. Vuelve a intentar; si sigue, revisa tu sesión.');
     return;
   }
-  showResult('resConfig', true,
-    '✅ Guardado. El equipo verá estos datos la próxima vez que abran Captura de Series o recarguen el tablero.');
+  // La sesión de este teléfono, solo si la base lo aceptó.
+  try{
+    const stored = JSON.parse(localStorage.getItem('hes1217_store')||'{}');
+    localStorage.setItem('hes1217_store', JSON.stringify(Object.assign({}, stored, cambios)));
+    Object.assign(_cfg, cambios);
+  }catch(e){}   // cuota llena: ya quedó en Supabase, que es lo que importa
+  showResult(resId, true,
+    '✅ Guardado. El equipo lo verá la próxima vez que abra Captura de Series o recargue el tablero.');
   /* Después de guardar, no antes: el aviso tiene que hablar de la lista que
      acaba de quedar en Supabase. Si corrigió el nombre, desaparece solo; si lo
      escribió mal de nuevo, lo dice en el momento y no a fin de mes. */
-  pintarDivergencias();
+  if('vendedores' in cambios) pintarDivergencias();
 }
 /* ================================================================
    TAB CONCURSO — Oro y Plata (17-sep-2026)

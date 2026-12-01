@@ -80,7 +80,8 @@ const EQUIPO_H = { horaApertura:10, horaCierre:21,
             { key:'G2', nombre:'BENI SUBGER', cargo:'Subgerente', emp:'900002', descFijo:4 }],
   asesores:[{ key:'A1', nombre:'CARO ASESORA', cargo:'Asesor', emp:'900003', descFijo:3 },
             { key:'A2', nombre:'DANI ASESOR', cargo:'Asesor', emp:'900004', descFijo:1 }] };
-const PESTANAS_ADMIN = ['cat', 'promos', 'eol', 'preventa', 'avisos', 'comis', 'equipo', 'concurso', 'config'];
+// 1-dic-2026: de 9 a 6 (+ concurso, que solo sale con uno vigente).
+const PESTANAS_ADMIN = ['cat', 'promos', 'avisos', 'comis', 'equipo', 'mrfix', 'concurso'];
 const COMIS_FALSAS = [
   { nombre:'ANA GERENTE', puesto:'Gerente de Tienda', venta:412345.5, alcance:104, pptoPct:98,
     garantiaPct:28, garantiaPzas:14, garantiaElegible:50, garantiaMonto:18990 },
