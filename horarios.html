@@ -720,6 +720,10 @@ const _sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let _tienda = null;      // { store_id, nombre }
 let _empno  = null;      // número de quien entró, si entró por número
 let _puedeEditar = false;
+/* 30-nov-2026 (Fase 3d): true si el modo gerente se abrió con la SESIÓN DE PIN (no con el correo). Entonces todo lo
+   de gerencia va por funciones del servidor con la llave (es_gerencia_), no directo a las tablas: la RLS de las tablas
+   mira el correo (auth.uid) y con PIN no lo hay. */
+let _viaPin = false;
 /* Ver el horario de los DEMÁS es de gerente y subgerente (6-sep-2026). El
    asesor ve el suyo entero —turnos, comidas y Ley Silla— y nada más.
 
@@ -1095,7 +1099,7 @@ async function sincronizarAvisos_(semN) {
   const fin = new Date(dom); fin.setDate(fin.getDate() + 6);
   try {
     const { data, error } = await _sb.rpc('avisos_semana_guardar', {
-      p_store: _tienda.store_id, p_desde: fechaLocal_(dom), p_hasta: fechaLocal_(fin), p_filas: filas });
+      p_store: _tienda.store_id, p_desde: fechaLocal_(dom), p_hasta: fechaLocal_(fin), p_filas: filas, p_token: tokenTienda_() });
     if (error) throw error;
     if (!data || data.ok !== true) throw new Error((data && data.error) || 'sin respuesta');
     if (sinNumero.length) mostrarAvisoCampana_(
@@ -1272,7 +1276,7 @@ async function renderPanelLs_(forzar) {
   // Se relee como mucho cada 30 s; el latido de abajo lo pide cada minuto.
   if (forzar || !_ls.equipo || Date.now() - _ls.equipoHora > 30000) {
     try {
-      const { data, error } = await _sb.rpc('ley_silla_equipo', { p_store: _tienda.store_id, p_desde: h.fecha, p_hasta: h.fecha });
+      const { data, error } = await _sb.rpc('ley_silla_equipo', { p_store: _tienda.store_id, p_desde: h.fecha, p_hasta: h.fecha, p_token: tokenTienda_() });
       if (error) throw error;
       if (!data || data.ok !== true) throw new Error((data && data.error) || 'sin respuesta');
       _ls.equipo = data.marcas || [];
@@ -1320,7 +1324,7 @@ async function lsCapturar(emp, periodo, borrar) {
   try {
     const { data, error } = await _sb.rpc('ley_silla_capturar', {
       p_store: _tienda.store_id, p_fecha: fechaLocal_(new Date()), p_empno: emp, p_periodo: periodo,
-      p_salida: borrar ? null : s.value, p_regreso: borrar ? null : (r.value || null) });
+      p_salida: borrar ? null : s.value, p_regreso: borrar ? null : (r.value || null), p_token: tokenTienda_() });
     if (error) throw error;
     if (!data || data.ok !== true) throw new Error(data && data.error === 'regreso_antes_de_salida'
       ? 'El regreso no puede ser antes de la salida.' : ((data && data.error) || 'sin respuesta'));
@@ -1353,7 +1357,7 @@ async function hojaLeySilla_(wb, dom) {
   let marcas = [];
   try {
     const { data, error } = await _sb.rpc('ley_silla_equipo', {
-      p_store: _tienda.store_id, p_desde: fechaLocal_(dom), p_hasta: fechaLocal_(fin) });
+      p_store: _tienda.store_id, p_desde: fechaLocal_(dom), p_hasta: fechaLocal_(fin), p_token: tokenTienda_() });
     if (error) throw error;
     if (!data || data.ok !== true) throw new Error((data && data.error) || 'sin respuesta');
     marcas = data.marcas || [];
@@ -1547,6 +1551,11 @@ function mostrarHorarioEquipo(data) {
    que ya cuida `tiendas` y `empleados`. */
 async function cargarConfig(clave) {
   if (!_tienda) return null;
+  if (_viaPin) {
+    const r = await _sb.rpc('horario_config_leer', { p_store: _tienda.store_id, p_token: tokenTienda_(), p_clave: clave });
+    if (r.error) { console.warn('No se pudo leer ' + clave + ':', r.error.message); return null; }
+    return r.data ?? null;
+  }
   const { data, error } = await _sb.from('horarios_config')
     .select('contenido').eq('store_id', _tienda.store_id).eq('clave', clave).maybeSingle();
   if (error) { console.warn('No se pudo leer ' + clave + ':', error.message); return null; }
@@ -1554,6 +1563,15 @@ async function cargarConfig(clave) {
 }
 async function guardarConfig(clave, contenido) {
   if (!_tienda) return;
+  if (_viaPin) {
+    const r = await _sb.rpc('horario_config_guardar', { p_store: _tienda.store_id, p_token: tokenTienda_(), p_clave: clave, p_contenido: contenido });
+    if (r.error || !r.data || r.data.ok !== true) {
+      const m = r.error ? r.error.message : (r.data && r.data.error === 'sin_permiso' ? 'tu sesión no es de gerencia (o ya venció)' : ((r.data && r.data.error) || 'sin respuesta'));
+      alert('No se pudo guardar (' + clave + '): ' + m);
+      throw new Error(m);
+    }
+    return;
+  }
   const { error } = await _sb.from('horarios_config').upsert(
     { store_id: _tienda.store_id, clave, contenido, updated_at: new Date().toISOString() },
     { onConflict: 'store_id,clave' }
@@ -2972,7 +2990,9 @@ async function cargarEncargos() {
       filas = data.map(f => ({ id: f.id, fecha: f.fecha, para: yo, texto: f.texto,
                                hecha: !!f.hecha, mia: !!f.mia, por: null }));
     } else {
-      const { data, error } = await _sb.from('tareas_asignadas')
+      const { data, error } = _viaPin
+        ? await _sb.rpc('encargos_gerencia_lista', { p_store: _tienda.store_id, p_token: tokenTienda_(), p_desde: desde, p_hasta: hasta })
+        : await _sb.from('tareas_asignadas')
         .select('id,fecha,para_empno,texto,hecha_en,hecha_por')
         .eq('store_id', _tienda.store_id)
         .or('and(fecha.gte.' + desde + ',fecha.lte.' + hasta + '),and(fecha.lt.' + desde + ',hecha_en.is.null)')
@@ -3014,7 +3034,10 @@ async function guardarEncargo_() {
   try {
     /* `.select()` para mirar lo que de verdad quedó: con la RLS en contra, un
        insert no da error, solo no escribe nada. */
-    const { data, error } = await _sb.from('tareas_asignadas').insert({
+    const { data, error } = _viaPin
+      ? await _sb.rpc('encargo_crear', { p_store: _tienda.store_id, p_token: tokenTienda_(), p_fecha: fechaDeDia_(d), p_para: para, p_texto: texto })
+          .then(r => ({ error: r.error, data: r.data && r.data.ok ? [{ id: r.data.id }] : [] }))
+      : await _sb.from('tareas_asignadas').insert({
       store_id: _tienda.store_id, fecha: fechaDeDia_(d), para_empno: para, texto }).select('id');
     if (error) throw error;
     if (!data || !data.length) throw new Error('la base no lo guardó');
@@ -3029,7 +3052,10 @@ async function guardarEncargo_() {
 async function borrarEncargo_(id) {
   if (!asignaEncargos_() || !confirm('¿Borrar este encargo?')) return;
   try {
-    const { data, error } = await _sb.from('tareas_asignadas').delete()
+    const { data, error } = _viaPin
+      ? await _sb.rpc('encargo_borrar', { p_store: _tienda.store_id, p_token: tokenTienda_(), p_id: id })
+          .then(r => ({ error: r.error, data: r.data && r.data.ok ? [{ id }] : [] }))
+      : await _sb.from('tareas_asignadas').delete()
       .eq('store_id', _tienda.store_id).eq('id', id).select('id');
     if (error) throw error;
     if (!data || !data.length) throw new Error('la base no lo borró');
@@ -3055,7 +3081,10 @@ async function marcarEncargo_(chk) {
         : data && data.error === 'todavia_no' ? 'Se marca el día que toca.'
         : 'No se pudo registrar (' + ((data && data.error) || 'sin respuesta') + ').');
     } else {
-      const { data, error } = await _sb.from('tareas_asignadas')
+      const { data, error } = _viaPin
+        ? await _sb.rpc('encargo_marcar_gerencia', { p_store: _tienda.store_id, p_token: tokenTienda_(), p_id: id, p_hecha: val })
+            .then(r => ({ error: r.error, data: r.data && r.data.ok ? [{ id }] : [] }))
+        : await _sb.from('tareas_asignadas')
         .update({ hecha_en: val ? new Date().toISOString() : null, hecha_por: null })
         .eq('store_id', _tienda.store_id).eq('id', id).select('id');
       if (error) throw error;
@@ -3387,6 +3416,11 @@ async function marcarTarea(chk) {
         data && data.error === 'no_es_tuya'
           ? 'Esa tarea la marcó alguien más; solo quien la marcó puede quitarla.'
           : 'No se pudo registrar (' + ((data && data.error) || 'sin respuesta') + ').');
+    } else if (_viaPin) {
+      const { data, error } = await _sb.rpc('tarea_hecha_gerencia', { p_store: _tienda.store_id, p_token: tokenTienda_(),
+        p_anio: _tareasCtx.anio, p_semana: _tareasCtx.semana, p_tarea: id, p_dia: dia, p_hecha: val });
+      if (error) throw error;
+      if (!data || data.ok !== true) throw new Error('No se pudo registrar (' + ((data && data.error) || 'sin respuesta') + ').');
     } else if (val) {
       const { error } = await _sb.from('tareas_hechas').upsert({
         store_id: _tienda.store_id, anio: _tareasCtx.anio, semana: _tareasCtx.semana,
@@ -3426,7 +3460,9 @@ async function cargarTareasHechas() {
       if (error) throw error;
       filas = (data || []).map(f => ({ tarea: f.tarea, dia: f.dia, mia: f.mia, por: null }));
     } else {
-      const { data, error } = await _sb.from('tareas_hechas')
+      const { data, error } = _viaPin
+        ? await _sb.rpc('tareas_hechas_gerencia_lista', { p_store: _tienda.store_id, p_token: tokenTienda_(), p_anio: ctx.anio, p_semana: ctx.semana })
+        : await _sb.from('tareas_hechas')
         .select('tarea,dia,hecha_por')
         .eq('store_id', _tienda.store_id).eq('anio', ctx.anio).eq('semana', ctx.semana);
       if (error) throw error;
@@ -4384,6 +4420,16 @@ async function arrancar() {
 
   // 2 · Alguien del equipo que ya entró al tablero con su número.
   if (heredada && heredada.emp && heredada.emp.empno) {
+    /* Fase 3d (30-nov-2026): gerencia (ficha con Admin) que entró con su PIN abre el modo gerente, igual que con correo.
+       Lo decide el servidor (gerencia_ok); si la función aún no existe o dice que no, sigue como empleado. */
+    if (heredada.emp.admin && tokenTienda_()) {
+      const { data: manda } = await _sb.rpc('gerencia_ok', { p_store: heredada.cfg.store_id, p_token: tokenTienda_() });
+      if (manda === true) {
+        _viaPin = true;
+        fijarSesion(heredada.cfg, { puedeEditar: true });
+        return mostrarApp(heredada.emp.nombre || 'Gerencia');
+      }
+    }
     // El puesto viene en `hes_empleado`, que lo guarda index.html al entrar.
     fijarSesion(heredada.cfg, { empno: heredada.emp.empno, puesto: heredada.emp.puesto });
     const datos = (await _sb.rpc('horario_equipo', {
