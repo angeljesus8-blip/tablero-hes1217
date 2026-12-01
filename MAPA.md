@@ -113,6 +113,14 @@ otra versión sin llave: repegar después el de lecturas, que la borra sola.
 llamaba a `ventas_hoy(p_store)` sin llave y el attach del día desapareció del tablero. El SQL
 reescribe la definición viva de cada llamador interno para que use `<nombre>__abierta_`.
 
+**Horario y tareas con sesión (30-nov-2026 · Fase 3c).** `horario_equipo` daba el horario COMPLETO de la
+tienda (equipo con nombres) a quien tecleara un número válido; `tareas_semana`, `tareas_asignadas_mias`,
+`tarea_marcar` y `tarea_asignada_marcar` igual (y dejaban palomear a nombre de otro).
+`supabase_horario_con_sesion.sql` las renombra a `__abierta_` y deja una puerta + `p_token`: con
+`exige_pin` (1217) exige sesión y usa el número DE LA SESIÓN; las demás tiendas (planeador público), igual
+que hoy. El horario (horario-semanal → deploy.ps1) manda `tokenTienda_()`. **Orden: SQL primero** (las
+puertas aceptan con o sin llave); el horario nuevo con el SQL viejo rompería a todas las tiendas.
+
 **Equipo desde la sesión (30-nov-2026, v328 · Fase 3d, parte 1).** La tabla `empleados` solo deja
 escribir a la cuenta DUEÑA (política «el dueño administra a su gente»): ni el correo personal ligado ni
 el PIN podían poner correos, dar Admin, dar altas o bajas. `supabase_equipo_gerencia.sql`:
