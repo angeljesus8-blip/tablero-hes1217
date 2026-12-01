@@ -1444,8 +1444,14 @@ async function doLoginEmpleado() {
      la cadena 1. */
   fijarSesion({ store_id: fila.store_id, nombre: fila.nombre },
               { empno: empno, puesto: fila.emp_puesto });
-  const datos = (await _sb.rpc('horario_equipo', { p_store_id: fila.store_id, p_empno: empno })).data;
-  if (!datos) { err.textContent = 'Tu tienda todavía no tiene horario publicado.'; return; }
+  const datos = (await _sb.rpc('horario_equipo', { p_store_id: fila.store_id, p_empno: empno, p_token: tokenTienda_() })).data;
+  if (!datos) {
+    /* 30-nov-2026: en las tiendas que exigen PIN (la 1217) el horario solo sale con la sesión del tablero. Sin ella
+       no es que «no haya horario»: hay que entrar desde el tablero con el PIN. */
+    err.textContent = tokenTienda_() ? 'Tu tienda todavía no tiene horario publicado.'
+      : 'No encontré tu horario. Si en tu tienda se entra con PIN, ábrelo desde el tablero.';
+    return;
+  }
   mostrarHorarioEquipo(datos);
 }
 
@@ -2958,7 +2964,7 @@ async function cargarEncargos() {
     let filas;
     if (_empno) {
       const { data, error } = await _sb.rpc('tareas_asignadas_mias', {
-        p_store_id: _tienda.store_id, p_empno: _empno, p_desde: desde, p_hasta: hasta });
+        p_store_id: _tienda.store_id, p_empno: _empno, p_desde: desde, p_hasta: hasta, p_token: tokenTienda_() });
       if (error) throw error;
       // NULL = el número no está activo. No es «sin encargos».
       if (!Array.isArray(data)) throw new Error('el número no está activo');
@@ -3042,7 +3048,7 @@ async function marcarEncargo_(chk) {
   try {
     if (_empno) {
       const { data, error } = await _sb.rpc('tarea_asignada_marcar', {
-        p_store_id: _tienda.store_id, p_empno: _empno, p_id: id, p_hecha: val });
+        p_store_id: _tienda.store_id, p_empno: _empno, p_id: id, p_hecha: val, p_token: tokenTienda_() });
       if (error) throw error;
       if (!data || data.ok !== true) throw new Error(
         data && data.error === 'no_es_tuya' ? 'Ese encargo lo marcó gerencia; solo gerencia puede quitarlo.'
@@ -3375,7 +3381,7 @@ async function marcarTarea(chk) {
     if (_empno) {
       const { data, error } = await _sb.rpc('tarea_marcar', {
         p_store_id: _tienda.store_id, p_empno: _empno, p_anio: _tareasCtx.anio,
-        p_semana: _tareasCtx.semana, p_tarea: id, p_dia: dia, p_hecha: val });
+        p_semana: _tareasCtx.semana, p_tarea: id, p_dia: dia, p_hecha: val, p_token: tokenTienda_() });
       if (error) throw error;
       if (!data || data.ok !== true) throw new Error(
         data && data.error === 'no_es_tuya'
@@ -3416,7 +3422,7 @@ async function cargarTareasHechas() {
     if (_empno) {
       const { data, error } = await _sb.rpc('tareas_semana', {
         p_store_id: _tienda.store_id, p_empno: _empno,
-        p_anio: ctx.anio, p_semana: ctx.semana });
+        p_anio: ctx.anio, p_semana: ctx.semana, p_token: tokenTienda_() });
       if (error) throw error;
       filas = (data || []).map(f => ({ tarea: f.tarea, dia: f.dia, mia: f.mia, por: null }));
     } else {
@@ -4381,7 +4387,7 @@ async function arrancar() {
     // El puesto viene en `hes_empleado`, que lo guarda index.html al entrar.
     fijarSesion(heredada.cfg, { empno: heredada.emp.empno, puesto: heredada.emp.puesto });
     const datos = (await _sb.rpc('horario_equipo', {
-      p_store_id: heredada.cfg.store_id, p_empno: heredada.emp.empno })).data;
+      p_store_id: heredada.cfg.store_id, p_empno: heredada.emp.empno, p_token: tokenTienda_() })).data;
     if (datos) return mostrarHorarioEquipo(datos);
     /* Sin horario todavía: se le dice, en vez de mandarlo a un login que no
        resuelve nada —él ya se identificó. */
@@ -4409,7 +4415,7 @@ async function refrescarHorarioEquipo(forzar) {
   _refrescando = true;
   try {
     const datos = (await _sb.rpc('horario_equipo', {
-      p_store_id: _leido.store_id, p_empno: _leido.empno })).data;
+      p_store_id: _leido.store_id, p_empno: _leido.empno, p_token: tokenTienda_() })).data;
     if (!datos) return;
     /* Si seguía en la semana en curso, se le pone al día también la semana; si
        había navegado con las flechas a propósito, se le respeta dónde estaba. */
