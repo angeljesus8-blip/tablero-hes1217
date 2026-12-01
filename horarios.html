@@ -543,15 +543,9 @@ body.modo-cambios { padding-bottom:76px; }
         <input type="email" id="inp-email" placeholder="usuario@odemas.com.mx" autocomplete="username">
         <input type="password" id="inp-pass" placeholder="Contraseña" autocomplete="current-password">
         <button class="btn-login" onclick="doLogin()">Entrar</button>
-        <p class="nota mt12 centro">¿Primera vez? <a class="enlace-rojo" href="#" onclick="mostrarRegistro();return false;">Crear cuenta</a></p>
-      </div>
-      <div id="login-reg-form" style="display:none">
-        <p class="nota mb12">Solo correos <strong>@odemas.com.mx</strong></p>
-        <input type="email" id="inp-reg-email" placeholder="usuario@odemas.com.mx" autocomplete="username">
-        <input type="password" id="inp-reg-pass" placeholder="Contraseña (mín. 6 caracteres)" autocomplete="new-password">
-        <input type="password" id="inp-reg-pass2" placeholder="Confirmar contraseña" autocomplete="new-password">
-        <button class="btn-login" onclick="doRegistro()">Crear cuenta</button>
-        <p class="nota mt12 centro"><a class="enlace-rojo" href="#" onclick="ocultarRegistro();return false;">← Volver</a></p>
+        <!-- Sin «Crear cuenta»: el registro de Supabase Auth está cerrado (1-dic-2026).
+             Las cuentas por correo se crean o invitan desde el panel de Supabase. -->
+        <p class="nota mt12 centro">¿No tienes cuenta? Pídela al administrador del planeador.</p>
       </div>
     </div>
     <div id="login-eq" style="display:none">
@@ -1472,36 +1466,6 @@ async function doLogout() {
   /* Quien llegó desde el tablero comparte sesión con él: cerrarla aquí lo saca
      de toda la app, que es justo lo que espera al pulsar "Cerrar sesión". */
   location.href = /\/horarios\.html$/.test(location.pathname) ? 'index.html' : location.pathname;
-}
-
-function mostrarRegistro() {
-  document.getElementById('login-ger-form').style.display = 'none';
-  document.getElementById('login-reg-form').style.display = '';
-  document.getElementById('login-error').textContent = '';
-}
-function ocultarRegistro() {
-  document.getElementById('login-reg-form').style.display = 'none';
-  document.getElementById('login-ger-form').style.display = '';
-  document.getElementById('login-error').textContent = '';
-}
-
-async function doRegistro() {
-  const email = document.getElementById('inp-reg-email').value.trim();
-  const pass  = document.getElementById('inp-reg-pass').value;
-  const pass2 = document.getElementById('inp-reg-pass2').value;
-  const err   = document.getElementById('login-error');
-  err.textContent = '';
-  const dominiosPermitidos = ['@odemas.com.mx', '@radioshack.com.mx'];
-  if (!dominiosPermitidos.some(d => email.toLowerCase().endsWith(d))) {
-    err.textContent = 'Solo se permiten correos @odemas.com.mx o @radioshack.com.mx'; return;
-  }
-  if (pass.length < 6) { err.textContent = 'La contraseña debe tener al menos 6 caracteres.'; return; }
-  if (pass !== pass2)  { err.textContent = 'Las contraseñas no coinciden.'; return; }
-  const { error } = await _sb.auth.signUp({ email, password: pass });
-  if (error) { err.textContent = error.message; return; }
-  err.style.color = 'var(--ok)';
-  err.textContent = 'Cuenta creada. Revisa tu correo para confirmar y luego inicia sesión.';
-  setTimeout(() => { err.style.color = ''; ocultarRegistro(); }, 4000);
 }
 
 function switchLoginTab(tab) {
