@@ -2806,7 +2806,7 @@ function accLineasArticulo(txt){
    Es la misma línea de la que `accExtraer` saca el precio del 43739.
 
    Los accesorios se reconocen por su SKU —`43739` y los dos de Office— y las
-   reparaciones por los suyos, que el gerente pone en Admin → Configuración.
+   reparaciones por los suyos, que el gerente pone en Admin → 🔧 Mr Fix.
 
    ⚠️ SOLO DECIDE CUANDO NO HAY DUDA. Si el ticket lleva las dos cosas, o si el
    OCR no leyó ninguna línea de artículo, NO toca el selector y lo dice. El OCR
@@ -4379,7 +4379,7 @@ const VENDEDORES = (_cfgCS && Array.isArray(_cfgCS.vendedores) && _cfgCS.vendedo
   : [];
 const VKEY = 'hes1217_vend';
 // Quién puede abrir la hoja de ventas. Antes era un nombre escrito aquí; sale
-// de la config de tienda, campo hoja_auth (se edita en Admin -> Configuración).
+// de la config de tienda, campo hoja_auth (se edita en Admin -> Equipo).
 // OJO: se llamó "descarga_autorizada" por error del 1-ago-2026 y ese campo no
 // existe, así que el botón quedó oculto para todos, incluida quien lo usa.
 const DESCARGA_AUTORIZADA = (_cfgCS && _cfgCS.hoja_auth) || '';
@@ -5624,8 +5624,8 @@ refreshEolVenta(); // trae los EOL con 50% activo (solo exhibición)
       <div id="accSoloAcc">
         <label class="ed-l">Producto</label>
         <select id="accProd" class="ed-i" onchange="accProdCambio()"></select>
-        <p class="ed-n">¿Falta un producto? Se agrega en <b>Admin → 📦 Catálogo</b>,
-          abajo del todo. Lo hacen el gerente y el subgerente.</p>
+        <p class="ed-n">¿Falta un producto? Se agrega en <b>Admin → 🔧 Mr Fix y
+          accesorios</b>. Lo hacen el gerente y el subgerente.</p>
       </div>
 
       <div class="fila fila-10">

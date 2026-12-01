@@ -55,24 +55,39 @@ function ssCompartido(){
         const btn = (id, extra) => ({ classList:{ add(){}, remove(){} },
           getAttribute: () => "tab('" + id + "',this)" + (extra || ''),
           click(){ hechos.push(id); tab(id, this); } });
-        const botones = [btn('cat',';cargarCatAcc()'), btn('promos'), btn('eol'), btn('preventa',';cargarPreventaAdmin()')];
+        const botones = [btn('cat'), btn('promos',';cargarPreventaAdmin()'), btn('equipo'), btn('mrfix',';cargarCatAcc()'),
+                         Object.assign(btn('concurso'), { style:{ display:'none' } })];
         const orig = document.querySelectorAll;
         document.querySelectorAll = sel => sel === '.tab-bar button' ? botones : orig(sel);
         window.__botones = botones;
       })()`);
-      ent.correr("tab('preventa', __botones[3])");
-      ok('ADMIN · al cambiar de pestaña queda en la dirección', url.hash === '#preventa', url.hash);
-      ent.correr("location.hash = '#preventa'");
+      ent.correr("tab('mrfix', __botones[3])");
+      ok('ADMIN · al cambiar de pestaña queda en la dirección', url.hash === '#mrfix', url.hash);
+      ent.correr("location.hash = '#mrfix'");
       const abrio = ent.correr('tabDeLaUrl_()');
       ok('ADMIN · al recargar vuelve a esa pestaña, pulsando su botón',
-         abrio === true && ent.correr('__clics[__clics.length-1]') === 'preventa');
+         abrio === true && ent.correr('__clics[__clics.length-1]') === 'mrfix');
       // Y lo hace ABRIR Admin, que es lo que corre tras la recarga.
-      ent.correr("__clics.length = 0; location.hash = '#eol'");
+      ent.correr("__clics.length = 0; location.hash = '#equipo'");
       try { ent.correr('abrirAdmin()'); } catch(e) { /* la red no existe aquí; importa la pestaña */ }
       ok('ADMIN · abrir Admin tras recargar regresa a la pestaña de la dirección',
-         ent.correr('__clics.indexOf("eol")') >= 0, ent.correr('JSON.stringify(__clics)'));
+         ent.correr('__clics.indexOf("equipo")') >= 0, ent.correr('JSON.stringify(__clics)'));
       ent.correr("location.hash = '#noexiste'");
-      ok('ADMIN · una pestaña que no existe no rompe: se queda en Catálogo', ent.correr('tabDeLaUrl_()') === false);
+      ok('ADMIN · una pestaña que no existe no rompe: se queda en Inventario', ent.correr('tabDeLaUrl_()') === false);
+
+      // 1-dic-2026: las pestañas que se juntaron. Una dirección vieja cae en la nueva.
+      for(const [vieja, nueva] of [['eol','promos'], ['preventa','promos'], ['config','equipo']]){
+        ent.correr("__clics.length = 0; location.hash = '#" + vieja + "'");
+        const r = ent.correr('tabDeLaUrl_()');
+        ok('ADMIN · la dirección vieja #' + vieja + ' abre ' + nueva,
+           r === true && ent.correr('__clics[__clics.length-1]') === nueva, ent.correr('JSON.stringify(__clics)'));
+      }
+      ent.correr("__clics.length = 0; location.hash = '#bundles'");
+      ok('ADMIN · #bundles (pestaña borrada) se queda en Inventario', ent.correr('tabDeLaUrl_()') === false);
+      // El 🏆 escondido (sin concurso vigente) no se pulsa.
+      ent.correr("__clics.length = 0; location.hash = '#concurso'");
+      ok('ADMIN · sin concurso vigente, #concurso no abre la pestaña escondida',
+         ent.correr('tabDeLaUrl_()') === false && ent.correr('__clics.length') === 0);
     }
   }
 

@@ -181,10 +181,12 @@ const TOKEN = 'tok-candado-1217';
     }
   }
 
-  /* 8 · Admin, a la vista: sus tres lecturas llevan el token. */
+  /* 8 · Admin, a la vista: sus lecturas llevan el token. (bundles_vigentes
+     salió de la lista el 1-dic-2026: Admin ya no la lee, se borró Bundles.) */
   {
     const admin = fs.readFileSync(path.join(raiz, 'admin.html'), 'utf8');
-    for(const fn of ['bundles_vigentes', 'eol_lista', 'avisos_vigentes']){
+    ok('Admin ya no lee bundles_vigentes', admin.indexOf("sbLeer('bundles_vigentes'") < 0);
+    for(const fn of ['eol_lista', 'avisos_vigentes']){
       ok('Admin lee ' + fn + ' con el token',
          new RegExp("sbLeer\\('" + fn + "', \\{ p_token: GAS_TOKEN \\}\\)").test(admin));
     }

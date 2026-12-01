@@ -15,7 +15,7 @@ no solo el archivo que tocaste.
 | `index.html` | Login por PIN o por sesión de Supabase. **Arma `hes_store`** | Todas las demás |
 | `tablero.html` | Promos y precios, preventa, EOL, resurtir, Assurant | El equipo en piso |
 | `captura_series.html` | Captura de ventas con serie y foto | El equipo en piso |
-| `admin.html` | Sube comisiones, EOL, combos, avisos; gestiona equipo | Gerente y subgerente |
+| `admin.html` | 6 pestañas (1-dic-2026, v337): 📦 Inventario · 🔥 Promos y EOL (+ preventa) · 📢 Avisos · 💰 Comisiones · 👥 Equipo (+ vendedores y `hoja_auth`) · 🔧 Mr Fix y accesorios (catálogo 43739, `sku_reparacion`, técnicos, reparaciones). 🏆 Concurso solo con periodo vigente (`concursoBoton_`). Ya no hay ⚙️ Config ni Bundles; `#eol`, `#preventa` y `#config` caen en su pestaña nueva (`TAB_VIEJAS`). `guardarConfig(campos,…)` guarda solo los campos de su pestaña. La «URL de la hoja» se quitó de la pantalla (`tiendas.sheet_url` sigue, sin uso) | Gerente y subgerente |
 | `actualizar_datos.html` | Sube el Excel de Sonar y el CEA | Gerente y subgerente |
 | `comisiones.html` | Muestra comisiones y attach | Todos |
 | `horarios.html` | Planeador semanal. **Copia — no se edita aquí** (ver Cadena 7) | Gerente y equipo |
