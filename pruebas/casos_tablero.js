@@ -240,6 +240,28 @@ aplicarTodo(Object.assign(_deSupabase(JSON.parse(JSON.stringify(TIENDA))), { __s
 }
 
 
+/* ── 8-ter · La venta del día en productos, sin IVA (1-dic-2026) ─────────
+   El servidor manda la suma CON IVA (precio de etiqueta) por asesor; el
+   tablero la junta y la divide entre 1.16. Lo que no tiene precio se dice. */
+{
+  const T = JSON.parse(JSON.stringify(TIENDA));
+  T.ventas_hoy = [
+    { vendedor:'Prueba Uno', con_seguro:1, sin_seguro:1, seguros:[], venta:11600, sin_precio:1 },
+    { vendedor:'Prueba Dos', con_seguro:0, sin_seguro:1, seguros:[], venta:5800,  sin_precio:0 } ];
+  aplicarTodo(Object.assign(_deSupabase(T), { __sb:true }));
+  const v = ventaTienda();
+  ok('la venta suma a todos y quita el IVA', v && v.monto === 15000, JSON.stringify(v));
+  ok('y lo que no tiene precio se cuenta aparte', v && v.sin === 1, JSON.stringify(v));
+  busqueda = ''; filtroActivo = 'inicio'; render();
+  ok('la tarjeta enseña la venta sin IVA',
+     app.innerHTML.indexOf(money(15000) + ' · 1 sin precio</b> en productos') >= 0);
+  // Un servidor sin supabase_venta_dia.sql no manda `venta`: ni $0.
+  aplicarTodo(Object.assign(_deSupabase(JSON.parse(JSON.stringify(TIENDA))), { __sb:true }));
+  render();
+  ok('sin el dato no inventa una venta', app.innerHTML.indexOf('en productos') < 0);
+}
+
+
 /* ── 9 · La pieza de exhibición vendida desaparece del aparador ──────────
    Con los números REALES del caso que lo destapó (17-ago-2026, v175):
    HUAWEI WATCH FIT 4 — 5 piezas cerradas, 1 en exhibición, y esa se vendió
