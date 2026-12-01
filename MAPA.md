@@ -113,6 +113,16 @@ otra versión sin llave: repegar después el de lecturas, que la borra sola.
 llamaba a `ventas_hoy(p_store)` sin llave y el attach del día desapareció del tablero. El SQL
 reescribe la definición viva de cada llamador interno para que use `<nombre>__abierta_`.
 
+**Horario: gerencia con PIN (30-nov-2026 · Fase 3d, parte 2).** El modo gerente del horario (publicar,
+encargos, tareas hechas, Ley Silla del equipo, avisos) solo se abría con CORREO y escribía directo a las
+tablas bajo RLS. `supabase_horario_gerencia_pin.sql`: (A) reescribe la definición viva de
+avisos_semana_guardar y ley_silla_equipo/capturar/mias para que su `admin_de(p_store)` sea
+`es_gerencia_(p_store, p_token)`; (B) funciones nuevas con `es_gerencia_` para lo que iba directo a las
+tablas (`horario_config_leer/guardar`, `encargos_gerencia_lista`, `encargo_crear/borrar/marcar_gerencia`,
+`tareas_hechas_gerencia_lista`, `tarea_hecha_gerencia`) y `gerencia_ok`. El horario: ficha con Admin +
+llave → `gerencia_ok` → modo gerente con `_viaPin` (todo por esas funciones). Quién puede, igual que con
+correo: gerente y subgerente. **Orden: SQL primero.**
+
 **Horario y tareas con sesión (30-nov-2026 · Fase 3c).** `horario_equipo` daba el horario COMPLETO de la
 tienda (equipo con nombres) a quien tecleara un número válido; `tareas_semana`, `tareas_asignadas_mias`,
 `tarea_marcar` y `tarea_asignada_marcar` igual (y dejaban palomear a nombre de otro).

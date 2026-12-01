@@ -1448,9 +1448,11 @@ SIN_LLAVE_POR_DISENO = {
 # Pendientes del plan del login. Son AVISO, no falla, hasta que se cierren; luego se sacan de aquí.
 # 30-nov-2026: horario_equipo, tareas_semana, tareas_asignadas_mias, tarea_marcar y tarea_asignada_marcar SALIERON
 # (supabase_horario_con_sesion.sql: en la 1217 exigen sesión y usan el número de la sesión).
-# Quedan las que piden el CORREO de gerencia (admin_de) y no reconocen el PIN: Fase 3d, parte 2.
+# Y ley_silla_equipo, ley_silla_capturar y avisos_semana_guardar SALIERON con la Fase 3d, parte 2
+# (supabase_horario_gerencia_pin.sql: aceptan la sesión de PIN de gerencia y el horario manda la llave).
+# Vacía a propósito: hoy ninguna pantalla llama a la base sin llave salvo SIN_LLAVE_POR_DISENO.
 # (El nombre de la tupla se queda: lo lee pruebas/auditoria_desde_fuera.mjs.)
-SIN_LLAVE_PENDIENTE_3C = ('ley_silla_equipo', 'ley_silla_capturar', 'avisos_semana_guardar')
+SIN_LLAVE_PENDIENTE_3C = ()
 
 def r_llave_en_llamadas():
     """Que ninguna pantalla le pida datos a la base sin mandar la llave.
@@ -2002,7 +2004,7 @@ def r_pruebas():
                'captura_nombres_seguro.js', 'horario_hoy.js',
                'equipo_bajas.js', 'horario_publicado.js', 'recarga_en_su_sitio.js',
                'cea_precio_lista.js', 'captura_fecha.js', 'eol_cache.js',
-               'captura_promos_vacias.js', 'trf_solicitud.js', 'menu_arqueo.js', 'login_pin.js', 'admin_pines.js', 'admin_equipo_sesion.js')
+               'captura_promos_vacias.js', 'trf_solicitud.js', 'menu_arqueo.js', 'login_pin.js', 'admin_pines.js', 'admin_equipo_sesion.js', 'horario_gerencia_pin.js')
 
     # La lista de arriba es explícita a propósito —así falta un archivo y se
     # nota—, pero eso deja el hueco contrario: una prueba escrita y no añadida
