@@ -74,6 +74,11 @@ async function arrancarCon({ emp, gerenciaOk }){
       await r.ent.correr('cargarTareasHechas()');
       ok('2 las tareas hechas se leen por tareas_hechas_gerencia_lista', r.rpcs.some((x) => x.fn === 'tareas_hechas_gerencia_lista' && x.args.p_token === TOKEN));
       ok('2 y NADA fue directo a las tablas', r.tablas.length === 0, r.tablas.join(','));
+      /* 30-nov-2026, foto de Ángel: «esta cuenta no tiene ficha de empleado». En modo gerente `_empno` va vacío, pero los
+         recordatorios son de la PERSONA: salen del número de su sesión de PIN, sin preguntar por un correo que no hay. */
+      await r.ent.correr('_avisos.activo = false; prepararAvisos_()');
+      ok('2 los avisos saben de quién es el celular (el número de su sesión)', r.ent.correr('_avisos.id') === '1217-900001' && r.ent.correr('_avisos.sinFicha') === false,
+         JSON.stringify({ id: r.ent.correr('_avisos.id'), sin: r.ent.correr('_avisos.sinFicha') }));
     }
   }
 
