@@ -193,33 +193,9 @@
     <input class="auth-inp" id="loginEmail" type="email" placeholder="Correo de la tienda" autocomplete="email">
     <input class="auth-inp" id="loginPass" type="password" placeholder="Contraseña" autocomplete="current-password">
     <button class="auth-btn" id="btnLogin" onclick="doLogin()">Iniciar sesión</button>
-    <span class="auth-link" onclick="showScreen('register')">¿Primera vez? Registra tu tienda →</span>
-  </div>
-</div>
-
-<!-- ── GERENTE · REGISTRO ── -->
-<div id="scRegister" class="sc hide">
-  <div class="auth-form" style="max-width:340px">
-    <button class="auth-back" onclick="showScreen('login')">← Volver</button>
-    <img class="auth-logo" src="logo_odemas.png" alt="Odemás" style="margin:4px auto 0;display:block">
-    <h1 class="auth-title" id="regTitulo" style="margin-bottom:0">Registrar tienda</h1>
-    <p class="auth-sub" id="regSub" style="margin-bottom:12px">Crea la cuenta de gerente de tu tienda</p>
-    <div class="auth-err" id="regErr"></div>
-    <div class="auth-ok"  id="regOk"></div>
-    <input class="auth-inp" id="regEmail"  type="email"    placeholder="Correo de la tienda">
-    <input class="auth-inp" id="regPass"   type="password" placeholder="Contraseña (mín. 6 caracteres)">
-    <input class="auth-inp" id="regPass2"  type="password" placeholder="Confirmar contraseña">
-    <div id="regDatosTienda">
-      <p class="auth-sep">— datos de la tienda —</p>
-      <div class="auth-row2">
-        <input class="auth-inp" id="regId"     type="text" placeholder="ID · ej: 1218" inputmode="numeric" maxlength="6">
-        <input class="auth-inp" id="regCiudad" type="text" placeholder="Ciudad">
-      </div>
-      <input class="auth-inp" id="regNombre" type="text" placeholder="Nombre · ej: Angelópolis">
-    </div>
-    <button class="auth-btn" id="btnReg" onclick="doRegister()">Crear cuenta</button>
-    <p class="auth-hint" id="regHint">Recibirás un correo de confirmación antes de poder iniciar sesión.</p>
-    <span class="auth-link" id="regCambiar" onclick="cambiarModoRegistro()">Ya trabajo en una tienda registrada →</span>
+    <!-- Sin «Registrar tienda»: el registro de Supabase Auth está cerrado (1-dic-2026).
+         Las cuentas por correo las crea o invita el gerente desde el panel de Supabase. -->
+    <p class="auth-hint">¿No tienes cuenta? Pídesela a tu gerente.</p>
   </div>
 </div>
 
@@ -404,7 +380,6 @@ function sc(name) {
   document.getElementById('scLoad').classList.toggle('hide', name !== 'load');
   document.getElementById('scPin').classList.toggle('hide', name !== 'pin');
   document.getElementById('scLogin').classList.toggle('hide', name !== 'login');
-  document.getElementById('scRegister').classList.toggle('hide', name !== 'register');
   document.getElementById('mainMenu').style.display = name === 'menu' ? 'block' : 'none';
 }
 function showScreen(name){ sc(name); }
@@ -643,58 +618,6 @@ async function doLogin() {
   sc('menu');
   const d = document.getElementById('diagSesion');
   if (d && avisoCorreo) { d.style.display = ''; d.textContent = avisoCorreo; }
-}
-
-/* ── Registro ──
-   Dos casos: quien registra una tienda nueva (crea la fila en `tiendas`) y
-   quien ya trabaja en una registrada —el subgerente— y solo necesita su cuenta:
-   su ficha ya existe, el gerente puso su correo en Admin → Equipo, y al entrar
-   se vincula sola. */
-let _modoEquipo = false;
-function cambiarModoRegistro() {
-  _modoEquipo = !_modoEquipo;
-  document.getElementById('regTitulo').textContent = _modoEquipo ? 'Crear mi cuenta' : 'Registrar tienda';
-  document.getElementById('regSub').textContent = _modoEquipo
-    ? 'Para quien ya trabaja en una tienda registrada'
-    : 'Crea la cuenta de gerente de tu tienda';
-  document.getElementById('regEmail').placeholder = _modoEquipo ? 'Tu correo' : 'Correo de la tienda';
-  document.getElementById('regDatosTienda').style.display = _modoEquipo ? 'none' : '';
-  document.getElementById('regHint').textContent = _modoEquipo
-    ? 'Usa el mismo correo que el gerente registró en tu ficha. Recibirás un correo de confirmación.'
-    : 'Recibirás un correo de confirmación antes de poder iniciar sesión.';
-  document.getElementById('regCambiar').textContent = _modoEquipo
-    ? '← Quiero registrar una tienda nueva'
-    : 'Ya trabajo en una tienda registrada →';
-  hideErr('regErr');
-  document.getElementById('regOk').classList.remove('show');
-}
-
-async function doRegister() {
-  hideErr('regErr');
-  document.getElementById('regOk').classList.remove('show');
-  const email  = document.getElementById('regEmail').value.trim();
-  const pass   = document.getElementById('regPass').value;
-  const pass2  = document.getElementById('regPass2').value;
-  const storeId= document.getElementById('regId').value.trim();
-  const nombre = document.getElementById('regNombre').value.trim();
-  const ciudad = document.getElementById('regCiudad').value.trim();
-  if (!email || !pass || (!_modoEquipo && (!storeId || !nombre))) { showErr('regErr','Llena todos los campos obligatorios'); return; }
-  if (pass !== pass2) { showErr('regErr','Las contraseñas no coinciden'); return; }
-  if (pass.length < 6) { showErr('regErr','La contraseña debe tener mínimo 6 caracteres'); return; }
-  const btn = document.getElementById('btnReg');
-  btn.disabled = true; btn.textContent = 'Registrando…';
-  const { data, error } = await sb.auth.signUp({ email, password: pass });
-  btn.disabled = false; btn.textContent = 'Crear cuenta';
-  if (error) { showErr('regErr', error.message.includes('already')?'Este correo ya está registrado. Inicia sesión.':error.message); return; }
-  if (data.user && !_modoEquipo) {
-    const { error:eT } = await sb.from('tiendas').insert({ user_id:data.user.id, store_id:storeId, nombre, ciudad, gas_url:'', vendedores:[], admin_pin:storeId });
-    if (eT && eT.code==='23505') { showErr('regErr','El ID de tienda '+storeId+' ya está registrado.'); return; }
-  }
-  const ok = document.getElementById('regOk');
-  ok.textContent = _modoEquipo
-    ? '¡Cuenta creada! Confirma tu correo y luego inicia sesión: tu tienda se reconoce sola.'
-    : '¡Cuenta creada! Revisa tu correo para confirmar y luego inicia sesión.';
-  ok.classList.add('show');
 }
 
 async function doLogout() {
