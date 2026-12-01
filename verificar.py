@@ -2001,7 +2001,7 @@ def r_pruebas():
                'captura_nombres_seguro.js', 'horario_hoy.js',
                'equipo_bajas.js', 'horario_publicado.js', 'recarga_en_su_sitio.js',
                'cea_precio_lista.js', 'captura_fecha.js', 'eol_cache.js',
-               'captura_promos_vacias.js', 'trf_solicitud.js', 'menu_arqueo.js', 'login_pin.js', 'admin_pines.js')
+               'captura_promos_vacias.js', 'trf_solicitud.js', 'menu_arqueo.js', 'login_pin.js', 'admin_pines.js', 'admin_equipo_sesion.js')
 
     # La lista de arriba es explícita a propósito —así falta un archivo y se
     # nota—, pero eso deja el hueco contrario: una prueba escrita y no añadida
@@ -2516,7 +2516,7 @@ def r_candado_anon():
     # `alta_pin_generar` y `sesiones_cerrar_de` piden ser gerencia (`es_gerencia_`: sesión personal o correo).
     # `sesion_cerrar` solo toca la fila cuyo hash es el del token que trae: la llave ES la credencial.
     CANDADO = re.compile(r'\b(escritura_ok_|candado_ok_|admin_de|puede_admin|'
-                         r'tecnico_ok_|es_gerencia_|ip_bloqueada_)\s*\(|auth\.uid\s*\(|\.gas_token\b|\blogin_bloqueos\b|'
+                         r'tecnico_ok_|es_gerencia_|es_gerente_|ip_bloqueada_)\s*\(|auth\.uid\s*\(|\.gas_token\b|\blogin_bloqueos\b|'
                          r'token_hash\s*=\s*public\.hash_token_\s*\(\s*p_token\s*\)', re.I)
     DEF = re.compile(r'CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(\w+)\s*\(', re.I)
 
