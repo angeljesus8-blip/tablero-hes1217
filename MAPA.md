@@ -1832,6 +1832,37 @@ Lo cubre `pruebas/mrfix_corregir.js`, que mira **la llamada que sale a la red** 
 no la pantalla —el único punto donde la decisión ya no se deshace—, comprobada
 rompiéndola por tres lados.
 
+#### Quién corrige lo dice la sesión, no el teléfono *(1-dic-2026)*
+
+Hallado en la revisión de gobernanza de Mr Fix. `mrfix_puede_` decidía con
+`p_quien`, **el número que manda el teléfono**, y con el número vacío daba por
+hecho «gerente dueño sin ficha». Un asesor con su PIN, desde la consola, podía
+borrar o corregir tickets de Mr Fix (Excel de 10 tiendas), corregir ventas, tocar
+el catálogo de accesorios y leer `equipo_lista`, y **la bitácora anotaba el número
+falso**. Mismo patrón en `venta_editar` y el catálogo de accesorios.
+
+`supabase_quien_por_sesion.sql` reescribe **lo que vive en la base** de esas nueve
+funciones: al entrar, `p_quien := quien_sesion_(p_store, p_token, p_quien)`. Con
+sesión del PIN es SU número, diga lo que diga el teléfono; el permiso y la
+bitácora usan ése. Tiendas sin `exige_pin` (llave de tienda): igual que antes.
+Las pantallas no cambian — ya mandaban su propio número.
+
+Y la clave del técnico (`accesorios_tecnico.html`, abierta en internet) tiene ya
+límite: 20 fallos en 10 min por IP = 15 min fuera. Contador **aparte** del PIN
+(`login_intentos` con prefijo `tec:`), para que un técnico no bloquee a la tienda.
+Por GET (solo lectura) la función ahora falla con 25006 aun con clave mala:
+es la señal de que está la versión nueva, y no le da a nadie un oráculo.
+
+⚠️ Repegar `supabase_mrfix_corregir.sql`, `supabase_venta_editar.sql`,
+`supabase_accesorios_catalogo.sql`, `supabase_equipo_lista.sql` o
+`supabase_tecnicos.sql` deshace esto sin error: **repegar el de quién después**.
+Lo prueba `pruebas/sql_quien_por_sesion.mjs` (PGlite, a mano): primero comprueba
+que el ataque PASA sin el arreglo, luego que no pasa con él (37 pruebas).
+
+Pendiente, fuera de este arreglo: `venta_eliminar` no revisa puesto (cualquier
+sesión borra una venta), y los `*_guardar` anotan `capturado_por` con lo que diga
+el teléfono.
+
 #### Un solo botón: 🔧 Mr Fix *(24-ago-2026, v205)*
 
 Accesorio y reparación empezaron siendo **dos botones** en la barra y dos paneles.
