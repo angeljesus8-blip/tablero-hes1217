@@ -284,8 +284,9 @@ const CARDS = [
   { label:'Admin', img:'admin.png', icon:'⚙️', href:'admin.html', cls:'c-admin', desc:'Actualiza catálogo, promos CEA, bundles y EOL.', soloGerente:true },
   // 30-nov-2026: la app de arqueo de fondos y prueba quincenal de alarmas (Cloudflare). Solo gerencia, con el MISMO criterio
   // que Admin: lo que decide quién entra allá es admin_de en el servidor, y una tarjeta que se le enseña a quien luego no
-  // pasa es una puerta que no abre. Pide su propio inicio de sesión (vence a las 23:00); el permiso real lo da el servidor.
-  { label:'Arqueo y alarmas', img:'arqueo.png', icon:'💵', href:'https://arqueo-hes1217.ventas-semanales.workers.dev', cls:'c-admin', desc:'Arqueo de fondos y prueba quincenal de alarmas.', soloGerente:true, ext:true },
+  // pasa es una puerta que no abre. Fase 4: entra con la MISMA sesión del PIN (traspaso: código de un solo uso, 2 min);
+  // si el código no se pudo pedir, el arqueo pide número y PIN. Vence a las 23:00; el permiso real lo da el servidor.
+  { label:'Arqueo y alarmas', img:'arqueo.png', icon:'💵', href:'https://arqueo-hes1217.ventas-semanales.workers.dev', cls:'c-admin', desc:'Arqueo de fondos y prueba quincenal de alarmas.', soloGerente:true, ext:true, traspaso:true },
 ];
 
 function renderMenuCards(role) {
@@ -297,7 +298,7 @@ function renderMenuCards(role) {
   const puedeAdmin = role === 'gerente' || !!(emp && emp.admin);
   const html = CARDS
     .filter(c => !c.soloGerente || puedeAdmin)
-    .map(c => `<a class="tile ${c.cls}" href="${c.href}" title="${c.desc}"${c.ext?' target="_blank" rel="noopener"':''}>
+    .map(c => `<a class="tile ${c.cls}" href="${c.href}" title="${c.desc}"${c.ext?' target="_blank" rel="noopener"':''}${c.traspaso?' data-traspaso="1"':''}>
       ${c.ext?'<span class="ext">↗</span>':''}
       <div class="ic">
         <img src="./iconos/${c.img}" alt="" onerror="this.parentNode.classList.add('sin-img')">
@@ -307,6 +308,32 @@ function renderMenuCards(role) {
     </a>`).join('');
   document.getElementById('menuCards').innerHTML = html;
 }
+
+/* Fase 4 (30-nov-2026): la tarjeta del arqueo entra con la sesión del PIN. Son dos sitios (Pages y Cloudflare) que no comparten
+   memoria: se le pide al servidor un código de un solo uso (2 min) con la llave de esta sesión y se pasa en el #, que no viaja al
+   servidor de la página; el arqueo lo canjea por SU propia sesión y lo borra de la barra. La llave nunca va en un enlace.
+   La pestaña se abre ANTES de esperar al servidor: abierta después de un await, el teléfono la bloquea. */
+async function abrirConTraspaso(href) {
+  const w = window.open('about:blank', '_blank');
+  if (w) { try { w.opener = null; } catch(e) { /* algunos navegadores no dejan: igual es about:blank */ } }
+  let destino = href;
+  try {
+    const cfg = JSON.parse(localStorage.getItem('hes1217_store') || '{}') || {};
+    if (cfg.store_id && /^S[0-9a-f]{64}$/.test(cfg.gas_token || '') && (sb || initSB())) {
+      const r = await sb.rpc('traspaso_crear', { p_store: cfg.store_id, p_token: cfg.gas_token });
+      const d = r && r.data;
+      if (d && d.ok && /^[0-9a-f]{32}$/.test(d.codigo || '')) destino = href + '#c=' + d.codigo;
+      else console.warn('traspaso_crear:', (r && r.error && r.error.message) || (d && d.error));
+    }
+  } catch(e) { console.warn('traspaso_crear:', e); }   // sin código: el arqueo pide número y PIN
+  if (w) w.location.href = destino; else location.href = destino;
+}
+document.addEventListener('click', ev => {
+  const a = ev.target && ev.target.closest && ev.target.closest('a[data-traspaso]');
+  if (!a) return;
+  ev.preventDefault();
+  abrirConTraspaso(a.getAttribute('href'));
+});
 
 /* El globo de la cuenta. Se cierra al tocar fuera; si no, queda tapando la
    primera fila de la cuadrícula y parece que la app se trabó. */

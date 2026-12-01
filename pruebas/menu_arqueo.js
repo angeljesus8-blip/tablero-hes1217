@@ -49,5 +49,45 @@ t('abre en otra pestaña y con noopener', /target="_blank"/.test(enlace) && /rel
 t('lleva su icono 3D (iconos/arqueo.png) y el emoji de respaldo', g.includes('./iconos/arqueo.png') && g.includes('💵'));
 t('el icono existe en el repo', fs.existsSync(path.join(__dirname, '..', 'iconos', 'arqueo.png')));
 
-if (mal) { console.log('menú arqueo: ' + mal + ' falla(s)'); process.exit(1); }
-console.log('menú arqueo: la tarjeta solo la ve gerencia, abre aparte y con su icono (8 casos)');
+t('la tarjeta lleva la marca de traspaso', /data-traspaso="1"/.test(enlace));
+
+/* Fase 4 (30-nov-2026): al tocarla se pide un código de un solo uso con la llave de la sesión y el arqueo se abre con #c=código.
+   La pestaña se abre ANTES de esperar al servidor (si no, el teléfono la bloquea). Se corre la función REAL de index.html. */
+const fn = html.match(/async function abrirConTraspaso\([\s\S]*?\n\}/);
+t('existe abrirConTraspaso() en index.html', !!fn);
+async function traspaso({ store, respuesta, bloqueada }) {
+  const pasos = [], llamadas = [];
+  const ventana = { location: { href: 'about:blank' }, opener: {} };
+  const caja = {
+    console: { warn: () => {} },
+    localStorage: { getItem: (k) => (k === 'hes1217_store' ? JSON.stringify(store) : null) },
+    window: { open: (u, d) => { pasos.push('abre:' + u + ':' + d); return bloqueada ? null : ventana; } },
+    location: { href: 'tablero' },
+    sb: { rpc: async (n, a) => { pasos.push('rpc'); llamadas.push({ n, a }); return respuesta; } },
+    initSB: () => true,
+  };
+  vm.createContext(caja);
+  vm.runInContext(fn[0] + '\n;globalThis.__p = abrirConTraspaso(' + JSON.stringify(URL_ARQUEO) + ');', caja);
+  await caja.__p;
+  return { pasos, llamadas, ventana, caja };
+}
+const TOK = 'S' + '7'.repeat(64), COD = 'ab'.repeat(16);
+(async () => {
+  if (fn) {
+    let r = await traspaso({ store: { store_id: '1217', gas_token: TOK }, respuesta: { data: { ok: true, codigo: COD } } });
+    t('abre la pestaña ANTES de esperar al servidor', r.pasos[0] === 'abre:about:blank:_blank' && r.pasos[1] === 'rpc');
+    t('pide el código con la tienda y la llave de su sesión', r.llamadas[0] && r.llamadas[0].n === 'traspaso_crear' && r.llamadas[0].a.p_store === '1217' && r.llamadas[0].a.p_token === TOK);
+    t('y abre el arqueo con #c=código (la llave no va en el enlace)', r.ventana.location.href === URL_ARQUEO + '#c=' + COD && !r.ventana.location.href.includes(TOK));
+    t('la pestaña nueva no puede tocar al tablero (opener = null)', r.ventana.opener === null);
+    r = await traspaso({ store: { store_id: '1217', gas_token: TOK }, respuesta: { data: { ok: false, error: 'sin_permiso' } } });
+    t('si el servidor dice que no, abre el arqueo sin código (pide número y PIN)', r.ventana.location.href === URL_ARQUEO);
+    r = await traspaso({ store: { store_id: '1217', gas_token: 'llave-vieja-de-tienda' }, respuesta: null });
+    t('sin sesión de PIN válida ni pregunta', r.llamadas.length === 0 && r.ventana.location.href === URL_ARQUEO);
+    r = await traspaso({ store: { store_id: '1217', gas_token: TOK }, respuesta: { data: { ok: true, codigo: '"><script>' } } });
+    t('un código con forma rara no se pega al enlace', r.ventana.location.href === URL_ARQUEO);
+    r = await traspaso({ store: { store_id: '1217', gas_token: TOK }, respuesta: { data: { ok: true, codigo: COD } }, bloqueada: true });
+    t('si el teléfono bloquea la pestaña, abre en la misma', r.caja.location.href === URL_ARQUEO + '#c=' + COD);
+  }
+  if (mal) { console.log('menú arqueo: ' + mal + ' falla(s)'); process.exit(1); }
+  console.log('menú arqueo: la tarjeta solo la ve gerencia, abre aparte y con su icono; entra con un código de un solo uso, nunca con la llave (18 casos)');
+})();
