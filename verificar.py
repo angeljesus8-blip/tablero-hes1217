@@ -1445,11 +1445,12 @@ SIN_LLAVE_POR_DISENO = {
     'sesion_por_correo': 'entrega la llave de la sesión; quién es lo dice auth.uid (sesión del correo), y anon no la puede llamar',
     'puede_admin': 'solo dice sí/no de un número; Admin lo usa para abrir, no para leer datos',
 }
-# Pendientes de la Fase 3c del plan del login (horario, tareas, encargos, Ley Silla): se leen y se marcan
-# con el número. Son AVISO, no falla, hasta que se cierren; luego se sacan de aquí.
-SIN_LLAVE_PENDIENTE_3C = ('horario_equipo', 'ley_silla_equipo', 'ley_silla_mias', 'ley_silla_marcar', 'ley_silla_capturar',
-                          'tareas_semana', 'tareas_asignadas_mias', 'tarea_marcar', 'tarea_asignada_marcar',
-                          'avisos_semana_guardar')
+# Pendientes del plan del login. Son AVISO, no falla, hasta que se cierren; luego se sacan de aquí.
+# 30-nov-2026: horario_equipo, tareas_semana, tareas_asignadas_mias, tarea_marcar y tarea_asignada_marcar SALIERON
+# (supabase_horario_con_sesion.sql: en la 1217 exigen sesión y usan el número de la sesión).
+# Quedan las que piden el CORREO de gerencia (admin_de) y no reconocen el PIN: Fase 3d, parte 2.
+# (El nombre de la tupla se queda: lo lee pruebas/auditoria_desde_fuera.mjs.)
+SIN_LLAVE_PENDIENTE_3C = ('ley_silla_equipo', 'ley_silla_capturar', 'avisos_semana_guardar')
 
 def r_llave_en_llamadas():
     """Que ninguna pantalla le pida datos a la base sin mandar la llave.
@@ -1481,7 +1482,7 @@ def r_llave_en_llamadas():
             if fn in SIN_LLAVE_POR_DISENO: continue
             linea = s.count('\n', 0, m.start()) + 1
             if fn in SIN_LLAVE_PENDIENTE_3C:
-                aviso('llave', '%s:%d llama %s sin llave (pendiente de la Fase 3c del login)' % (p, linea, fn))
+                aviso('llave', '%s:%d llama %s sin llave (pide el correo de gerencia: Fase 3d, parte 2)' % (p, linea, fn))
             else:
                 falla('llave', '%s:%d llama %s SIN p_token. Cualquiera con la clave publicable podría '
                                'pedir lo mismo: cierra la función con candado_ok_ y manda la llave, o '
