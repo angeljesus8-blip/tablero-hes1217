@@ -120,6 +120,16 @@ misma persona (vence 23:00) y manda esa llave en la cabecera `x-hes-token`. El S
 (`arqueo_gerencia_`: correo de hoy O PIN de Admin; tablas del arqueo con SELECT a anon filtrado por política). Sin código (SQL sin pegar,
 sin sesión de PIN) el arqueo pide número y PIN. Prueba: `pruebas/menu_arqueo.js`.
 
+**Ventas semanales con la sesión del PIN (1-dic-2026).** Misma idea que el Arqueo, con piezas PROPIAS para no tocar el Arqueo:
+la tarjeta (`traspaso:'ventas'`, `data-traspaso="ventas"`) pide `ventas_traspaso_crear` (mapa `TRASPASO_RPC`), y quien canjea
+(`ventas_traspaso_canjear`) es el SERVIDOR de Ventas (Worker en `C:\Users\bladi\proyectos\ventas-semanales`, fuera de la bóveda), que
+guarda la sesión en una cookie HttpOnly y en cada consulta pregunta `ventas_sesion` (memoria de 30 s). SQL: `supabase_ventas_pin.sql`
+(tabla `ventas_traspasos`, `ventas_rol_`). Quién entra, POR PUESTO y con el mismo criterio que el filtro del menú (`puestosVentas` en
+`renderMenuCards`): gerente (administra), subgerente (+ presupuesto), fieldmaster. **Si cambias uno, cambia el otro.** El puesto se
+pone en Admin → Equipo → «✎ Puesto» (`equipo_cambiar` campo `puesto`, lista `PUESTOS_FICHA`). Sin canje con IP a propósito (el Worker
+sale por IPs de Cloudflare). Pruebas: `pruebas/menu_ventas.js`, `pruebas/sql_ventas_pin.mjs` (a mano) y, en el proyecto de Ventas,
+`../ventas-semanales-muestras/api/prueba_pin.mjs`.
+
 **Horario: gerencia con PIN (30-nov-2026 · Fase 3d, parte 2).** El modo gerente del horario (publicar,
 encargos, tareas hechas, Ley Silla del equipo, avisos) solo se abría con CORREO y escribía directo a las
 tablas bajo RLS. `supabase_horario_gerencia_pin.sql`: (A) reescribe la definición viva de

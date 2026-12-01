@@ -288,9 +288,10 @@ const CARDS = [
   { label:'Arqueo y alarmas', img:'arqueo.png', icon:'💵', href:'https://arqueo-hes1217.ventas-semanales.workers.dev', cls:'c-admin', desc:'Arqueo de fondos y prueba quincenal de alarmas.', soloGerente:true, ext:true, traspaso:true },
   // 30-nov-2026: la app de ventas semanales (Cloudflare, fuera de la bóveda). La ven gerente, subgerente y fieldmaster, por
   // PUESTO (no por `admin`: el fieldmaster no administra nada) — ver `puestosVentas` en renderMenuCards. Es solo un enlace:
-  // quien entra lo decide el candado de Cloudflare Access por correo, así que cada correo nuevo va TAMBIÉN en la regla de
-  // Zero Trust o la tarjeta abre una puerta cerrada. Sin icono 3D todavía (img vacío): se pinta el emoji.
-  { label:'Ventas semanales', img:'', icon:'📈', href:'https://ventas-semanales.ventas-semanales.workers.dev', cls:'c-admin', desc:'Semana contra semana, mensual y el mensaje del día.', puestos:'ventas', ext:true },
+  // quien entra lo decide el servidor de Ventas con la sesión del PIN (antes, el candado de Access por correo).
+  // 1-dic-2026: entra con la sesión del PIN, como el Arqueo, pero con SU código (ventas_traspaso_crear,
+  // supabase_ventas_pin.sql): lo canjea el servidor de Ventas y decide por puesto, igual que este filtro.
+  { label:'Ventas semanales', img:'ventas.png', icon:'📈', href:'https://ventas-semanales.ventas-semanales.workers.dev', cls:'c-admin', desc:'Semana contra semana, mensual y el mensaje del día.', puestos:'ventas', ext:true, traspaso:'ventas' },
 ];
 
 function renderMenuCards(role) {
@@ -311,7 +312,7 @@ function renderMenuCards(role) {
   const html = CARDS
     .filter(c => !c.soloGerente || puedeAdmin)
     .filter(c => c.puestos !== 'ventas' || puedeVentas)
-    .map(c => `<a class="tile ${c.cls}" href="${c.href}" title="${c.desc}"${c.ext?' target="_blank" rel="noopener"':''}${c.traspaso?' data-traspaso="1"':''}>
+    .map(c => `<a class="tile ${c.cls}" href="${c.href}" title="${c.desc}"${c.ext?' target="_blank" rel="noopener"':''}${c.traspaso?' data-traspaso="'+(c.traspaso===true?'1':c.traspaso)+'"':''}>
       ${c.ext?'<span class="ext">↗</span>':''}
       <div class="ic${c.img?'':' sin-img'}">
         ${c.img?`<img src="./iconos/${c.img}" alt="" onerror="this.parentNode.classList.add('sin-img')">`:''}
@@ -326,14 +327,16 @@ function renderMenuCards(role) {
    memoria: se le pide al servidor un código de un solo uso (2 min) con la llave de esta sesión y se pasa en el #, que no viaja al
    servidor de la página; el arqueo lo canjea por SU propia sesión y lo borra de la barra. La llave nunca va en un enlace.
    La pestaña se abre ANTES de esperar al servidor: abierta después de un await, el teléfono la bloquea. */
-async function abrirConTraspaso(href) {
+/* Cada app tiene su propio código: el del Arqueo (traspaso_crear, solo Admin) no abre Ventas, ni al revés. */
+const TRASPASO_RPC = { '1':'traspaso_crear', ventas:'ventas_traspaso_crear' };
+async function abrirConTraspaso(href, rpc) {
   const w = window.open('about:blank', '_blank');
   if (w) { try { w.opener = null; } catch(e) { /* algunos navegadores no dejan: igual es about:blank */ } }
   let destino = href;
   try {
     const cfg = JSON.parse(localStorage.getItem('hes1217_store') || '{}') || {};
     if (cfg.store_id && /^S[0-9a-f]{64}$/.test(cfg.gas_token || '') && (sb || initSB())) {
-      const r = await sb.rpc('traspaso_crear', { p_store: cfg.store_id, p_token: cfg.gas_token });
+      const r = await sb.rpc(rpc || 'traspaso_crear', { p_store: cfg.store_id, p_token: cfg.gas_token });
       const d = r && r.data;
       if (d && d.ok && /^[0-9a-f]{32}$/.test(d.codigo || '')) destino = href + '#c=' + d.codigo;
       else console.warn('traspaso_crear:', (r && r.error && r.error.message) || (d && d.error));
@@ -345,7 +348,7 @@ document.addEventListener('click', ev => {
   const a = ev.target && ev.target.closest && ev.target.closest('a[data-traspaso]');
   if (!a) return;
   ev.preventDefault();
-  abrirConTraspaso(a.getAttribute('href'));
+  abrirConTraspaso(a.getAttribute('href'), TRASPASO_RPC[a.getAttribute('data-traspaso')] || 'traspaso_crear');
 });
 
 /* El globo de la cuenta. Se cierra al tocar fuera; si no, queda tapando la
