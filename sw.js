@@ -9,7 +9,7 @@ try {
 // ÚNICO lugar donde vive la versión de la app. Las páginas ya no la repiten:
 // registran './sw.js' con updateViaCache:'none' y el navegador detecta el
 // cambio al ver que este archivo es distinto. Subir el número aquí y ya.
-const VERSION = 'v332';
+const VERSION = 'v333';
 const CACHE = 'hes1217-' + VERSION;
 const ARCHIVOS = [
   './index.html',
@@ -58,7 +58,6 @@ const ARCHIVOS = [
   './iconos/inventario.png',
   './iconos/comisiones.png',
   './iconos/captura.png',
-  './iconos/arena.png',
   './iconos/horarios.png',
   './iconos/promos.png',
   './iconos/admin.png',
