@@ -67,6 +67,9 @@ function montar(equipo, campos) {
     console, sb,
     _cfg: { store_id: '9999' },
     _equipo: equipo.map(e => Object.assign({}, e)),
+    // 30-nov-2026: esta prueba cubre el camino de la cuenta DUEÑA (escribe directo a la tabla). El de la sesión
+    // del gerente (equipo_alta / equipo_cambiar) lo cubre admin_equipo_sesion.js.
+    _equipoViaSesion: false,
     document: { getElementById: el },
     showResult: (id, ok, msg) => resultados.push({ ok, msg }),
     pintarDivergencias: () => {}

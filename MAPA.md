@@ -113,6 +113,14 @@ otra versión sin llave: repegar después el de lecturas, que la borra sola.
 llamaba a `ventas_hoy(p_store)` sin llave y el attach del día desapareció del tablero. El SQL
 reescribe la definición viva de cada llamador interno para que use `<nombre>__abierta_`.
 
+**Equipo desde la sesión (30-nov-2026, v328 · Fase 3d, parte 1).** La tabla `empleados` solo deja
+escribir a la cuenta DUEÑA (política «el dueño administra a su gente»): ni el correo personal ligado ni
+el PIN podían poner correos, dar Admin, dar altas o bajas. `supabase_equipo_gerencia.sql`:
+`equipo_admin_lista` / `equipo_cambiar` / `equipo_alta`, que deciden con `es_gerente_` (puesto
+«Gerente…» activo con Admin, por PIN o correo ligado, o la cuenta dueña). El subgerente NO cambia el
+equipo (sí genera códigos de PIN). Candados: último Admin, quitarse a sí mismo, correo repetido. Admin
+→ Equipo usa esas funciones si responden (`_equipoViaSesion`); si no, el camino de siempre.
+
 **Exige PIN (30-nov-2026, v327 · Fase 3b).** `supabase_exige_pin.sql`: con `tiendas.exige_pin` (solo
 1217) la llave de tienda ya no abre nada; `login_empleado` ya no la entrega (sí ficha y puesto);
 `sesion_por_correo` da sesión personal al correo de gerencia con ficha ligada
