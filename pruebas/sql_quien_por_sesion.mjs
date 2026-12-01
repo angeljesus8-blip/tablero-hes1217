@@ -55,7 +55,8 @@ await db.exec(`
  -- lo mínimo de ventas que necesita venta_editar
  create table ventas(id bigserial primary key, store_id text, captura_id text, serie text, sku text, descripcion text,
                      precio numeric, vendedor text, con_seguro bool, vendida_en timestamptz, dia_venta date,
-                     de_exhibicion bool default false, capturado_por text, unique(store_id, serie, dia_venta));
+                     de_exhibicion bool default false, capturado_por text, foto_url text, grupo text,
+                     unique(store_id, serie, dia_venta));
  create table apartados(id bigserial, venta_id bigint);
  create table inventario_corte(store_id text, sku text, vendidas int, tomado_en timestamptz);
  create table venta_fotos(store_id text, captura_id text, imagen bytea, mime text);
@@ -90,6 +91,15 @@ const ini = resto.indexOf('CREATE OR REPLACE FUNCTION public.venta_eliminar(');
 const VENTA_ELIMINAR_VIEJA = resto.slice(ini, resto.indexOf('END $fn$;', ini) + 'END $fn$;'.length)
   + '\nGRANT EXECUTE ON FUNCTION public.venta_eliminar(text,text,text) TO anon, authenticated;';
 await db.exec(VENTA_ELIMINAR_VIEJA);
+// venta_guardar viva = la de supabase_candado.sql. candado_ok_ en su forma del paso 2 (ya pegado):
+// sin llave buena no se escribe. Se recorta solo la función, con su cuerpo real.
+const cand = leer('supabase_candado.sql');
+const iv = cand.indexOf('CREATE FUNCTION public.venta_guardar(');
+await db.exec(`create function public.candado_ok_(p_store text, p_token text, p_funcion text) returns boolean
+  language sql security definer set search_path = public as $$ select public.escritura_ok_(p_store, p_token) $$;`);
+await db.exec(cand.slice(iv, cand.indexOf('END $fn$;', iv) + 'END $fn$;'.length));
+await db.exec(leer('supabase_accesorios_reporte.sql'));   // unaccent_, que usa el concurso
+await db.exec(leer('supabase_concurso.sql'));
 await db.exec(`set request.headers = '{"cf-connecting-ip":"1.2.3.4"}'`);
 
 const tok = async (emp) => (await uno(`select public.sesion_abrir_('1217',$1,'prueba') r`, [emp])).r;
@@ -131,13 +141,17 @@ t('…y la bitácora anota al subgerente, que no hizo nada',
   (await uno(`select quien from mrfix_ediciones order by editado_en desc limit 1`)).quien === '100002');
 t('corrige una venta con el número VACÍO', (await editarVenta(ASESOR, '')).ok === true);
 t('lee la lista del equipo con el número del subgerente', (await equipo(ASESOR, '100002')).length > 0);
+const guardaAcc = (tkt, quien) => r(`select public.accesorio_guardar('1217',$1,$2,'MICA','43739',1,199,'Jorge','2026-12-01',null,$3) r`, [ASESOR, tkt, quien]);
+const capAcc = async (tkt) => (await uno(`select capturado_por c from accesorios_ventas where ticket=$1`, [tkt])).c;
+t('guarda un accesorio anotando como «capturado por» al subgerente',
+  (await guardaAcc('G0', '100002')).ok === true && (await capAcc('G0')) === '100002');
 
 console.log('— 2 · CON el arreglo (pegado dos veces)');
 const fix = reloj(leer('supabase_quien_por_sesion.sql'));   // el bloqueo usa el reloj de prueba
 await db.exec(fix); await db.exec(fix);
 t('se puede pegar dos veces', true);
 const comp = await uno(fix.slice(fix.indexOf('SELECT', fix.lastIndexOf('-- COMPROBAR'))));
-t('su COMPROBAR da 9 · 0 · true', Number(comp.arregladas_9) === 9 && Number(comp.internas_abiertas_0) === 0 && comp.tecnico_con_limite === true, JSON.stringify(comp));
+t('su COMPROBAR da 13 · 0 · true', Number(comp.arregladas_13) === 13 && Number(comp.internas_abiertas_0) === 0 && comp.tecnico_con_limite === true, JSON.stringify(comp));
 const veces = await uno(`select count(*)::int n from regexp_matches((select prosrc from pg_proc where proname='accesorio_editar'), 'quien_sesion_', 'g')`);
 t('el arreglo entra UNA sola vez en el cuerpo', veces.n === 1);
 t('los permisos se conservan (anon puede llamar accesorio_editar)',
@@ -253,5 +267,33 @@ await V('de-maria3', 'S-M3', '100003');
 t('…y repegar este lo cierra otra vez, con UNA sola interna',
   (await borrar(ASESOR, 'de-maria3')).ok === false &&
   (await uno(`select count(*)::int n from pg_proc where proname='venta_eliminar__base_'`)).n === 1);
+console.log('— 6 · «Capturado por» al guardar: el de la sesión');
+await db.exec(`delete from ventas`);
+t('accesorio: el teléfono dice subgerente, se anota al asesor de la sesión',
+  (await guardaAcc('G1', '100002')).ok === true && (await capAcc('G1')) === '100001');
+t('accesorio: con el número vacío, también el de la sesión',
+  (await guardaAcc('G2', '')).ok === true && (await capAcc('G2')) === '100001');
+t('reparación: el de la sesión',
+  (await r(`select public.reparacion_guardar('1217',$1,'RG1',300,'2026-12-01',null,'100002') r`, [ASESOR])).ok === true &&
+  (await uno(`select capturado_por c from reparaciones where ticket='RG1'`)).c === '100001');
+const vg = await r(`select public.venta_guardar(p_store=>'1217', p_serie=>'S-G1', p_sku=>'111', p_precio=>1,
+  p_vendedor=>'Jorge', p_seguro=>false, p_fecha=>'01/12/2026', p_captura_id=>'vg1', p_token=>$1, p_quien=>'100002') r`, [ASESOR]);
+t('venta: el de la sesión', vg.ok === true &&
+  (await uno(`select capturado_por c from ventas where captura_id='vg1'`)).c === '100001', JSON.stringify(vg));
+t('…y esa venta el asesor sí la puede borrar (es suya de verdad)', (await borrar(ASESOR, 'vg1')).borradas === 1);
+const vg2 = await r(`select public.venta_guardar(p_store=>'1217', p_serie=>'S-G2', p_sku=>'111', p_precio=>1,
+  p_vendedor=>'Jorge', p_seguro=>false, p_fecha=>'01/12/2026', p_captura_id=>'vg2', p_token=>$1, p_quien=>'100001') r`, [SUB]);
+t('una venta que captura el subgerente a nombre de un asesor queda como suya (no del asesor)', vg2.ok === true &&
+  (await uno(`select capturado_por c from ventas where captura_id='vg2'`)).c === '100002');
+t('…y el asesor no la puede borrar', (await borrar(ASESOR, 'vg2')).ok === false);
+const cg = (await q(`select prosrc from pg_proc where proname='concurso_guardar'`))[0].prosrc;
+t('concurso: la función toma el número de la sesión antes de todo',
+  /BEGIN[ \t\r]*\n\s*-- Quién es lo dice la sesión[^\n]*\n\s*p_quien := public\.quien_sesion_\(p_store, p_token, p_quien\);/.test(cg));
+t('venta sin sesión: no se guarda (el candado sigue mandando)',
+  (await r(`select public.venta_guardar(p_store=>'1217', p_serie=>'S-G3', p_token=>'llave-de-tienda-prueba') r`)).ok === false);
+t('tienda sin PIN: guarda y anota lo que manda el teléfono, como antes',
+  (await r(`select public.accesorio_guardar('9999','llave-otra-tienda-xx','G9','MICA','43739',1,199,'Luis','2026-12-01',null,'900002') r`)).ok === true &&
+  (await uno(`select capturado_por c from accesorios_ventas where ticket='G9'`)).c === '900002');
+
 console.log(`\n${ok} ok · ${mal} mal`);
 process.exit(mal ? 1 : 0);

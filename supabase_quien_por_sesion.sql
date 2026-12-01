@@ -26,6 +26,14 @@
 --     copia del repo: no se regresa nada viejo. CREATE OR REPLACE conserva dueño
 --     y permisos.
 --
+-- C · (mismo día, segunda pasada) Lo que se GUARDA también anotaba en `capturado_por` el
+--     número que mandaba el teléfono: venta_guardar, accesorio_guardar, reparacion_guardar y
+--     concurso_guardar. Desde que borrar una venta propia depende de ese dato
+--     (supabase_venta_eliminar_sesion.sql), tiene que ser el de la sesión. Mismo arreglo.
+--     NO entra apartado_entregar: ahí `p_quien` es el vendedor que entrega, no quién teclea.
+--     Una venta que esperó en la cola del teléfono se anota a quien tenga la sesión al
+--     subirla (la cola pone la llave al enviar), que en un teléfono personal es el mismo.
+--
 -- B · La clave del técnico externo (accesorios_tecnico.html, abierta en internet)
 --     no tenía límite de intentos. Ahora: 20 fallos en 10 minutos desde una IP =
 --     15 minutos bloqueada. Contador APARTE del login del PIN (prefijo «tec:»),
@@ -36,7 +44,9 @@
 -- ⚠️ REPEGAR después de este archivo cualquiera de estos lo deshace SIN dar error:
 --      supabase_mrfix_corregir.sql · supabase_venta_editar.sql ·
 --      supabase_accesorios_catalogo.sql · supabase_equipo_lista.sql ·
---      supabase_tecnicos.sql (trae el tecnico_ok_ sin límite)
+--      supabase_tecnicos.sql (trae el tecnico_ok_ sin límite) ·
+--      supabase_candado.sql (venta_guardar) · supabase_accesorios.sql ·
+--      supabase_reparaciones.sql · supabase_concurso.sql
 --    Si se repega alguno, vuelve a pegar ESTE después. Es idempotente.
 --
 -- Requiere: supabase_pin_diario.sql (sesion_empno_), supabase_exige_pin.sql,
@@ -65,7 +75,7 @@ $$;
 REVOKE ALL ON FUNCTION public.quien_sesion_(text, text, text) FROM PUBLIC, anon, authenticated;
 
 
--- ── A2 · Las ocho funciones toman el número de la sesión ──
+-- ── A2 · Las nueve funciones (A) y las cuatro de guardar (C) toman el número de la sesión ──
 DO $do$
 DECLARE
   fn      text;
@@ -79,7 +89,8 @@ DECLARE
 BEGIN
   FOREACH fn IN ARRAY ARRAY['accesorio_editar','accesorio_eliminar','reparacion_editar','reparacion_eliminar',
                             'venta_editar','accesorios_catalogo_admin','accesorio_catalogo_guardar',
-                            'accesorio_catalogo_baja','equipo_lista'] LOOP
+                            'accesorio_catalogo_baja','equipo_lista',
+                            'venta_guardar','accesorio_guardar','reparacion_guardar','concurso_guardar'] LOOP
     SELECT count(*) INTO n FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace
      WHERE s.nspname = 'public' AND p.proname = fn;
     IF n <> 1 THEN
@@ -88,9 +99,11 @@ BEGIN
     SELECT p.oid, l.lanname, p.prosrc INTO v_oid, v_lang, v_src
       FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace JOIN pg_language l ON l.oid = p.prolang
      WHERE s.nspname = 'public' AND p.proname = fn;
-    IF pg_get_function_identity_arguments(v_oid) !~ '^p_store text, p_token text,'
-       OR pg_get_function_identity_arguments(v_oid) !~ 'p_quien text' THEN
-      RAISE EXCEPTION '% no tiene (p_store, p_token, …, p_quien): %. No se tocó nada.',
+    -- (en venta_guardar p_token no va segundo: se pide que estén las tres, no su orden)
+    IF pg_get_function_identity_arguments(v_oid) !~ '^p_store text,'
+       OR pg_get_function_identity_arguments(v_oid) !~ '(^|, )p_token text(,|$)'
+       OR pg_get_function_identity_arguments(v_oid) !~ '(^|, )p_quien text(,|$)' THEN
+      RAISE EXCEPTION '% no tiene (p_store, …, p_token, …, p_quien): %. No se tocó nada.',
         fn, pg_get_function_identity_arguments(v_oid);
     END IF;
 
@@ -175,14 +188,15 @@ COMMIT;
 NOTIFY pgrst, 'reload schema';
 
 
--- COMPROBAR (lo último es lo que enseña el editor). Esperado: 9 · 0 · true
+-- COMPROBAR (lo último es lo que enseña el editor). Esperado: 13 · 0 · true
 SELECT
   (SELECT count(*) FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace
     WHERE s.nspname = 'public'
       AND p.proname IN ('accesorio_editar','accesorio_eliminar','reparacion_editar','reparacion_eliminar',
                         'venta_editar','accesorios_catalogo_admin','accesorio_catalogo_guardar',
-                        'accesorio_catalogo_baja','equipo_lista')
-      AND p.prosrc LIKE '%quien_sesion_%')                                       AS arregladas_9,
+                        'accesorio_catalogo_baja','equipo_lista',
+                        'venta_guardar','accesorio_guardar','reparacion_guardar','concurso_guardar')
+      AND p.prosrc LIKE '%quien_sesion_%')                                       AS arregladas_13,
   (SELECT count(*) FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace
     WHERE s.nspname = 'public' AND p.proname IN ('quien_sesion_','tecnico_ok_')
       AND has_function_privilege('anon', p.oid, 'EXECUTE'))                     AS internas_abiertas_0,

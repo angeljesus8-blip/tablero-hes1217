@@ -1,4 +1,7 @@
 -- ============================================================
+--  ⚠️ 1-dic-2026: supabase_quien_por_sesion.sql reescribe en la base funciones de este
+--     archivo (quién es lo dice la sesión del PIN, no el teléfono). Si repegas éste,
+--     REPEGA AQUEL DESPUÉS o el hueco vuelve sin dar error.
 --  REPARACIONES — 24-ago-2026
 --
 --  Los tickets de reparacion de Mr Fix. El asesor los captura en Captura de
