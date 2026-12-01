@@ -1177,6 +1177,9 @@ function pintarEquipo(){
         '<button class="eq-btn' + (e.admin?' on':'') + '" onclick="cambiarEquipo(' + e.id + ',\'admin\',' + (!e.admin) + ')">' +
           (e.admin ? 'Quitar Admin' : 'Dar Admin') + '</button>' +
         '<button class="eq-btn" onclick="cambiarEquipo(' + e.id + ',\'activo\',false)">Dar de baja</button>' +
+        /* 30-nov-2026: editarCorreo() existía desde septiembre pero ningún botón la llamaba, así que no había forma de
+           ligar un correo a una ficha. Con el correo ligado, entrar por correo abre una sesión personal (Fase 3b). */
+        '<button class="eq-btn" onclick="editarCorreo(' + e.id + ')">✎ Correo</button>' +
       '</div></div>';
   }).join('') +
   '<p class="note mt12 t-sm">Hay <b>' + admins + '</b> persona(s) con acceso a Admin.' +

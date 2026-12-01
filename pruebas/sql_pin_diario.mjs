@@ -7,8 +7,10 @@ import fs from 'fs';
 import { PGlite } from '../../arqueo/node_modules/@electric-sql/pglite/dist/index.js';
 import { pgcrypto } from '../../arqueo/node_modules/@electric-sql/pglite/dist/contrib/pgcrypto.js';
 
-const original = fs.readFileSync(new URL('../supabase_pin_diario.sql', import.meta.url), 'utf8');
-const sql = original.split('now()').join("(current_setting('test.ahora')::timestamptz)");
+const reloj = (x) => x.split('now()').join("(current_setting('test.ahora')::timestamptz)");
+const sql = reloj(fs.readFileSync(new URL('../supabase_pin_diario.sql', import.meta.url), 'utf8'));
+// La puerta (escritura_ok_) y la regla de la tienda viven en supabase_exige_pin.sql (Fase 3b): se pegan juntos, en ese orden
+const sqlExige = reloj(fs.readFileSync(new URL('../supabase_exige_pin.sql', import.meta.url), 'utf8'));
 const db = new PGlite({ extensions: { pgcrypto } });
 let ok = 0, mal = 0;
 const t = (n, c, extra = '') => { if (c) { ok++; console.log('  ok  ', n); } else { mal++; console.log('  MAL ', n, extra); } };
@@ -36,6 +38,11 @@ await db.exec(`
           t.gas_token, t.hoja_auth, t.sheet_url, t.sku_reparacion
      from empleados e join tiendas t on t.store_id = e.store_id
     where e.activo and coalesce(t.activo,true) and length(coalesce(p_pin,'')) >= 4 and e.empno = p_pin limit 1 $$;
+ -- la puerta pública de hoy (supabase_login_limite.sql); exige_pin la reemplaza con la MISMA firma
+ create function public.login_empleado(p_pin text)
+ returns table (store_id text, nombre text, ciudad text, gas_url text, vendedores jsonb, emp_no text, emp_nombre text,
+                emp_puesto text, emp_admin boolean, gas_token text, hoja_auth text, sheet_url text, sku_reparacion text)
+ language sql security definer set search_path = public as $$ select * from public.login_empleado_filas_(p_pin) $$;
  create table login_intentos(ip text not null, en timestamptz not null default now());
  create table login_bloqueos(ip text primary key, hasta timestamptz not null);
  create function public.ip_cliente_() returns text language sql stable set search_path = public as $$
@@ -52,16 +59,23 @@ await db.exec(`
  set test.ahora = '2026-12-01T16:00:00Z';   -- 10:00 de México
  set request.headers = '{"cf-connecting-ip":"1.2.3.4"}';
 `);
-await db.exec(sql);
-await db.exec(sql);
-t('se puede pegar dos veces (idempotente)', true);
+const llaveAntes = (await db.query(`select gas_token from tiendas where store_id='1217'`)).rows[0].gas_token;
+await db.exec(sql); await db.exec(sqlExige);
+await db.exec(sql); await db.exec(sqlExige);
+t('se pueden pegar dos veces (idempotentes)', true);
 
 const login = (empno, pin) => uno(`select public.login_pin($1,$2,'prueba') r`, [empno, pin]).then((x) => x.r);
 const crear = (empno, cod, pin) => uno(`select public.pin_crear($1,$2,$3,'prueba') r`, [empno, cod, pin]).then((x) => x.r);
 const okEsc = (store, tok) => uno(`select public.escritura_ok_($1,$2) r`, [store, tok]).then((x) => x.r);
 
-console.log('— la llave de tienda sigue sirviendo (transición)');
-t('escritura_ok_ con la llave de tienda: sí', await okEsc('1217', 'llave-de-tienda-prueba'));
+console.log('— exige PIN (Fase 3b): la llave de tienda ya no abre la 1217');
+const llave1217 = (await q(`select gas_token from tiendas where store_id='1217'`))[0].gas_token;
+t('la llave de la 1217 se cambió (y solo una vez, aunque se pegue dos veces)', llave1217 !== llaveAntes && llave1217.length >= 40);
+t('la llave de tienda (vieja o nueva) ya NO abre la 1217', !(await okEsc('1217', 'llave-de-tienda-prueba')) && !(await okEsc('1217', llave1217)));
+t('…pero en otra tienda (sin exige_pin) la suya sigue sirviendo', await okEsc('9999', 'llave-otra-tienda-xx'));
+const le = async (n) => (await q(`select * from public.login_empleado($1)`, [n]))[0];
+t('login_empleado ya no entrega la llave de la 1217, pero sí la ficha y el puesto', (await le('100002')).gas_token === null && (await le('100002')).emp_puesto === 'subgerente');
+t('…y en otra tienda la sigue entregando', (await le('900001')).gas_token === 'llave-otra-tienda-xx');
 t('escritura_ok_ con basura: no', !(await okEsc('1217', 'basura-basura')));
 
 console.log('— arranque: códigos de alta para todos (solo desde el SQL Editor)');
@@ -162,11 +176,23 @@ const otro = pend.find((c) => c.empno === '100002');
 t('…y NO invalida el código pendiente de los demás', (await crear('100002', otro.codigo, '258036')).ok === true);
 t('número inexistente: error claro', await falla(`select * from public.alta_pin_de_('1217','555555')`, [], /No hay nadie activo/));
 
+console.log('— entrar con el correo de gerencia abre una sesión personal');
+await db.exec("update empleados set user_id = '55555555-5555-5555-5555-555555555555' where empno = '100002'");   // la subgerente ligó su correo
+await db.exec("update empleados set user_id = '66666666-6666-6666-6666-666666666666' where empno = '100001'");   // un asesor (sin admin) también
+const porCorreo = async (uid) => { await db.exec("set test.uid='" + uid + "'"); const r = (await q("select public.sesion_por_correo('1217','prueba') r"))[0].r; await db.exec("set test.uid=''"); return r; };
+let pc = await porCorreo('55555555-5555-5555-5555-555555555555');
+t('gerencia con ficha ligada: recibe sesión personal con su número', pc.ok === true && pc.fila.emp_no === '100002' && /^S[0-9a-f]{64}$/.test(pc.fila.gas_token), JSON.stringify(pc).slice(0, 150));
+t('…y esa sesión abre la 1217', await okEsc('1217', pc.fila.gas_token));
+t('correo sin ficha ligada: no hay sesión', (await porCorreo('77777777-7777-7777-7777-777777777777')).error === 'sin_ficha');
+t('ficha ligada SIN admin: no hay sesión por correo (que entre con su PIN)', (await porCorreo('66666666-6666-6666-6666-666666666666')).error === 'sin_ficha');
+t('sin sesión de correo: no hay nada', (await porCorreo('')).error === 'sin_sesion');
+
 console.log('— permisos (GOBERNANZA)');
 await db.exec('set role anon');
 for (const tabla of ['empleado_pin', 'sesiones', 'altas_pin']) t('anon no lee ' + tabla, await falla(`select * from ${tabla}`, [], /permission denied/));
 t('anon no llama altas_pin_todos_ ni alta_pin_de_', (await falla(`select * from public.altas_pin_todos_('1217')`, [], /permission denied/)) && (await falla(`select * from public.alta_pin_de_('1217','100001')`, [], /permission denied/)));
 t('anon no llama escritura_ok_ ni sesion_valida_ directo', (await falla(`select public.escritura_ok_('1217','x')`, [], /permission denied/)) && (await falla(`select public.sesion_valida_('1217','x')`, [], /permission denied/)));
+t('anon no llama sesion_por_correo', await falla(`select public.sesion_por_correo('1217')`, [], /permission denied/));
 t('anon SÍ puede intentar entrar (login_pin)', !(await falla(`select public.login_pin('100001','111222')`)));
 await db.exec('reset role; set role authenticated');
 for (const tabla of ['empleado_pin', 'sesiones', 'altas_pin']) t('authenticated tampoco lee ' + tabla, await falla(`select * from ${tabla}`, [], /permission denied/));

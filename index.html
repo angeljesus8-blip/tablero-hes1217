@@ -569,6 +569,19 @@ async function doLogin() {
      ficha, y si la suya no tiene `admin` marcado —cosa que hasta hoy daba
      igual—, esto lo habría degradado a asesor en su propia tienda, quitándole
      Admin y Resurtir por haber registrado su correo. */
+  /* Fase 3b (30-nov-2026): en la 1217 la llave de tienda ya no abre nada. El correo de gerencia con su ficha ligada
+     recibe una sesión PERSONAL (vence a las 23:00), igual que la del PIN; quién es lo decide el servidor (auth.uid).
+     Si la función aún no existe (SQL sin pegar), se queda la llave de tienda, como antes: publicar antes no rompe. */
+  let avisoCorreo = '';
+  try {
+    const rs = await sb.rpc('sesion_por_correo', { p_store: tienda.store_id, p_dispositivo: dispositivo_() });
+    if (!rs.error && rs.data && rs.data.ok && rs.data.fila) {
+      cfg.gas_token = rs.data.fila.gas_token || '';
+      cfg.vence = rs.data.fila.vence || cfg.vence;
+    } else if (!rs.error && rs.data && rs.data.error === 'sin_ficha') {
+      avisoCorreo = 'Tu correo no está ligado a tu ficha: puedes ver, pero para guardar entra con tu número y PIN, o liga tu correo en Admin → Equipo → ✎ Correo.';
+    }
+  } catch(e) { console.warn('sesion_por_correo:', e); }   // sin red: se sigue con lo de antes y la base decidirá al guardar
   const rol = (esDuena || !ficha || ficha.admin) ? 'gerente' : 'asesor';
   localStorage.setItem('hes1217_store', JSON.stringify(cfg));
   localStorage.setItem('hes1217_role', rol);
@@ -583,6 +596,8 @@ async function doLogin() {
   else localStorage.removeItem('hes1217_empleado');
   applyStoreConfig(cfg, rol);
   sc('menu');
+  const d = document.getElementById('diagSesion');
+  if (d && avisoCorreo) { d.style.display = ''; d.textContent = avisoCorreo; }
 }
 
 /* ── Registro ──

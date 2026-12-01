@@ -1442,6 +1442,7 @@ SIN_LLAVE_POR_DISENO = {
     'login_empleado': 'login viejo: hoy solo da el puesto (confirmarPuesto) y la ficha al horario',
     'vincular_mi_cuenta': 'va firmada con la sesión del correo (auth.uid), no con la llave',
     'admin_de': 'va firmada con la sesión del correo (auth.uid)',
+    'sesion_por_correo': 'entrega la llave de la sesión; quién es lo dice auth.uid (sesión del correo), y anon no la puede llamar',
     'puede_admin': 'solo dice sí/no de un número; Admin lo usa para abrir, no para leer datos',
 }
 # Pendientes de la Fase 3c del plan del login (horario, tareas, encargos, Ley Silla): se leen y se marcan

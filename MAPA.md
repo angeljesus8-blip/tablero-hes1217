@@ -113,6 +113,14 @@ otra versión sin llave: repegar después el de lecturas, que la borra sola.
 llamaba a `ventas_hoy(p_store)` sin llave y el attach del día desapareció del tablero. El SQL
 reescribe la definición viva de cada llamador interno para que use `<nombre>__abierta_`.
 
+**Exige PIN (30-nov-2026, v327 · Fase 3b).** `supabase_exige_pin.sql`: con `tiendas.exige_pin` (solo
+1217) la llave de tienda ya no abre nada; `login_empleado` ya no la entrega (sí ficha y puesto);
+`sesion_por_correo` da sesión personal al correo de gerencia con ficha ligada
+(`empleados.user_id`); el valor de la llave se cambió una vez. **`escritura_ok_` vive ahora en
+`supabase_exige_pin.sql`** (se quitó de pin_diario). Admin → Equipo trae «✎ Correo» para ligar
+el correo a la ficha (la función existía desde septiembre sin botón). Publicar la app ANTES del SQL
+es seguro: sin `sesion_por_correo` el correo entra como antes.
+
 **Auditoría desde fuera (30-nov-2026).** `pruebas/auditoria_desde_fuera.mjs` llama SIN
 llave cada función de los .sql y de las pantallas, y lee cada tabla, con GET (solo
 lectura: si una abierta escribe, falla sin escribir). Reporta nombre, código y tamaño,
