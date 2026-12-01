@@ -1434,6 +1434,59 @@ def r_secretos():
                 falla('secretos', '%s contiene %s' % (p, que))
 
 
+# ── 5a · Toda llamada a la base lleva la llave ───────────────
+# Las que NO la llevan, a propósito. Cada una con su porqué; agregar aquí es una decisión, no un atajo.
+SIN_LLAVE_POR_DISENO = {
+    'login_pin': 'es la que entrega la llave (límite por IP y por número)',
+    'pin_crear': 'entrega la llave a cambio del código de alta',
+    'login_empleado': 'login viejo: hoy solo da el puesto (confirmarPuesto) y la ficha al horario',
+    'vincular_mi_cuenta': 'va firmada con la sesión del correo (auth.uid), no con la llave',
+    'admin_de': 'va firmada con la sesión del correo (auth.uid)',
+    'puede_admin': 'solo dice sí/no de un número; Admin lo usa para abrir, no para leer datos',
+}
+# Pendientes de la Fase 3c del plan del login (horario, tareas, encargos, Ley Silla): se leen y se marcan
+# con el número. Son AVISO, no falla, hasta que se cierren; luego se sacan de aquí.
+SIN_LLAVE_PENDIENTE_3C = ('horario_equipo', 'ley_silla_equipo', 'ley_silla_mias', 'ley_silla_marcar', 'ley_silla_capturar',
+                          'tareas_semana', 'tareas_asignadas_mias', 'tarea_marcar', 'tarea_asignada_marcar',
+                          'avisos_semana_guardar')
+
+def r_llave_en_llamadas():
+    """Que ninguna pantalla le pida datos a la base sin mandar la llave.
+
+    30-nov-2026: con el candado paso 2 recién pegado, una revisión desde fuera
+    (llamar SIN llave a cada función que usan las pantallas y medir qué responde)
+    encontró trece lecturas abiertas a cualquiera con la clave publicable del
+    HTML: ventas del día con número de serie, el reporte de accesorios con
+    empleado, el concurso con número de empleado, los nombres del equipo… No
+    pasaban por candado_ok_ porque solo recibían la tienda, y las pantallas las
+    llamaban sin llave porque «así funcionaba». Las cierra
+    supabase_lecturas_con_llave.sql; esta regla es para que la siguiente no nazca
+    abierta: si una pantalla llama algo sin `p_token`, o la función se cierra y
+    la llamada la manda, o se apunta arriba POR QUÉ no la necesita.
+
+    Se lee cada llamada hasta su paréntesis de cierre. `sbEscribir` pone la llave
+    sola; `p_clave` es la puerta de los técnicos externos (otra credencial)."""
+    patron = re.compile(r"(sb\.rpc|sbCallRaw|sbCallCS|sbCall|sbLeerMotivo|sbLeer|sbRpc|sbEscribir)\(\s*'(\w+)'")
+    for p in HTML + SUELTOS:
+        s = leer(p)
+        if s is None: continue
+        for m in patron.finditer(s):
+            helper, fn = m.group(1), m.group(2)
+            i = j = m.end(); prof = 1
+            while j < len(s) and prof > 0 and j - i < 600:
+                prof += {'(': 1, ')': -1}.get(s[j], 0); j += 1
+            tramo = s[i:j]
+            if helper == 'sbEscribir' or 'p_token' in tramo or 'p_clave' in tramo: continue
+            if fn in SIN_LLAVE_POR_DISENO: continue
+            linea = s.count('\n', 0, m.start()) + 1
+            if fn in SIN_LLAVE_PENDIENTE_3C:
+                aviso('llave', '%s:%d llama %s sin llave (pendiente de la Fase 3c del login)' % (p, linea, fn))
+            else:
+                falla('llave', '%s:%d llama %s SIN p_token. Cualquiera con la clave publicable podría '
+                               'pedir lo mismo: cierra la función con candado_ok_ y manda la llave, o '
+                               'apunta en SIN_LLAVE_POR_DISENO por qué no hace falta.' % (p, linea, fn))
+
+
 # ── 5b · Gobernanza: documentos y formatos internos ─────────
 # Extensiones de DOCUMENTO: un archivo así dentro de lo publicado es un formato o
 # un reporte, no código. (`.pdf` también está en BINARIO: ahí significa «no lo
@@ -2549,7 +2602,7 @@ def main():
     r_preventa_sb(); r_preventa_stock(); r_cargas_sb(); r_lectura_con_escritura()
     r_porteros(); r_contrato_sql(); r_join_sql()
     r_sql_volatilidad(); r_galeria(); r_reparaciones_fuera(); r_alias_variable(); r_returns_table_drop(); r_funcion_repetida(); r_candado_anon()
-    r_personales(); r_nombres_forma(); r_secretos(); r_documentos(); r_silencios(); r_cadenas(); r_precache(); r_paleta(); r_scripts_locales(); r_ejemplos_no_datos(); r_tablas_que_existen(); r_pruebas()
+    r_personales(); r_nombres_forma(); r_secretos(); r_llave_en_llamadas(); r_documentos(); r_silencios(); r_cadenas(); r_precache(); r_paleta(); r_scripts_locales(); r_ejemplos_no_datos(); r_tablas_que_existen(); r_pruebas()
 
     for regla, msg in avisos:
         print('  aviso  [%s] %s' % (regla, msg))

@@ -2140,6 +2140,7 @@ async function cargarVentasDia(dia){
        estaba roto — pero es la lectura que ahora trae `tiene_foto`, y la foto
        solo existe en Supabase. Pedirla al GAS daría la lista sin lupas. */
     const filas = await sbCallCS('ventas_detalle', {
+      p_token: GAS_TOKEN,
       p_fecha: dia.getFullYear() + '-' +
                String(dia.getMonth()+1).padStart(2,'0') + '-' +
                String(dia.getDate()).padStart(2,'0')
@@ -3265,7 +3266,7 @@ window.abrirAcc = async function(){
 
   // El catálogo, de la nube. Si no llega, no se puede elegir producto y se dice.
   if(!_accCat.length){
-    const filas = await sbCallCS('accesorios_catalogo_lista', {}, 10000);
+    const filas = await sbCallCS('accesorios_catalogo_lista', { p_token: GAS_TOKEN }, 10000);
     _accCat = Array.isArray(filas) ? filas : [];
   }
 
@@ -3278,7 +3279,7 @@ window.abrirAcc = async function(){
      que es el comportamiento de siempre. Nunca se borra lo que ya se sabía. */
   if(!_accCfgPedida){
     _accCfgPedida = true;
-    const cfg = await sbCallCS('captura_config', {}, 8000);
+    const cfg = await sbCallCS('captura_config', { p_token: GAS_TOKEN }, 8000);
     const fila = Array.isArray(cfg) ? cfg[0] : null;
     if(fila && fila.sku_reparacion) SKUS_REP = accPartirSkus(fila.sku_reparacion);
   }
@@ -3830,7 +3831,7 @@ window.cargarRep = async function(){
   $('repAviso').style.display = 'none';
   _repFilas = [];
 
-  const filas = await sbCallCS('accesorios_reporte', { p_anio: anio, p_mes: mes }, 15000);
+  const filas = await sbCallCS('accesorios_reporte', { p_anio: anio, p_mes: mes, p_token: GAS_TOKEN }, 15000);
   const hoja = SB_STORE + ' ' + REP_MESES[mes-1] + ' ' + String(anio).slice(2);
   if(!Array.isArray(filas) || !filas.length){
     $('repResumen').innerHTML = 'No hay accesorios capturados en ese mes.<br>' +
@@ -4784,13 +4785,13 @@ window.abrirConcurso = async function(){
 window.cerrarConcurso = function(){ $('cnPanel').classList.remove('show'); };
 
 async function cnCargarConfig(){
-  const filas = await sbCallCS('concurso_config', {}, 10000);
+  const filas = await sbCallCS('concurso_config', { p_token: GAS_TOKEN }, 10000);
   _cnPeriodo = (filas && filas[0]) || null;
 
   /* La tabla de roles se trae UNA vez y se guarda: se consulta por cada línea
      de cada ticket, y pedirla doce veces por foto es doce viajes que el asesor
      espera de pie con el cliente enfrente. */
-  const roles = await sbCallCS('concurso_roles_lista', {}, 10000);
+  const roles = await sbCallCS('concurso_roles_lista', { p_token: GAS_TOKEN }, 10000);
   _cnTabla = {};
   (roles || []).forEach(function(r){
     _cnTabla[String(r.sku)] = { roles: r.roles || [], clase: r.clase, nota: r.nota };
@@ -4833,7 +4834,7 @@ async function cnCargarConfig(){
    apaga solo. */
 (async function cnPestana(){
   try{
-    const filas = await sbCallCS('concurso_config', {}, 8000);
+    const filas = await sbCallCS('concurso_config', { p_token: GAS_TOKEN }, 8000);
     const per = (filas && filas[0]) || null;
     if(!per || per.vigente !== true){ $('btnCn').style.display = 'none'; return; }
     const d = Number(per.dias_restantes);
@@ -5217,7 +5218,7 @@ window.cnOtro = function(){
 async function cnCargarMarcador(){
   const cont = $('cnMarcador');
   cont.innerHTML = '<p class="empty t-md">Cargando…</p>';
-  const filas = await sbCallCS('concurso_marcador', {}, 10000);
+  const filas = await sbCallCS('concurso_marcador', { p_token: GAS_TOKEN }, 10000);
   if(!filas){
     cont.innerHTML = '<p class="empty t-md">Sin señal. ' +
                      'Vuelve a abrir el marcador cuando haya.</p>';
@@ -5254,7 +5255,7 @@ async function cnCargarMarcador(){
 async function cnCargarLista(){
   const cont = $('cnLista');
   cont.innerHTML = '<p class="empty t-md">Cargando…</p>';
-  const filas = await sbCallCS('concurso_lista', {}, 12000);
+  const filas = await sbCallCS('concurso_lista', { p_token: GAS_TOKEN }, 12000);
   if(!filas){
     cont.innerHTML = '<p class="empty t-md">Sin señal.</p>';
     return;
@@ -5288,7 +5289,7 @@ window.cnDetalle = async function(id){
   $('cnDetCuerpo').innerHTML = '<p class="empty t-md">Cargando…</p>';
   $('cnDetPanel').classList.add('show');
 
-  const lineas = await sbCallCS('concurso_detalle', { p_id: id }, 12000);
+  const lineas = await sbCallCS('concurso_detalle', { p_id: id, p_token: GAS_TOKEN }, 12000);
   const t = _cnFilas.filter(function(x){ return x.id === id; })[0];
 
   if(!lineas || !t){

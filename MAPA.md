@@ -97,6 +97,19 @@ escritura_ok_  =  llave de tienda  O  sesion_valida_ (viva, de alguien activo)
 - Pruebas: `pruebas/sql_pin_diario.mjs` (Postgres de verdad, a mano: usa la
   PGlite de `../arqueo`), `pruebas/login_pin.js` y `pruebas/login_limite.js`.
 
+**Lecturas con llave (30-nov-2026, v326 · Fase 3a del plan del login).** Con el
+candado paso 2 ya pegado (`supabase_candado_exigir.sql`: sin llave, no), una revisión
+DESDE FUERA —llamar sin llave a cada función que usan las pantallas y medir lo que
+responde— encontró **trece lecturas abiertas a cualquiera con la clave publicable**:
+ventas del día con serie, reporte de accesorios con empleado, concurso con número de
+empleado, nombres del equipo, attach por vendedor… No pasaban por `candado_ok_`.
+`supabase_lecturas_con_llave.sql` renombra cada una a `<nombre>__abierta_` (cerrada) y
+deja una puerta con el mismo nombre + `p_token` que pasa por el candado; las pantallas
+mandan la llave. **La regla `r_llave_en_llamadas` de verificar.py** falla si una pantalla
+llama algo sin `p_token` (salvo `SIN_LLAVE_POR_DISENO`, cada una con su porqué); las del
+horario quedan como aviso hasta la Fase 3c. Repegar un .sql viejo de esas funciones crea
+otra versión sin llave: repegar después el de lecturas, que la borra sola.
+
 **Límite de intentos y PIN de tienda cerrado (26-nov-2026, v323).** Desde
 `supabase_login_limite.sql`, `login_empleado` es una **puerta**: la función de
 verdad se llama `login_empleado_filas_` (sin permisos) y la puerta bloquea la IP
