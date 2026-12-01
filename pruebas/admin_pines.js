@@ -111,6 +111,12 @@ function abrir(o){
     ok('un nombre con HTML se pinta como texto', !/<img/.test(h) && /&lt;img/.test(h), h.slice(0, 200));
   }
 
+  /* 7 · Equipo: cada fila trae «✎ Correo» (sin él no había forma de ligar un correo a una ficha; Fase 3b) */
+  {
+    const i = html.indexOf('function pintarEquipo()'), fila = i < 0 ? '' : html.slice(i, html.indexOf('\nfunction ', i + 10));
+    ok('Equipo trae el botón ✎ Correo en cada fila', fila.includes("onclick=\"editarCorreo(' + e.id + ')\">✎ Correo"), fila.slice(0, 80));
+  }
+
   if(fallos.length){
     console.error('FALLA · admin_pines:\n  - ' + fallos.join('\n  - '));
     process.exit(1);

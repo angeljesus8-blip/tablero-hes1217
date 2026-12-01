@@ -23,9 +23,7 @@
 -- GOBERNANZA: PIN, tokens y códigos se guardan como HASH, en tablas sin ningún
 -- permiso para anon/authenticated. Ninguna pantalla los lee. No se publica nada.
 --
--- ⚠️ escritura_ok_ se REDEFINE aquí (la original está en supabase_preventa_series.sql).
---    Repegar aquel archivo devolvería la versión sin sesiones y dejaría fuera a todo
---    el equipo. Si hay que repegarlo, repega ESTE después.
+-- ⚠️ escritura_ok_ vive en supabase_exige_pin.sql (ver la sección 7).
 --
 -- Se pega completo en el SQL Editor del proyecto "HES". Es idempotente.
 -- Requiere que ya esté supabase_login_limite.sql (usa login_empleado_filas_).
@@ -330,21 +328,11 @@ BEGIN
 END $$;
 
 
--- ── 7 · La puerta de escritura acepta la llave de la SESIÓN (además de la de tienda, por ahora) ──
--- Original en supabase_preventa_series.sql. Misma firma: las ~40 funciones que la llaman no cambian.
-CREATE OR REPLACE FUNCTION public.escritura_ok_(p_store text, p_token text)
-RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public
-AS $$
-  SELECT EXISTS (
-    SELECT 1 FROM public.tiendas t
-     WHERE t.store_id = p_store
-       AND coalesce(t.activo, true) = true
-       AND length(coalesce(p_token,'')) >= 8
-       AND p_token = t.gas_token
-  )
-  OR public.sesion_valida_(p_store, p_token);
-$$;
+-- ── 7 · La puerta de escritura ──────────────────────────────
+-- 30-nov-2026 (Fase 3b): escritura_ok_ se mudó a supabase_exige_pin.sql, que es donde vive desde
+-- hoy (acepta la sesión personal, y la llave de tienda SOLO donde no se exige PIN). Estuvo aquí unas
+-- horas; se quitó para que repegar ESTE archivo no regrese una versión que acepta la llave de tienda.
+-- Si se arma una base desde cero: pegar este y DESPUÉS supabase_exige_pin.sql.
 
 
 -- ── 8 · Permisos ────────────────────────────────────────────
@@ -360,7 +348,6 @@ REVOKE ALL ON FUNCTION public.pin_aceptable_(text, text)           FROM PUBLIC, 
 REVOKE ALL ON FUNCTION public.es_gerencia_(text, text)             FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.altas_pin_todos_(text)               FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.alta_pin_de_(text, text)             FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.escritura_ok_(text, text)            FROM PUBLIC, anon, authenticated;
 
 REVOKE ALL ON FUNCTION public.login_pin(text, text, text)              FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.pin_crear(text, text, text, text)        FROM PUBLIC;

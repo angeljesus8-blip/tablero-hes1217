@@ -33,7 +33,8 @@ const OTRA   = Object.assign({}, TIENDA, { store_id:'1300', nombre:'Otra' });
 
 /* `duena` – la cuenta está en tiendas.user_id (el gerente dueño)
    `ficha` – lo que contesta vincular_mi_cuenta, o null para «sin ficha»  */
-function supaFalso(duena, ficha){
+/* `porCorreo` – lo que contesta sesion_por_correo (Fase 3b); sin darlo, la función «no existe» (SQL sin pegar) */
+function supaFalso(duena, ficha, porCorreo){
   return { createClient: () => ({
     auth: {
       signInWithPassword: async () => ({ data:{ user:{ id: UID } }, error:null }),
@@ -52,13 +53,15 @@ function supaFalso(duena, ficha){
     }),
     rpc: async (nombre) => (nombre === 'vincular_mi_cuenta'
       ? { data: ficha || { ok:false, error:'sin ficha' }, error:null }
-      : { data:null, error:null })
+      : nombre === 'sesion_por_correo'
+        ? (porCorreo || { data:null, error:{ message:'Could not find the function public.sesion_por_correo (PGRST202)' } })
+        : { data:null, error:null })
   })};
 }
 
-async function entrar(duena, ficha){
+async function entrar(duena, ficha, porCorreo){
   const ent = crearEntorno({ html, ruta:'/t/index.html', ls:{},
-                             extras:{ supabase: supaFalso(duena, ficha) } });
+                             extras:{ supabase: supaFalso(duena, ficha, porCorreo) } });
   if(ent.err) return { error: ent.err };
   ent.correr('initSB()');
   ent.el('loginEmail').value = 'quien.sea@tienda.mx';
@@ -68,7 +71,8 @@ async function entrar(duena, ficha){
            emp:  ent.lsJson('hes1217_empleado'),
            rol:  ent.LS['hes1217_role'],
            store: ent.lsJson('hes1217_store'),
-           err:  ent.el('loginErr').textContent || '' };
+           err:  ent.el('loginErr').textContent || '',
+           diag: (ent.el('diagSesion') && ent.el('diagSesion').textContent) || '' };
 }
 
 (async () => {
@@ -130,6 +134,24 @@ async function entrar(duena, ficha){
     /* Su rol NO es gerente: no es la dueña de la tienda y su ficha no tiene
        admin. Lo que ve lo decide el puesto, no esto. */
     ok('y su rol sale de la ficha, no del correo', r.rol === 'asesor', r.rol);
+  }
+
+  /* ── Fase 3b (30-nov-2026): el correo de gerencia abre una sesión PERSONAL ── */
+  const FICHA = { ok:true, store_id:'1217', nombre:'ANA GERENTE', admin:true, empno:'900001', puesto:'Gerente de Tienda' };
+  {
+    const TOK = 'S' + 'c'.repeat(64), VENCE = new Date(Date.now() + 3600000).toISOString();
+    const r = await entrar(true, FICHA, { data:{ ok:true, fila:{ gas_token:TOK, vence:VENCE } }, error:null });
+    ok('con ficha ligada, el correo guarda la llave de su SESIÓN (no la de tienda)', r.store && r.store.gas_token === TOK, JSON.stringify(r.store));
+    ok('…y el vencimiento de esa sesión', r.store && r.store.vence === VENCE);
+  }
+  {
+    const r = await entrar(true, FICHA, { data:{ ok:false, error:'sin_ficha' }, error:null });
+    ok('correo sin ficha ligada: lo dice al entrar', /no está ligado a tu ficha/.test(r.diag), r.diag);
+  }
+  {
+    const r = await entrar(true, FICHA);   // la función todavía no existe en la base
+    ok('sin el SQL pegado, el correo entra como antes (con la llave de tienda)', r.store && r.store.gas_token === 'tok', JSON.stringify(r.store));
+    ok('…y no dice nada raro', !r.diag, r.diag);
   }
 
   if(fallos.length){
