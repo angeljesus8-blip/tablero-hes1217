@@ -44,6 +44,12 @@ await db.exec(`
  create function public.captura_config(p_store text) returns table (sku_reparacion text) language sql security definer as $$ select '999'::text $$;
  create function public.concurso_detalle(p_store text, p_id bigint) returns table (orden integer, sku text, serie text) language sql security definer as $$ select 1, 'S', 'SERIE'::text $$;
  create function public.concurso_roles_lista(p_store text) returns table (sku text, nombre text, roles text[]) language sql security definer as $$ select 'S'::text, 'N'::text, array['r'] $$;
+ -- tablero_todo: revisa la llave al entrar y llama POR DENTRO a ventas_hoy(p_store) sin llave (el caso del 30-nov-2026)
+ create function public.tablero_todo(p_store text, p_token text default null) returns jsonb language plpgsql security definer set search_path = public as $$
+ begin
+   if not public.candado_ok_(p_store, p_token, 'tablero_todo') then return jsonb_build_object('ventas', '[]'::jsonb); end if;
+   return jsonb_build_object('ventas', (select coalesce(jsonb_agg(v), '[]'::jsonb) from public.ventas_hoy(p_store) v));
+ end $$;
  grant execute on all functions in schema public to anon, authenticated;
 `);
 await db.exec(sql);
@@ -63,6 +69,8 @@ for (const f of FN) {
 t('los demás parámetros siguen llegando (accesorios_reporte año/mes)', (await q(`select ticket from public.accesorios_reporte('1217', 2026, 11, 'llave-buena-1217')`))[0].ticket === '2026/11');
 t('…y por nombre (concurso_lista p_empno)', (await q(`select empno from public.concurso_lista('1217', p_empno => '100002', p_token => 'llave-buena-1217')`))[0].empno === '100002');
 t('concurso_detalle: sin llave 0, con llave 1', (await q(`select count(*)::int n from public.concurso_detalle('1217', 1)`))[0].n === 0 && (await q(`select count(*)::int n from public.concurso_detalle('1217', 1, 'llave-buena-1217')`))[0].n === 1);
+t('tablero_todo con llave buena trae las ventas del día (llama por dentro a la interna)', (await q(`select jsonb_array_length(public.tablero_todo('1217','llave-buena-1217')->'ventas') n`))[0].n === 1);
+t('tablero_todo sin llave: nada', (await q(`select jsonb_array_length(public.tablero_todo('1217')->'ventas') n`))[0].n === 0);
 t('otra tienda con la llave de la 1217: nada', (await q(`select count(*)::int n from public.ventas_detalle('9999', null, 'llave-buena-1217')`))[0].n === 0);
 await db.exec('reset role');
 t('las llamadas sin llave se cuentan (candado_sin_token)', (await q(`select sum(n)::int s from candado_sin_token`))[0].s >= FN.length);
