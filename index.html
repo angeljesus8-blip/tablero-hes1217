@@ -286,6 +286,11 @@ const CARDS = [
   // pasa es una puerta que no abre. Fase 4: entra con la MISMA sesión del PIN (traspaso: código de un solo uso, 2 min);
   // si el código no se pudo pedir, el arqueo pide número y PIN. Vence a las 23:00; el permiso real lo da el servidor.
   { label:'Arqueo y alarmas', img:'arqueo.png', icon:'💵', href:'https://arqueo-hes1217.ventas-semanales.workers.dev', cls:'c-admin', desc:'Arqueo de fondos y prueba quincenal de alarmas.', soloGerente:true, ext:true, traspaso:true },
+  // 30-nov-2026: la app de ventas semanales (Cloudflare, fuera de la bóveda). La ven gerente, subgerente y fieldmaster, por
+  // PUESTO (no por `admin`: el fieldmaster no administra nada) — ver `puestosVentas` en renderMenuCards. Es solo un enlace:
+  // quien entra lo decide el candado de Cloudflare Access por correo, así que cada correo nuevo va TAMBIÉN en la regla de
+  // Zero Trust o la tarjeta abre una puerta cerrada. Sin icono 3D todavía (img vacío): se pinta el emoji.
+  { label:'Ventas semanales', img:'', icon:'📈', href:'https://ventas-semanales.ventas-semanales.workers.dev', cls:'c-admin', desc:'Semana contra semana, mensual y el mensaje del día.', puestos:'ventas', ext:true },
 ];
 
 function renderMenuCards(role) {
@@ -295,12 +300,21 @@ function renderMenuCards(role) {
   // Ficha ilegible: se sigue sin nombre; el login la vuelve a guardar.
   try { emp = JSON.parse(localStorage.getItem('hes1217_empleado')||'null'); } catch(e) {}
   const puedeAdmin = role === 'gerente' || !!(emp && emp.admin);
+  /* Ventas semanales: gerente, subgerente y fieldmaster. Otra lista, a propósito, que PUESTOS_GESTION (r_puestos_gestion):
+     el fieldmaster ve las ventas pero no lleva la tienda. Por el PRINCIPIO del puesto, sin acentos ni mayúsculas, como en
+     tablero.html («Subgerente de Tienda», «SUBGERENTE TIENDA RS», «Field Master»). El gerente dueño entra por correo sin
+     ficha: va por rol. */
+  const puestosVentas = ['gerente', 'subgerente', 'field'];
+  const puesto = String((emp && emp.puesto) || '').toLowerCase()
+                   .normalize('NFD').replace(new RegExp('[\\u0300-\\u036f]', 'g'), '').trim();
+  const puedeVentas = role === 'gerente' || puestosVentas.some(x => puesto.indexOf(x) === 0);
   const html = CARDS
     .filter(c => !c.soloGerente || puedeAdmin)
+    .filter(c => c.puestos !== 'ventas' || puedeVentas)
     .map(c => `<a class="tile ${c.cls}" href="${c.href}" title="${c.desc}"${c.ext?' target="_blank" rel="noopener"':''}${c.traspaso?' data-traspaso="1"':''}>
       ${c.ext?'<span class="ext">↗</span>':''}
-      <div class="ic">
-        <img src="./iconos/${c.img}" alt="" onerror="this.parentNode.classList.add('sin-img')">
+      <div class="ic${c.img?'':' sin-img'}">
+        ${c.img?`<img src="./iconos/${c.img}" alt="" onerror="this.parentNode.classList.add('sin-img')">`:''}
         <span class="fb">${c.icon}</span>
       </div>
       <span>${c.label}</span>
