@@ -42,7 +42,9 @@ function abrir(o){
       if (fn === 'equipo_cambiar') {
         if (o.rechazo) return { data:{ ok:false, error:o.rechazo }, error:null };
         const f = Object.assign({}, EQUIPO.find((x) => x.id === args.p_id));
-        if (args.p_campo === 'email') f.email = args.p_valor || null; else f[args.p_campo] = args.p_valor === 'true';
+        if (args.p_campo === 'email') f.email = args.p_valor || null;
+        else if (args.p_campo === 'puesto') f.puesto = args.p_valor;
+        else f[args.p_campo] = args.p_valor === 'true';
         return { data:{ ok:true, fila:f }, error:null };
       }
       if (fn === 'equipo_alta') return { data:{ ok:true, fila:{ id:9, empno:args.p_empno, nombre:args.p_nombre, puesto:args.p_puesto, activo:true, admin:!!args.p_admin, email:args.p_email || null, user_id:null } }, error:null };
@@ -88,6 +90,36 @@ function abrir(o){
     const a = llamadas.find((x) => x.fn === 'equipo_alta');
     ok('Agregar guarda por equipo_alta con la llave', a && a.args.p_empno === '100040' && a.args.p_token === TOKEN);
     ok('…y nadie escribió directo a la tabla', directas.length === 0, JSON.stringify(directas));
+    ok('el alta ofrece Fieldmaster', /Fieldmaster/.test(ent.el('nuevoEmpPuesto').innerHTML || ''));
+  }
+
+  /* 2-bis · ✎ Puesto (1-dic-2026) */
+  {
+    const { ent, llamadas, directas } = abrir({});
+    let dicho = '';
+    ent.caja.toast = (m) => { dicho = m; };
+    await ent.correr('cargarEquipo()');
+    ok('cada ficha trae el botón ✎ Puesto', /editarPuesto\(3\)/.test(ent.htmlDe('equipoLista')));
+    ent.caja.prompt = () => '6';
+    await ent.correr('editarPuesto(3)');
+    const c = llamadas.filter((x) => x.fn === 'equipo_cambiar').pop();
+    ok('✎ Puesto (6) guarda «Fieldmaster» por equipo_cambiar con la llave', c && c.args.p_campo === 'puesto' && c.args.p_valor === 'Fieldmaster' && c.args.p_token === TOKEN, JSON.stringify(c));
+    ok('…y la lista ya dice Fieldmaster', /Fieldmaster/.test(ent.htmlDe('equipoLista')));
+    const antes = llamadas.length;
+    for (const malo of ['9', '0', 'abc', '2x']) { ent.caja.prompt = () => malo; await ent.correr('editarPuesto(3)'); }
+    ok('un número fuera de la lista no llama al servidor y se explica', llamadas.length === antes && /solo el número/.test(dicho), dicho);
+    ent.caja.prompt = () => null;
+    await ent.correr('editarPuesto(3)');
+    ok('Cancelar no hace nada', llamadas.length === antes && directas.length === 0);
+  }
+  for (const [rechazo, texto] of [['tu_puesto', /Tu propio puesto/], ['campo_invalido', /Falta pegar supabase_equipo_gerencia/]]) {
+    const { ent } = abrir({ rechazo });
+    let dicho = '';
+    ent.caja.toast = (m) => { dicho = m; };
+    ent.caja.prompt = () => '3';
+    await ent.correr('cargarEquipo()');
+    await ent.correr('editarPuesto(2)');
+    ok('✎ Puesto: el «' + rechazo + '» se dice claro', texto.test(dicho), dicho);
   }
 
   /* 3 · los «no» del servidor */
