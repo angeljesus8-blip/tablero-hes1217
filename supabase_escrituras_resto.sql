@@ -144,6 +144,9 @@ END $fn$;
 -- ── 3 · Borrar una venta  ←  reemplaza tipo:'eliminar' ──────
 -- Borra de verdad, no marca. Es lo mismo que hace la hoja al quitar la fila, y
 -- el inventario tiene que volver a contar esa pieza como disponible.
+-- ⚠️ 1-dic-2026: en la base, esta función vive como venta_eliminar__base_ detrás de una puerta
+--    (supabase_venta_eliminar_sesion.sql: quién puede borrar + bitácora). Repegar ESTE archivo
+--    pisa la puerta y el hueco vuelve sin error: REPEGA AQUEL DESPUÉS.
 CREATE OR REPLACE FUNCTION public.venta_eliminar(
   p_store      text,
   p_token      text,

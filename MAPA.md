@@ -1859,9 +1859,19 @@ es la señal de que está la versión nueva, y no le da a nadie un oráculo.
 Lo prueba `pruebas/sql_quien_por_sesion.mjs` (PGlite, a mano): primero comprueba
 que el ataque PASA sin el arreglo, luego que no pasa con él (37 pruebas).
 
-Pendiente, fuera de este arreglo: `venta_eliminar` no revisa puesto (cualquier
-sesión borra una venta), y los `*_guardar` anotan `capturado_por` con lo que diga
-el teléfono.
+**Borrar una venta (mismo día, `supabase_venta_eliminar_sesion.sql`).** El 🗑️ de
+«Ventas del día» era solo de gerencia **en la pantalla**; la base dejaba borrar
+cualquier venta a cualquier sesión, sin rastro. Ahora `venta_eliminar` es una
+puerta delante de la función de siempre (renombrada a `venta_eliminar__base_`,
+intacta: sigue protegiendo las entregas de apartados): gerente/subgerente por
+sesión borran cualquiera; el asesor **solo las que capturó él**
+(`capturado_por` = su número de sesión), así «Eliminar captura» le sigue
+sirviendo; las viejas sin `capturado_por`, solo gerencia. Cada borrado queda en
+`ventas_ediciones` (antes = la venta completa, despues = `{"borrada": true}`).
+⚠️ Repegar `supabase_escrituras_resto.sql` pisa la puerta: repegar éste después.
+
+Pendiente: los `*_guardar` anotan `capturado_por` con lo que diga el teléfono
+(la regla del asesor confía en ese dato de las ventas ya guardadas).
 
 #### Un solo botón: 🔧 Mr Fix *(24-ago-2026, v205)*
 
