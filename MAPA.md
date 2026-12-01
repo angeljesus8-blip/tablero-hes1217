@@ -1870,8 +1870,13 @@ sirviendo; las viejas sin `capturado_por`, solo gerencia. Cada borrado queda en
 `ventas_ediciones` (antes = la venta completa, despues = `{"borrada": true}`).
 ⚠️ Repegar `supabase_escrituras_resto.sql` pisa la puerta: repegar éste después.
 
-Pendiente: los `*_guardar` anotan `capturado_por` con lo que diga el teléfono
-(la regla del asesor confía en ese dato de las ventas ya guardadas).
+**Y lo que se guarda (mismo día, segunda pasada del mismo archivo).**
+`venta_guardar`, `accesorio_guardar`, `reparacion_guardar` y `concurso_guardar`
+anotaban `capturado_por` con lo que decía el teléfono, y borrar una venta propia
+depende de ese dato. Entraron en `supabase_quien_por_sesion.sql` (13 funciones;
+su COMPROBAR da 13 · 0 · true). `apartado_entregar` NO: ahí `p_quien` es el
+vendedor que entrega. Una venta que esperó en la cola se anota a quien tenga la
+sesión al subirla. Prueba: 67.
 
 #### Un solo botón: 🔧 Mr Fix *(24-ago-2026, v205)*
 

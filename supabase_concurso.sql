@@ -1,4 +1,7 @@
 -- ============================================================
+--  ⚠️ 1-dic-2026: supabase_quien_por_sesion.sql reescribe en la base funciones de este
+--     archivo (quién es lo dice la sesión del PIN, no el teléfono). Si repegas éste,
+--     REPEGA AQUEL DESPUÉS o el hueco vuelve sin dar error.
 --  CONCURSO DE TICKETS ORO Y PLATA
 --  15-sep-2026 · del 15-sep al 15-oct-2026
 -- ============================================================
