@@ -110,6 +110,16 @@ llama algo sin `p_token` (salvo `SIN_LLAVE_POR_DISENO`, cada una con su porqué)
 horario quedan como aviso hasta la Fase 3c. Repegar un .sql viejo de esas funciones crea
 otra versión sin llave: repegar después el de lecturas, que la borra sola.
 
+**Auditoría desde fuera (30-nov-2026).** `pruebas/auditoria_desde_fuera.mjs` llama SIN
+llave cada función de los .sql y de las pantallas, y lee cada tabla, con GET (solo
+lectura: si una abierta escribe, falla sin escribir). Reporta nombre, código y tamaño,
+nunca contenido. La corre `r_auditoria_fuera` en cada commit: fugas = falla; sin red =
+aviso. Su primera pasada encontró `accesorios_lista` (75 ventas con vendedor), la
+migración del Apps Script disparable por cualquiera (`cargar_*`, `resincronizar`) y
+utilidades internas abiertas; las cierra `supabase_cerrar_sobrantes.sql` (solo REVOKE;
+el SQL Editor y pg_cron las siguen usando). Límite: lo que se lee POR NÚMERO se prueba con
+un número falso y no se ve (Fase 3c).
+
 **Límite de intentos y PIN de tienda cerrado (26-nov-2026, v323).** Desde
 `supabase_login_limite.sql`, `login_empleado` es una **puerta**: la función de
 verdad se llama `login_empleado_filas_` (sin permisos) y la puerta bloquea la IP
