@@ -2520,6 +2520,12 @@ def r_candado_anon():
     # `sesion_cerrar` solo toca la fila cuyo hash es el del token que trae: la llave ES la credencial.
     CANDADO = re.compile(r'\b(escritura_ok_|candado_ok_|admin_de|puede_admin|'
                          r'tecnico_ok_|es_gerencia_|es_gerente_|ip_bloqueada_)\s*\(|auth\.uid\s*\(|\.gas_token\b|\blogin_bloqueos\b|'
+                         # 1-dic-2026 (supabase_ventas_pin.sql): `ventas_traspaso_crear` pide la sesión personal
+                         # (sesion_empno_ con p_token: sin sesión viva no hay número y se sale). `ventas_traspaso_canjear`
+                         # solo toca la fila cuyo hash es el del CÓDIGO que trae (128 bits, un uso, 2 min): el código ES
+                         # la credencial, como la llave en sesion_cerrar.
+                         r'\bsesion_empno_\s*\(\s*p_store\s*,\s*p_token\s*\)|'
+                         r'codigo_hash\s*=\s*public\.hash_token_\s*\(\s*p_codigo\s*\)|'
                          r'token_hash\s*=\s*public\.hash_token_\s*\(\s*p_token\s*\)', re.I)
     DEF = re.compile(r'CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(\w+)\s*\(', re.I)
 

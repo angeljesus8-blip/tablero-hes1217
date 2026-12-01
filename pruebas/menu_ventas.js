@@ -55,10 +55,38 @@ t('«Asesor apoyo gerente» NO la ve', !tiene(pinta('asesor', ficha('Asesor apoy
 const g = pinta('gerente', null);
 const enlace = (g.match(new RegExp('<a [^>]*href="' + URL_VENTAS.replace(/[.]/g, '\\.') + '"[^>]*>')) || [''])[0];
 t('abre en otra pestaña y con noopener', /target="_blank"/.test(enlace) && /rel="noopener"/.test(enlace));
-t('no lleva traspaso (la llave del PIN no va a otra app)', !/data-traspaso/.test(enlace));
-t('sin icono 3D: no pide ./iconos/ vacío y enseña el emoji', !g.includes('./iconos/"') && g.includes('📈') && g.includes('ic sin-img'));
-// Las demás tarjetas siguen con su icono.
-t('Arqueo conserva su icono', g.includes('./iconos/arqueo.png'));
+t('lleva SU marca de traspaso («ventas», no la del Arqueo)', /data-traspaso="ventas"/.test(enlace));
+t('lleva su icono 3D (iconos/ventas.png) y el emoji de respaldo', g.includes('./iconos/ventas.png') && g.includes('📈'));
+t('el icono existe en el repo', fs.existsSync(path.join(__dirname, '..', 'iconos', 'ventas.png')));
+t('…y está en el precache del sw', /'\.\/iconos\/ventas\.png'/.test(fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8')));
+t('una tarjeta sin img no pide ./iconos/ vacío', !g.includes('./iconos/"'));
+// El Arqueo sigue con la suya.
+const enlaceArq = (g.match(/<a [^>]*href="https:\/\/arqueo-hes1217[^"]*"[^>]*>/) || [''])[0];
+t('el Arqueo conserva data-traspaso="1" y su icono', /data-traspaso="1"/.test(enlaceArq) && g.includes('./iconos/arqueo.png'));
 
-if (mal) { console.log('menú ventas: ' + mal + ' fallo(s)'); process.exit(1); }
-console.log('menú ventas: ok');
+/* Al tocarla: la función REAL abrirConTraspaso con el nombre que le da el clic (TRASPASO_RPC). */
+const fn = html.match(/async function abrirConTraspaso\([\s\S]*?\n\}/);
+const mapa = html.match(/const TRASPASO_RPC = \{[^}]*\};/);
+t('existen abrirConTraspaso() y TRASPASO_RPC', !!fn && !!mapa);
+const TOK = 'S' + '7'.repeat(64), COD = 'cd'.repeat(16);
+(async () => {
+  if (fn && mapa) {
+    const llamadas = [];
+    const ventana = { location: { href: 'about:blank' }, opener: {} };
+    const caja = {
+      console: { warn: () => {} },
+      localStorage: { getItem: (k) => (k === 'hes1217_store' ? JSON.stringify({ store_id: '1217', gas_token: TOK }) : null) },
+      window: { open: () => ventana }, location: { href: 'tablero' },
+      sb: { rpc: async (n, a) => { llamadas.push({ n, a }); return { data: { ok: true, codigo: COD } }; } },
+      initSB: () => true,
+    };
+    vm.createContext(caja);
+    vm.runInContext(mapa[0] + '\n' + fn[0] + '\n;globalThis.__p = abrirConTraspaso(' + JSON.stringify(URL_VENTAS) + ', TRASPASO_RPC["ventas"]);', caja);
+    await caja.__p;
+    t('pide el código de VENTAS (ventas_traspaso_crear) con la llave de su sesión', llamadas[0] && llamadas[0].n === 'ventas_traspaso_crear' && llamadas[0].a.p_token === TOK);
+    t('abre Ventas con #c=código y sin la llave', ventana.location.href === URL_VENTAS + '#c=' + COD && !ventana.location.href.includes(TOK));
+    t('el clic del Arqueo sigue pidiendo traspaso_crear', vm.runInContext('TRASPASO_RPC["1"]', caja) === 'traspaso_crear');
+  }
+  if (mal) { console.log('menú ventas: ' + mal + ' fallo(s)'); process.exit(1); }
+  console.log('menú ventas: gerente, subgerente y fieldmaster por puesto; abre con SU código de un solo uso, nunca con la llave');
+})();

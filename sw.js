@@ -9,7 +9,7 @@ try {
 // ÚNICO lugar donde vive la versión de la app. Las páginas ya no la repiten:
 // registran './sw.js' con updateViaCache:'none' y el navegador detecta el
 // cambio al ver que este archivo es distinto. Subir el número aquí y ya.
-const VERSION = 'v335';
+const VERSION = 'v336';
 const CACHE = 'hes1217-' + VERSION;
 const ARCHIVOS = [
   './index.html',
@@ -62,6 +62,7 @@ const ARCHIVOS = [
   './iconos/promos.png',
   './iconos/admin.png',
   './iconos/arqueo.png',        // 30-nov-2026: tarjeta «Arqueo y alarmas» (solo gerencia)
+  './iconos/ventas.png',        // 1-dic-2026: tarjeta «Ventas semanales» (Fluent Emoji 3D, MIT)
   // El estilo común y los iconos de las tarjetas del tablero (22-sep-2026).
   // Sin estilo.css en caché, la app abre sin encabezado ni colores cuando no
   // hay señal.
