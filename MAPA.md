@@ -113,6 +113,13 @@ otra versión sin llave: repegar después el de lecturas, que la borra sola.
 llamaba a `ventas_hoy(p_store)` sin llave y el attach del día desapareció del tablero. El SQL
 reescribe la definición viva de cada llamador interno para que use `<nombre>__abierta_`.
 
+**Arqueo con la sesión del PIN (30-nov-2026 · Fase 4).** La tarjeta «Arqueo y alarmas» (`traspaso:true`) ya no abre el arqueo a
+secas: `abrirConTraspaso()` abre la pestaña (antes de esperar, o el teléfono la bloquea), pide `traspaso_crear(store, llave)` y la manda a
+`…workers.dev#c=<código>`. El código es de un solo uso y dura 2 min; el arqueo lo canjea (`traspaso_canjear`) por SU propia sesión de la
+misma persona (vence 23:00) y manda esa llave en la cabecera `x-hes-token`. El SQL vive en `../arqueo/supabase_arqueo_pin.sql`
+(`arqueo_gerencia_`: correo de hoy O PIN de Admin; tablas del arqueo con SELECT a anon filtrado por política). Sin código (SQL sin pegar,
+sin sesión de PIN) el arqueo pide número y PIN. Prueba: `pruebas/menu_arqueo.js`.
+
 **Horario: gerencia con PIN (30-nov-2026 · Fase 3d, parte 2).** El modo gerente del horario (publicar,
 encargos, tareas hechas, Ley Silla del equipo, avisos) solo se abría con CORREO y escribía directo a las
 tablas bajo RLS. `supabase_horario_gerencia_pin.sql`: (A) reescribe la definición viva de
