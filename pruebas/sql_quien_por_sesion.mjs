@@ -55,7 +55,7 @@ await db.exec(`
  -- lo mínimo de ventas que necesita venta_editar
  create table ventas(id bigserial primary key, store_id text, captura_id text, serie text, sku text, descripcion text,
                      precio numeric, vendedor text, con_seguro bool, vendida_en timestamptz, dia_venta date,
-                     de_exhibicion bool default false, unique(store_id, serie, dia_venta));
+                     de_exhibicion bool default false, capturado_por text, unique(store_id, serie, dia_venta));
  create table apartados(id bigserial, venta_id bigint);
  create table inventario_corte(store_id text, sku text, vendidas int, tomado_en timestamptz);
  create table venta_fotos(store_id text, captura_id text, imagen bytea, mime text);
@@ -67,6 +67,7 @@ await db.exec(`
  insert into empleados(store_id,empno,nombre,puesto,admin,activo) values
    ('1217','100001','Jorge Medina Rejón','asesor',false,true),
    ('1217','100002','Elena Navarro Gálvez','subgerente',true,true),
+   ('1217','100003','María Fuentes Bravo','asesor',false,true),
    ('9999','900001','Ana Ramírez Solís','gerente',true,true),
    ('9999','900002','Luis Ortega Vidal','asesor',false,true);
  set test.ahora = '2026-12-01T16:00:00Z';
@@ -82,6 +83,13 @@ await db.exec(leer('supabase_reparaciones.sql'));
 await db.exec(leer('supabase_mrfix_corregir.sql').replace(/\r?\n/g, '\r\n'));
 await db.exec(leer('supabase_tecnicos.sql'));
 await db.exec(leer('supabase_equipo_lista.sql'));
+// venta_eliminar tal como está en el repo (supabase_escrituras_resto.sql): el archivo entero trae
+// mucho más (EOL, avisos, combos…), así que se recorta SOLO esa función, con su cuerpo real.
+const resto = leer('supabase_escrituras_resto.sql');
+const ini = resto.indexOf('CREATE OR REPLACE FUNCTION public.venta_eliminar(');
+const VENTA_ELIMINAR_VIEJA = resto.slice(ini, resto.indexOf('END $fn$;', ini) + 'END $fn$;'.length)
+  + '\nGRANT EXECUTE ON FUNCTION public.venta_eliminar(text,text,text) TO anon, authenticated;';
+await db.exec(VENTA_ELIMINAR_VIEJA);
 await db.exec(`set request.headers = '{"cf-connecting-ip":"1.2.3.4"}'`);
 
 const tok = async (emp) => (await uno(`select public.sesion_abrir_('1217',$1,'prueba') r`, [emp])).r;
@@ -186,5 +194,64 @@ await db.exec(`reset request.headers`);
 for (let i = 0; i < 25; i++) await lista('sin-ip-' + i);
 t('sin IP (SQL Editor) no cuenta ni bloquea', (await lista('clave-buena-larga-1')).length > 0);
 
+console.log('— 5 · Borrar una venta (supabase_venta_eliminar_sesion.sql)');
+await db.exec(`set request.headers = '{"cf-connecting-ip":"1.2.3.4"}'`);
+const V = (cap, serie, quien) => db.query(
+  `insert into ventas(store_id,captura_id,serie,sku,precio,vendedor,con_seguro,vendida_en,dia_venta,capturado_por)
+   values ('1217',$1,$2,'111',9999,'Jorge',false,'2026-12-01T15:00:00Z','2026-12-01',$3)`, [cap, serie, quien]);
+const borrar = (token, cap, store = '1217') => r(`select public.venta_eliminar($1,$2,$3) r`, [store, token, cap]);
+const existe = async (cap) => (await uno(`select count(*)::int n from ventas where captura_id=$1`, [cap])).n === 1;
+const bita = () => q(`select quien, antes, despues from ventas_ediciones where despues ? 'borrada' order by id`);
+
+await db.exec(`delete from ventas; delete from ventas_ediciones; delete from apartados`);
+await V('de-maria', 'S-M1', '100003');
+t('SIN el arreglo: el asesor borra la venta que capturó OTRA persona', (await borrar(ASESOR, 'de-maria')).ok === true && !(await existe('de-maria')));
+t('…y no queda rastro', (await bita()).length === 0);
+
+const fixV = leer('supabase_venta_eliminar_sesion.sql');
+await db.exec(fixV); await db.exec(fixV);
+const compV = await uno(fixV.slice(fixV.indexOf('SELECT', fixV.lastIndexOf('-- COMPROBAR'))));
+t('se pega dos veces y su COMPROBAR da true · true · 0',
+  compV.puerta_puesta === true && compV.interna_una === true && Number(compV.interna_abierta_0) === 0, JSON.stringify(compV));
+
+await db.exec(`delete from ventas; delete from ventas_ediciones`);
+await V('de-maria', 'S-M1', '100003'); await V('vieja', 'S-V1', null); await V('mia', 'S-J1', '100001');
+const a1 = await borrar(ASESOR, 'de-maria');
+t('el asesor NO borra la de otra persona, y se le dice por qué', a1.ok === false && /capturaste tú/.test(a1.error) && await existe('de-maria'), JSON.stringify(a1));
+t('el asesor NO borra una vieja sin capturado_por', (await borrar(ASESOR, 'vieja')).ok === false && await existe('vieja'));
+t('el asesor SÍ borra la suya («Eliminar captura» sigue funcionando)', (await borrar(ASESOR, 'mia')).borradas === 1 && !(await existe('mia')));
+let b = await bita();
+t('…y queda en la bitácora: quién, la venta completa y «borrada»',
+  b.length === 1 && b[0].quien === '100001' && b[0].antes.serie === 'S-J1' && b[0].despues.borrada === true, JSON.stringify(b));
+t('el subgerente borra la de otra persona', (await borrar(SUB, 'de-maria')).borradas === 1 && !(await existe('de-maria')));
+t('el subgerente borra una vieja sin capturado_por', (await borrar(SUB, 'vieja')).borradas === 1);
+b = await bita();
+t('…y la bitácora anota al subgerente', b.length === 3 && b[1].quien === '100002' && b[2].quien === '100002');
+
+await V('apartada', 'S-A1', '100001');
+await db.exec(`insert into apartados(venta_id) select id from ventas where captura_id='apartada'`);
+const a2 = await borrar(SUB, 'apartada');
+t('la entrega de un apartado sigue protegida (lo dice la interna, intacta)', a2.ok === false && /Preventa/.test(a2.error) && await existe('apartada'));
+t('…y no deja rastro de un borrado que no hubo', (await bita()).length === 3);
+const a3 = await borrar(ASESOR, 'nunca-subio');
+t('la que nunca subió: ok y 0 borradas, como siempre', a3.ok === true && a3.borradas === 0 && (await bita()).length === 3);
+t('sin sesión: no autorizado', (await borrar('llave-de-tienda-prueba', 'apartada')).ok === false);
+t('la interna no la puede llamar anon',
+  (await uno(`select has_function_privilege('anon','public.venta_eliminar__base_(text,text,text)','EXECUTE') r`)).r === false);
+
+await db.query(`insert into ventas(store_id,captura_id,serie,sku,precio,vendedor,con_seguro,vendida_en,dia_venta)
+  values ('9999','v9','S-9','111',1,'Luis',false,'2026-12-01T15:00:00Z','2026-12-01')`);
+t('tienda SIN PIN: con su llave borra como antes', (await borrar('llave-otra-tienda-xx', 'v9', '9999')).borradas === 1);
+t('…y ahora también deja rastro', (await uno(`select count(*)::int n from ventas_ediciones where store_id='9999' and despues ? 'borrada'`)).n === 1);
+
+// Cebo: alguien repega supabase_escrituras_resto.sql → la puerta se pierde
+await db.exec(VENTA_ELIMINAR_VIEJA);
+await V('de-maria2', 'S-M2', '100003');
+t('CEBO: repegar el archivo viejo devuelve el hueco (por eso el aviso)', (await borrar(ASESOR, 'de-maria2')).ok === true);
+await db.exec(fixV);
+await V('de-maria3', 'S-M3', '100003');
+t('…y repegar este lo cierra otra vez, con UNA sola interna',
+  (await borrar(ASESOR, 'de-maria3')).ok === false &&
+  (await uno(`select count(*)::int n from pg_proc where proname='venta_eliminar__base_'`)).n === 1);
 console.log(`\n${ok} ok · ${mal} mal`);
 process.exit(mal ? 1 : 0);
