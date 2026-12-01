@@ -1562,6 +1562,8 @@ function attPorVendedor(){
     if(!acc[n]) acc[n] = {c:0,s:0};
     if(v.seguro===true){ acc[n].c++; (acc[n].seg = acc[n].seg || []).push({ sku:v.sku, anios:v.segAnios }); }
     else acc[n].s++;
+    const pr = Number(String(v.precio==null?'':v.precio).replace(/[^0-9.]/g,''));
+    if(pr > 0) acc[n].venta = (acc[n].venta||0) + pr; else acc[n].sinp = (acc[n].sinp||0) + 1;
   });
   return acc;
 }
@@ -1598,6 +1600,27 @@ function sumaSegurosTienda(){
 function textoSeguros(r){
   if(!r || (!r.monto && !r.sin)) return '';
   return [r.monto ? money(r.monto) : '', r.sin ? r.sin + ' sin monto' : ''].filter(Boolean).join(' · ');
+}
+/* ---- Venta del día en productos, SIN IVA (1-dic-2026) ----
+   `ventas_hoy` suma el precio de etiqueta (con IVA) del mismo universo que el
+   attach; aquí se quita el IVA, en un solo sitio. Lo que no trae precio va en
+   `sin`, nunca como $0. null = el servidor aún no manda la venta (SQL sin
+   pegar): no se enseña nada en vez de enseñar $0. */
+const IVA = 1.16;
+function ventaTienda(){
+  const por = attPorVendedor(); let t = null;
+  Object.keys(por).forEach(function(n){
+    const a = por[n];
+    if(a.venta == null && a.sinp == null) return;
+    t = t || { monto:0, sin:0 };
+    t.monto += Number(a.venta)||0; t.sin += Number(a.sinp)||0;
+  });
+  if(t) t.monto = Math.round(t.monto / IVA);
+  return t;
+}
+function textoVenta(r){
+  if(!r || (!r.monto && !r.sin)) return '';
+  return [r.monto ? money(r.monto) : '', r.sin ? r.sin + ' sin precio' : ''].filter(Boolean).join(' · ');
 }
 function attCapturado(){
   const por = attPorVendedor(); const t = {c:0,s:0};
@@ -1778,6 +1801,8 @@ function resumenWA(){
   msg+=`🛡️ *Assurant: ${total>0?pct+'% '+emoji:'sin registros'}* (${att.c}/${total})\n`;
   const segT = textoSeguros(sumaSegurosTienda());
   if(segT) msg+=`💵 Vendido en seguros: *${segT}*\n`;
+  const venT = textoVenta(ventaTienda());
+  if(venT) msg+=`🛒 Venta en productos (sin IVA): *${venT}*\n`;
   filasLeaderboard().forEach(f=>{
     if(!f.total) return;
     msg+=`  · ${nombreCorto(f.vend)} → ${f.c}/${f.total} = ${f.pct}% ${f.pct>=25?'✅':f.pct>=15?'⚠️':'🔴'}${f.seg?' · '+f.seg:''}\n`;
@@ -3318,6 +3343,7 @@ function render(){
     const col=pct>=25?'var(--ok)':pct>=15?'var(--atencion)':'var(--rojo)';
     const barW=Math.min(pct,100);
     const segTienda = textoSeguros(sumaSegurosTienda());
+    const venTienda = textoVenta(ventaTienda());
     /* De dónde salen las ventas. Ya no se enumeran capturas contra ajustes
        manuales porque los manuales dejaron de existir: o son las de toda la
        tienda, o —sin red— solo las de este aparato, y ESO sí hay que decirlo. */
@@ -3330,7 +3356,7 @@ function render(){
       <div class="att-cifra">
         <div class="att-rate" id="attRate" style="color:${col}">${total>0?pct+'%':'—'}</div>
         <div class="att-sub" id="attSub">${total>0
-          ? `${att.c} con seguro<br>de ${total} venta${total!==1?'s':''} hoy ${pct>=25?'✅':'⚠️'}${segTienda ? `<br><b>${segTienda}</b> en seguros` : ''}`
+          ? `${att.c} con seguro<br>de ${total} venta${total!==1?'s':''} hoy ${pct>=25?'✅':'⚠️'}${segTienda ? `<br><b>${segTienda}</b> en seguros` : ''}${venTienda ? `<br><b>${venTienda}</b> en productos <small>sin IVA</small>` : ''}`
           : 'Aún sin ventas<br>registradas hoy'}</div>
       </div>
       <div class="att-prog">
@@ -3760,6 +3786,9 @@ function _vendDeSupabase(filas){
   (filas || []).forEach(function(v){
     vend[v.vendedor] = { c:Number(v.con_seguro)||0, s:Number(v.sin_seguro)||0 };
     if(Array.isArray(v.seguros)) vend[v.vendedor].seg = v.seguros;
+    // Sin el SQL de la venta (supabase_venta_dia.sql) no vienen: se quedan sin poner.
+    if(v.venta != null)      vend[v.vendedor].venta = Number(v.venta)||0;
+    if(v.sin_precio != null) vend[v.vendedor].sinp  = Number(v.sin_precio)||0;
   });
   return vend;
 }
@@ -3772,6 +3801,8 @@ function aplicarVentas(data){
     const v = data.vend[n] || {};
     acc[n] = { c:Number(v.c)||0, s:Number(v.s)||0 };
     if(Array.isArray(v.seg)) acc[n].seg = v.seg;
+    if(v.venta != null) acc[n].venta = Number(v.venta)||0;
+    if(v.sinp  != null) acc[n].sinp  = Number(v.sinp)||0;
   });
   VENTAS_NUBE = acc;
   VENTAS_NUBE_HORA = 'actualizado ' + new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});

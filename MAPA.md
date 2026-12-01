@@ -2226,6 +2226,20 @@ regular (`montoSeguro`). `ventas_hoy` manda `seguros: [{sku, anios}]` por asesor
 - ⚠️ `supabase_seguro_anios.sql` va ANTES de publicar la app.
 - Lo cubren el caso 8-bis de `casos_tablero.js` y `cola_ventas.js`.
 
+### La venta del día en productos, sin IVA *(1-dic-2026)*
+
+Va en la misma tarjeta del Assurant, debajo del monto en seguros.
+`ventas_hoy` suma `precio` (el de etiqueta, **con** IVA) del **mismo universo**
+que el attach —ventas que no son de apartado + apartados cobrados hoy— y lo
+manda como `venta` y `sin_precio` por asesor. El tablero quita el IVA
+(`ventaTienda`, ÷ `IVA` = 1.16) en un solo sitio.
+
+- SQL: `supabase_venta_dia.sql` (redefine `ventas_hoy__abierta_` y su puerta
+  con llave; `tablero_todo` la recibe sola por el `SELECT *`).
+- Sin precio = «N sin precio», nunca $0. Sin el SQL no se enseña nada.
+- No incluye accesorios 43739 (tabla propia, `accesorios_ventas`).
+- Lo cubre el caso 8-ter de `casos_tablero.js`.
+
 ### El Assurant del día también lleva candado *(17-ago-2026, v168)*
 
 Tercer candado `__sb`, junto al del stock y el de los apartados, y por el mismo
