@@ -1487,6 +1487,43 @@ def r_llave_en_llamadas():
                                'apunta en SIN_LLAVE_POR_DISENO por qué no hace falta.' % (p, linea, fn))
 
 
+def r_auditoria_fuera():
+    """La base, vista DESDE FUERA: nada responde datos sin la llave (30-nov-2026).
+
+    Corre pruebas/auditoria_desde_fuera.mjs, que hace lo que haría cualquiera
+    con la clave publicable del HTML y los .sql de este repo (es público):
+    llama cada función y lee cada tabla SIN llave, en modo solo lectura, y
+    reporta nombre, código y tamaño, nunca el contenido.
+
+    Existe porque las pruebas de este repo usan un Supabase SIMULADO: dicen que
+    la app funciona, no que el servidor le niegue datos a un extraño. El 30-nov
+    una revisión así, hecha a mano, encontró catorce funciones abiertas y una
+    migración que cualquiera podía disparar.
+
+    Sin red es AVISO (no se puede saber) y no falla: un commit sin señal no
+    debe quedarse atorado. Límite conocido: las funciones que leen POR NÚMERO
+    se prueban con un número falso, así que no ve sus fugas (son la Fase 3c)."""
+    ruta = os.path.join(BASE, 'pruebas', 'auditoria_desde_fuera.mjs')
+    if not os.path.exists(ruta):
+        falla('fuera', 'falta pruebas/auditoria_desde_fuera.mjs')
+        return
+    try:
+        r = subprocess.run(['node', ruta], capture_output=True, timeout=120, encoding='utf-8', errors='replace')
+    except (OSError, subprocess.SubprocessError) as e:
+        aviso('fuera', 'no se pudo correr la auditoría desde fuera: %s' % e)
+        return
+    salida = (r.stdout or '').strip()
+    if r.returncode == 2:
+        aviso('fuera', 'sin red: la auditoría desde fuera no corrió (%s)' % salida.splitlines()[0] if salida else 'sin red')
+    elif r.returncode == 1:
+        for l in salida.splitlines():
+            if 'FUGAS' in l: falla('fuera', l.strip())
+    else:
+        for l in salida.splitlines():
+            if 'PENDIENTES' in l: aviso('fuera', l.strip())
+        print('  ok     %s' % salida.splitlines()[0])
+
+
 # ── 5b · Gobernanza: documentos y formatos internos ─────────
 # Extensiones de DOCUMENTO: un archivo así dentro de lo publicado es un formato o
 # un reporte, no código. (`.pdf` también está en BINARIO: ahí significa «no lo
@@ -2602,7 +2639,7 @@ def main():
     r_preventa_sb(); r_preventa_stock(); r_cargas_sb(); r_lectura_con_escritura()
     r_porteros(); r_contrato_sql(); r_join_sql()
     r_sql_volatilidad(); r_galeria(); r_reparaciones_fuera(); r_alias_variable(); r_returns_table_drop(); r_funcion_repetida(); r_candado_anon()
-    r_personales(); r_nombres_forma(); r_secretos(); r_llave_en_llamadas(); r_documentos(); r_silencios(); r_cadenas(); r_precache(); r_paleta(); r_scripts_locales(); r_ejemplos_no_datos(); r_tablas_que_existen(); r_pruebas()
+    r_personales(); r_nombres_forma(); r_secretos(); r_llave_en_llamadas(); r_auditoria_fuera(); r_documentos(); r_silencios(); r_cadenas(); r_precache(); r_paleta(); r_scripts_locales(); r_ejemplos_no_datos(); r_tablas_que_existen(); r_pruebas()
 
     for regla, msg in avisos:
         print('  aviso  [%s] %s' % (regla, msg))
