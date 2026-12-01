@@ -1692,8 +1692,8 @@ function concursoArmar(per, filas){
 }
 
 async function cargarConcursoNube(){
-  const per = concursoVigente(await sbRpc('concurso_config'));
-  const nuevo = concursoArmar(per, per ? await sbRpc('concurso_marcador') : null);
+  const per = concursoVigente(await sbCall('concurso_config', { p_token: GAS_TOKEN }));
+  const nuevo = concursoArmar(per, per ? await sbCall('concurso_marcador', { p_token: GAS_TOKEN }) : null);
   if(nuevo === undefined) return;
   if(nuevo === null){
     if(CONCURSO){ CONCURSO = null; render(); }
@@ -2894,7 +2894,7 @@ async function guardarApartado(){
    `null` (función que no existe: tienda sin el SQL pegado, o sin red) NO vacía
    lo que ya se tenía — solo una respuesta buena manda. */
 async function cargarPreventaNube(){
-  const filas = await sbRpc('preventa_lista');
+  const filas = await sbCall('preventa_lista', { p_token: GAS_TOKEN });
   if(!Array.isArray(filas)) return;
   /* `cupo` y `quedan` se conservan en null cuando la preventa es sin límite:
      volverlos 0 con un Number() diría "agotado" sobre algo que no tiene tope. */
@@ -3870,7 +3870,7 @@ async function cargarAvisosNube(){
    El tablero se queda con las ventas capturadas en este equipo (attPorVendedor):
    un dato incompleto y anunciado, en vez de uno falso y callado. */
 async function cargarVentasNube(){
-  const filas = await sbRpc('ventas_hoy');
+  const filas = await sbCall('ventas_hoy', { p_token: GAS_TOKEN });
   if(!Array.isArray(filas)){ marcarCarga('ventas', false); return; }
   if(aplicarVentas({ vend: _vendDeSupabase(filas) })){
     marcarCarga('ventas', true);

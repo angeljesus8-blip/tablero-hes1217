@@ -1064,7 +1064,7 @@ async function pintarDivergencias(){
     if(!sb) initSB();
     if(!sb) return ocultar();
     const { data, error } = await sb.rpc('equipo_divergencias',
-                                         { p_store: (_cfg && _cfg.store_id) || '' });
+                                         { p_store: (_cfg && _cfg.store_id) || '', p_token: GAS_TOKEN });
     if(error) throw error;
     filas = data || [];
   }catch(e){
@@ -2125,7 +2125,7 @@ async function subirCatalogo(){
    gerente se entere es el mismo silencio que el 5-sep, al revés.
    Si la lectura falla (null), no se avisa de nada en vez de inventar un cierre. */
 async function preventasAbiertas(){
-  const { filas, error } = await sbLeerMotivo('preventa_lista');
+  const { filas, error } = await sbLeerMotivo('preventa_lista', { p_token: GAS_TOKEN });
   if(error) return null;
   return filas.filter(function(r){ return r.activa; });
 }
@@ -2865,7 +2865,7 @@ async function pvCeaPreparar(rows){
   /* Sin inventario no se puede saber qué es nuevo: todo saldría «sin llegar»
      y se ofrecería abrir preventa de la tienda entera. Se calla. */
   if(!inv) return;
-  const lp = await sbLeerMotivo('preventa_lista');
+  const lp = await sbLeerMotivo('preventa_lista', { p_token: GAS_TOKEN });
   pv = lp.error ? [] : lp.filas.filter(function(x){ return x.activa; });
 
   _pvCea = pvCeaCandidatos(rows,
@@ -4658,7 +4658,7 @@ async function cargarConcursoAdmin(){
 
 async function cnPintarPeriodo(){
   const el = document.getElementById('cnPeriodo');
-  const { filas, error } = await sbLeerMotivo('concurso_config');
+  const { filas, error } = await sbLeerMotivo('concurso_config', { p_token: GAS_TOKEN });
   if(error){
     el.style.background = 'var(--alerta-bg)'; el.style.borderColor = 'var(--alerta-borde)'; el.style.color = 'var(--alerta)';
     el.innerHTML = '⚠ No se pudo consultar el concurso: ' + escHtml(cnError(error)) +
@@ -4688,7 +4688,7 @@ function cnFechaCorta(iso){
 async function cargarCnParticipantes(){
   const cont = document.getElementById('cnPartLista');
   cont.innerHTML = '<p class="note centro suave">Cargando…</p>';
-  const { filas, error } = await sbLeerMotivo('concurso_participantes_lista');
+  const { filas, error } = await sbLeerMotivo('concurso_participantes_lista', { p_token: GAS_TOKEN });
   if(error){
     _cnPart = [];
     cont.innerHTML = '<p class="note peligro">' +
@@ -4789,7 +4789,7 @@ function cnPapelSolo(sku, nombre){
 async function cargarCnRoles(){
   const cont = document.getElementById('cnRolLista');
   cont.innerHTML = '<p class="note centro suave">Cargando…</p>';
-  const { filas, error } = await sbLeerMotivo('concurso_roles_lista');
+  const { filas, error } = await sbLeerMotivo('concurso_roles_lista', { p_token: GAS_TOKEN });
   if(error){
     _cnRoles = [];
     cont.innerHTML = '<p class="note peligro">' +
@@ -4906,7 +4906,7 @@ async function cargarPreventaAdmin(){
   const cont = document.getElementById('pvLista');
   const todo = document.getElementById('pvBtnTodo');
   cont.innerHTML = '<p class="note centro suave">Cargando…</p>';
-  const { filas, error } = await sbLeerMotivo('preventa_lista');
+  const { filas, error } = await sbLeerMotivo('preventa_lista', { p_token: GAS_TOKEN });
   if(error){
     _pv = []; todo.style.display = 'none';
     cont.innerHTML = '<p class="note peligro">' +
