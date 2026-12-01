@@ -1,4 +1,7 @@
 -- ============================================================
+--  ⚠️ 1-dic-2026: supabase_quien_por_sesion.sql reescribe en la base funciones de este
+--     archivo (quién puede lo dice la sesión del PIN, no el teléfono). Si repegas éste,
+--     REPEGA AQUEL DESPUÉS o el hueco vuelve sin dar error.
 --  equipo_lista — que Sales Arena pueda leer el equipo de la 1217
 --  26-sep-2026
 -- ============================================================

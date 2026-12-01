@@ -1,4 +1,7 @@
 -- ============================================================
+--  ⚠️ 1-dic-2026: supabase_quien_por_sesion.sql reescribe en la base funciones de este
+--     archivo (quién puede lo dice la sesión del PIN, no el teléfono). Si repegas éste,
+--     REPEGA AQUEL DESPUÉS o el hueco vuelve sin dar error.
 --  CORREGIR O BORRAR UN TICKET DE MR FIX
 --  6-sep-2026
 -- ============================================================
