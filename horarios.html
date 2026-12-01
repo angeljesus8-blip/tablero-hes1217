@@ -724,6 +724,9 @@ let _puedeEditar = false;
    de gerencia va por funciones del servidor con la llave (es_gerencia_), no directo a las tablas: la RLS de las tablas
    mira el correo (auth.uid) y con PIN no lo hay. */
 let _viaPin = false;
+/* Y el número de quien entró con su PIN en modo gerente. `_empno` se queda vacío a propósito (así distingue el horario
+   al gerente del empleado), pero hay cosas que sí son de la PERSONA, como sus recordatorios (avisos). 30-nov-2026. */
+let _empnoPin = null;
 /* Ver el horario de los DEMÁS es de gerente y subgerente (6-sep-2026). El
    asesor ve el suyo entero —turnos, comidas y Ley Silla— y nada más.
 
@@ -912,7 +915,8 @@ async function prepararAvisos_() {
   pintarCampana_();
 
   // ¿De quién es este celular?
-  if (_empno) _avisos.id = AVISOS_TIENDA + '-' + String(_empno).trim();
+  // Con PIN en modo gerente, `_empno` va vacío pero la persona se sabe: su sesión (Ángel, 30-nov-2026: «no tiene ficha»)
+  if (_empno || _empnoPin) _avisos.id = AVISOS_TIENDA + '-' + String(_empno || _empnoPin).trim();
   else {
     try {
       const v = (await _sb.rpc('vincular_mi_cuenta')).data;
@@ -4426,6 +4430,7 @@ async function arrancar() {
       const { data: manda } = await _sb.rpc('gerencia_ok', { p_store: heredada.cfg.store_id, p_token: tokenTienda_() });
       if (manda === true) {
         _viaPin = true;
+        _empnoPin = String(heredada.emp.empno).trim();
         fijarSesion(heredada.cfg, { puedeEditar: true });
         return mostrarApp(heredada.emp.nombre || 'Gerencia');
       }
