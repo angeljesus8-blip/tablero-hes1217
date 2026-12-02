@@ -1,4 +1,7 @@
 -- ============================================================
+--  ⚠️ 1-dic-2026: supabase_sesion_resto.sql reescribe en la base funciones de este
+--     archivo (el número lo dice la sesión del PIN, no el teléfono). Si repegas éste,
+--     REPEGA AQUEL DESPUÉS o el hueco vuelve sin dar error.
 --  El gerente que entra con su CORREO también ve al equipo — 15-sep-2026
 -- ============================================================
 --  Síntoma: entrando con el número de empleado, el gerente ve las comisiones
