@@ -2472,8 +2472,10 @@ def r_funcion_repetida():
 # Pendientes conocidos: se avisan en vez de fallar, para que sigan a la vista
 # hasta cerrarlos. Quitar de aquí en cuanto lleven su candado.
 CANDADO_PENDIENTES = {
-    'tarea_marcar': 'palomea tareas a nombre de cualquier número (ámbar, 27-sep-2026)',
-    'tarea_asignada_marcar': 'marca encargos con solo el número de su dueño; mismo hueco que tarea_marcar, el planeador aún no lleva token (ámbar, 27-sep-2026)',
+    # 1-dic-2026: en la base ya están CERRADAS (supabase_horario_con_sesion.sql, comprobado: tareas_con_sesion = true).
+    # El aviso queda porque ESTE archivo sigue sin candado: repegarlo deja otra versión abierta junto a la puerta.
+    'tarea_marcar': 'cerrada en la base (supabase_horario_con_sesion.sql); repegar este archivo la reabre: si lo haces, repega aquel después',
+    'tarea_asignada_marcar': 'cerrada en la base (supabase_horario_con_sesion.sql); repegar este archivo la reabre: si lo haces, repega aquel después',
 }
 # Lecturas del negocio que no escriben ni traen clientes, pero tampoco son
 # públicas: stock por SKU, precios de EOL, texto de circulares internas. Desde
@@ -2573,7 +2575,7 @@ def r_candado_anon():
             por = ('le da GRANT a anon' if concede else
                    'no le quita el permiso a anon (Postgres lo da solo al crear)')
             if n in CANDADO_PENDIENTES:
-                aviso('candado', '%s: `%s` %s y no pide token — pendiente: %s.'
+                aviso('candado', '%s: `%s` %s y no pide token — %s.'
                                  % (arch, n, por, CANDADO_PENDIENTES[n]))
                 continue
             falla('candado', '%s: `%s` escribe, da datos de clientes o del negocio, %s y no '
