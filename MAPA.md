@@ -1906,6 +1906,17 @@ arriba) o si una función de gerencia con `p_token` no está en la lista de prue
 `--alta <número> <código> <número-del-gerente>`; `supabase_auditoria_cuenta.sql` la saca de
 Divergencias.
 
+**Lo que solo ve gerencia: `supabase_lecturas_gerencia.sql`.** La primera corrida con sesión
+encontró cuatro lecturas que la PANTALLA limita a gerencia y el servidor daba a cualquier
+sesión: `accesorios_reporte` (el reporte regional de Mr Fix, 🔴), `mrfix_dia`,
+`equipo_divergencias` y `concurso_participantes_lista`. En la 1217 ahora: las dos de Captura,
+gerente o subgerente por la sesión (o `admin_de`); las dos de Admin, `es_gerencia_`. Se agrega
+al principio de la puerta con llave de `supabase_lecturas_con_llave.sql` (o del cuerpo, en
+`mrfix_dia`). COMPROBAR 4 · 0; prueba `pruebas/sql_lecturas_gerencia.mjs` (10). La auditoría
+con sesión las prueba, y también las tablas del Arqueo leídas con `x-hes-token` (35 intentos).
+Revisado y bien: códigos de alta (límite por IP de `pin_crear`), códigos de paso de 128 bits,
+fotos (`venta_foto_leer` pide sesión; se borran a los 31 días).
+
 #### Un solo botón: 🔧 Mr Fix *(24-ago-2026, v205)*
 
 Accesorio y reparación empezaron siendo **dos botones** en la barra y dos paneles.

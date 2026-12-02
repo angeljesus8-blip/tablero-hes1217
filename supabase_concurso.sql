@@ -1,4 +1,7 @@
 -- ============================================================
+--  ⚠️ 1-dic-2026: supabase_lecturas_gerencia.sql agrega en la base el permiso de gerencia a
+--     funciones de este archivo (solo gerencia las lee). Si repegas éste, REPEGA AQUEL
+--     DESPUÉS o el hueco vuelve sin dar error.
 --  ⚠️ 1-dic-2026: supabase_quien_por_sesion.sql y supabase_sesion_resto.sql reescriben en la base
 --     funciones de este archivo (quién es lo dice la sesión del PIN, no el teléfono). Si repegas éste,
 --     REPEGA AQUELLOS DESPUÉS o el hueco vuelve sin dar error.

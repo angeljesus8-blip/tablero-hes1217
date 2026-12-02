@@ -133,7 +133,15 @@ const PRUEBAS = [
   ['encargo_borrar', { p_id: -1 }, ESCRIBE],
   ['encargo_marcar_gerencia', { p_id: -1, p_hecha: true }, ESCRIBE],
   ['tareas_hechas_gerencia_lista', { p_anio: 2026, p_semana: 1 }, LEE],
+  // Lo que la pantalla solo enseña a gerencia (supabase_lecturas_gerencia.sql)
+  ['accesorios_reporte', {}, LEE],
+  ['mrfix_dia', {}, LEE],
+  ['equipo_divergencias', {}, LEE],
+  ['concurso_participantes_lista', {}, LEE],
 ];
+// Tablas de gerencia que se leen DIRECTO con la llave en la cabecera x-hes-token (el Arqueo,
+// supabase_arqueo_pin.sql: su RLS pide arqueo_gerencia_). Un asesor tiene que ver 0 filas.
+const TABLAS_GERENCIA = ['formatos_privados', 'arqueos', 'arqueo_estado', 'arqueo_historial', 'alarma_pruebas'];
 // Con nombre de tienda distinto: la sesión de la 1217 no puede tocar otra tienda.
 const OTRA = [
   ['comisiones_lista', { p_empno: YO }, LEE],
@@ -171,6 +179,19 @@ try {
       else if (v === 'firma') huecos.push(`${donde}: no se pudo probar, la firma ya no es la de la prueba (${r.status}); actualiza pruebas/auditoria_con_sesion.mjs`);
       else if (v === 'raro') raros.push(`${donde}: ${r.status} ${r.txt.slice(0, 80)}`);
     }
+  }
+  for (const tabla of TABLAS_GERENCIA) {
+    const r = await fetch(`${SB_URL}/rest/v1/${tabla}?select=*&limit=5`, {
+      headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, 'x-hes-token': TOK },
+      signal: AbortSignal.timeout(15000),
+    });
+    const j = await r.json().catch(() => null);
+    n++;
+    const v = r.status === 404 ? 'firma' : (Array.isArray(j) && j.length === 0) || r.status === 401 || r.status === 403 ? 'cerrado' : 'HUECO';
+    if (process.env.AUDITORIA_DETALLE) console.log(`  ${v.padEnd(7)} tabla ${tabla}: ${r.status} ${Array.isArray(j) ? j.length + ' filas' : ''}`);
+    if (SOLO_FIRMAS && v !== 'firma') continue;
+    if (v === 'HUECO') huecos.push(`tabla ${tabla}: el asesor la lee (${Array.isArray(j) ? j.length + ' filas' : r.status})`);
+    else if (v === 'firma') huecos.push(`tabla ${tabla}: ya no existe (${r.status}); actualiza pruebas/auditoria_con_sesion.mjs`);
   }
 } catch (e) {
   console.log(`auditoría con sesión: sin red a media prueba (${e.cause?.code || e.name})`);

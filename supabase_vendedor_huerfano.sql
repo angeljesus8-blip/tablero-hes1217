@@ -1,4 +1,7 @@
 -- ============================================================
+--  ⚠️ 1-dic-2026: supabase_lecturas_gerencia.sql agrega en la base el permiso de gerencia a
+--     funciones de este archivo (solo gerencia las lee). Si repegas éste, REPEGA AQUEL
+--     DESPUÉS o el hueco vuelve sin dar error.
 --  VENTAS A NOMBRE DE NADIE
 --  21-sep-2026 · PENDIENTE DE APLICAR
 -- ============================================================
