@@ -1878,6 +1878,19 @@ su COMPROBAR da 13 · 0 · true). `apartado_entregar` NO: ahí `p_quien` es el
 vendedor que entrega. Una venta que esperó en la cola se anota a quien tenga la
 sesión al subirla. Prueba: 67.
 
+**El resto: `supabase_sesion_resto.sql`.** Se revisaron TODAS las funciones que reciben un
+número de empleado. Tres seguían creyendo al teléfono: `comisiones_lista` (con el número
+del gerente, un asesor veía las comisiones de todo el equipo), `ley_silla_marcar` /
+`ley_silla_mias` (marcar o leer la Ley Silla a nombre de otro) y `concurso_participante`
+(cualquier sesión daba altas y bajas). Mismo método: se reescribe el cuerpo vivo. Las dos
+primeras toman el número de la sesión; la del concurso exige gerencia por la sesión (o
+`admin_de`). COMPROBAR: 4 · true · 0. Prueba: `pruebas/sql_sesion_resto.mjs` (28).
+Revisadas y bien: `alta_pin_generar`, `sesiones_cerrar_de`, `equipo_alta`, `ventas_rol_`,
+`apartado_guardar`, `ley_silla_capturar`, `concurso_lista` (envuelta en
+`supabase_lecturas_con_llave.sql`) y horario + tareas (`supabase_horario_con_sesion.sql`).
+⚠️ Repegar `supabase_comisiones_*.sql`, `supabase_ley_silla.sql` o `supabase_concurso.sql`
+lo deshace: repegar éste después.
+
 #### Un solo botón: 🔧 Mr Fix *(24-ago-2026, v205)*
 
 Accesorio y reparación empezaron siendo **dos botones** en la barra y dos paneles.

@@ -1,4 +1,7 @@
 -- ============================================================
+--  ⚠️ 1-dic-2026: supabase_sesion_resto.sql reescribe en la base funciones de este
+--     archivo (el número lo dice la sesión del PIN, no el teléfono). Si repegas éste,
+--     REPEGA AQUEL DESPUÉS o el hueco vuelve sin dar error.
 --  Cada quien ve SU comisión — 6-sep-2026
 -- ============================================================
 --  ⚠️ YA NO ES LA VERSIÓN VIVA (15-sep-2026). La que está pegada en Supabase es

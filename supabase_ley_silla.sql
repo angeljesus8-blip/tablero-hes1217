@@ -1,4 +1,7 @@
 -- ============================================================
+--  ⚠️ 1-dic-2026: supabase_sesion_resto.sql reescribe en la base funciones de este
+--     archivo (el número lo dice la sesión del PIN, no el teléfono). Si repegas éste,
+--     REPEGA AQUEL DESPUÉS o el hueco vuelve sin dar error.
 --  LEY SILLA — salida y regreso confirmados  ·  24-nov-2026  (avisos, fase 3)
 -- ============================================================
 --  Depende de: supabase_preventa_series.sql (escritura_ok_) y
