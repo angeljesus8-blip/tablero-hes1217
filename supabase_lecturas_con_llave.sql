@@ -1,4 +1,7 @@
 -- ============================================================
+--  ⚠️ 1-dic-2026: supabase_lecturas_gerencia.sql agrega en la base el permiso de gerencia a
+--     funciones de este archivo (solo gerencia las lee). Si repegas éste, REPEGA AQUEL
+--     DESPUÉS o el hueco vuelve sin dar error.
 --  LECTURAS CON LLAVE — HES 1217 (30-nov-2026) · Fase 3 del plan del login
 -- ============================================================
 -- Hallado el 30-nov-2026, con el candado paso 2 ya pegado: trece lecturas NO pasaban por
