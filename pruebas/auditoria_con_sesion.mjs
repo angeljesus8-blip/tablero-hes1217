@@ -152,7 +152,10 @@ const evalua = (modo, r) => {
   }
   return 'raro';
 };
-const cuenta = (r) => Array.isArray(r.json) ? `${r.json.length} filas` : (r.json && typeof r.json === 'object' ? `error «${r.json.error ?? r.json.message ?? '?'}»` : `${r.status}`);
+const cuenta = (r) => Array.isArray(r.json) ? `${r.json.length} filas`
+  : r.json && typeof r.json === 'object'
+    ? (r.json.ok === true ? `ok (${Object.keys(r.json).filter((k) => k !== 'ok').map((k) => Array.isArray(r.json[k]) ? `${k}: ${r.json[k].length}` : k).join(', ')})` : `error «${r.json.error ?? r.json.message ?? '?'}»`)
+    : `${r.status} ${JSON.stringify(r.json)}`;
 
 let n = 0;
 try {
@@ -161,6 +164,7 @@ try {
       const r = await rpc(fn, { p_store: tienda, p_token: TOK, ...args });
       n++;
       const v = evalua(modo, r);
+      if (process.env.AUDITORIA_DETALLE) console.log(`  ${v.padEnd(7)} ${tienda} ${fn}: ${cuenta(r)}`);   // solo el mensaje o el número de filas
       const donde = tienda === TIENDA ? fn : `${fn} (otra tienda)`;
       if (SOLO_FIRMAS && v !== 'firma') continue;
       if (v === 'HUECO') huecos.push(`${donde}: el asesor pasó (${cuenta(r)})`);
