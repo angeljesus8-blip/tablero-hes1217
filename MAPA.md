@@ -1891,6 +1891,21 @@ Revisadas y bien: `alta_pin_generar`, `sesiones_cerrar_de`, `equipo_alta`, `vent
 ⚠️ Repegar `supabase_comisiones_*.sql`, `supabase_ley_silla.sql` o `supabase_concurso.sql`
 lo deshace: repegar éste después.
 
+**La auditoría CON sesión (`pruebas/auditoria_con_sesion.mjs`, regla `sesion` de
+verificar.py).** Por qué la de fuera no vio nada de lo anterior: prueba a un extraño sin
+llave, y estos huecos eran de un asesor CON su PIN. Esta entra como un asesor de prueba
+(ficha «AUDITORIA PRUEBA», Asesor de Tienda, sin Admin; número y PIN en
+`_privado/auditoria_asesor.json`, fuera del repo) e intenta todo lo de gerencia o de otro
+mandando el número del gerente, contra cosas que no existen (id -1, número 000000, texto
+vacío): si el permiso falla, la función tropieza con el dato inexistente y eso delata el
+hueco sin tocar nada real. Cierra la sesión al terminar. Sin la cuenta, solo comprueba que
+cada llamada siga existiendo (aviso). Además, sin red, la regla FALLA si una puerta de
+gerencia usa `p_quien`/`p_empno` del teléfono (salvo las que reescriben los dos archivos de
+arriba) o si una función de gerencia con `p_token` no está en la lista de pruebas ni en
+`SESION_NO_SE_PRUEBA`. Cebos: 4 de 4. La cuenta se prepara una vez con
+`--alta <número> <código> <número-del-gerente>`; `supabase_auditoria_cuenta.sql` la saca de
+Divergencias.
+
 #### Un solo botón: 🔧 Mr Fix *(24-ago-2026, v205)*
 
 Accesorio y reparación empezaron siendo **dos botones** en la barra y dos paneles.

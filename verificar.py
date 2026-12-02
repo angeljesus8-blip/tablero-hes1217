@@ -1528,6 +1528,91 @@ def r_auditoria_fuera():
         print('  ok     %s' % salida.splitlines()[0])
 
 
+# Funciones de gerencia que la auditoría con sesión NO llama, y por qué. Toda otra función
+# con una puerta de gerencia y p_token tiene que estar en PRUEBAS de auditoria_con_sesion.mjs.
+SESION_NO_SE_PRUEBA = {
+    'venta_eliminar': 'sin una venta real no se distingue «sin permiso» de «0 borradas»; la cubre pruebas/sql_quien_por_sesion.mjs',
+    'horario_config_guardar': 'si el permiso fallara ESCRIBIRÍA de verdad; misma puerta (es_gerencia_) que horario_config_leer, que sí se prueba',
+    'tarea_hecha_gerencia': 'si el permiso fallara ESCRIBIRÍA de verdad; misma puerta (es_gerencia_) que tareas_hechas_gerencia_lista, que sí se prueba',
+}
+
+def r_auditoria_sesion():
+    """La base, vista por un ASESOR con su PIN: nada de gerencia ni de otro le responde (1-dic-2026).
+
+    El 1-dic-2026 aparecieron siete huecos que auditoria_desde_fuera.mjs no podía
+    ver: un asesor con su PIN mandaba el número del gerente (`p_quien`, `p_empno`)
+    y el servidor le creía — Mr Fix, ventas, catálogo, equipo, comisiones, Ley
+    Silla, concurso. La de fuera prueba a un extraño; esta, a alguien de dentro.
+
+    Dos partes:
+      1 · SIN RED, sobre los .sql: ninguna puerta de gerencia puede decidir con el
+          número que manda el teléfono, salvo las que reescriben en la base
+          supabase_quien_por_sesion.sql y supabase_sesion_resto.sql (cuyo arreglo
+          vive allí y no en el archivo viejo). Y toda función de gerencia con
+          p_token está en la lista de pruebas o en SESION_NO_SE_PRUEBA con su porqué.
+      2 · CON RED: corre pruebas/auditoria_con_sesion.mjs, que entra con la cuenta de
+          prueba (_privado/auditoria_asesor.json) e intenta todo eso de verdad,
+          contra cosas que no existen para no tocar nada. Sin la cuenta, solo
+          comprueba que cada llamada de la lista siga existiendo; sin red, aviso."""
+    # ── 1 · Lo que se ve en los .sql ──
+    reescritas = set()
+    for arch in ('supabase_quien_por_sesion.sql', 'supabase_sesion_resto.sql'):
+        s = leer(arch) or ''
+        m = re.search(r'FOREACH\s+fn\s+IN\s+ARRAY\s+ARRAY\[(.*?)\]', s, re.S)
+        if m: reescritas |= set(re.findall(r"'(\w+)'", m.group(1)))
+    prueba = leer('pruebas/auditoria_con_sesion.mjs') or ''
+    m = re.search(r'const PRUEBAS = \[(.*?)\n\];', prueba, re.S)
+    probadas = set(re.findall(r"^\s*\['(\w+)'", m.group(1), re.M)) if m else set()
+    if not probadas:
+        falla('sesion', 'no encontré la lista PRUEBAS en pruebas/auditoria_con_sesion.mjs')
+    PUERTA = r'(?:es_gerencia_|es_gerente_|puede_gestionar_|mrfix_puede_|puede_admin|gerencia_ok)\s*\('
+    TELEFONO = re.compile(r'\b(puede_gestionar_|mrfix_puede_|puede_admin)\s*\(\s*p_store\w*\s*,([^;]*?)\)', re.I)
+    DEF = re.compile(r'CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(\w+)\s*\(', re.I)
+    vistas = set()
+    for ruta in sorted(glob.glob(os.path.join(BASE, 'supabase_*.sql'))):
+        arch = os.path.basename(ruta)
+        s = _sql_sin_comentarios(leer(arch))
+        defs = list(DEF.finditer(s))
+        for i, d in enumerate(defs):
+            fn = d.group(1)
+            if fn.endswith('_'): continue
+            cuerpo = s[d.end(): defs[i + 1].start() if i + 1 < len(defs) else len(s)]
+            firma = cuerpo[:cuerpo.find(')')] if ')' in cuerpo else ''
+            if not re.search(PUERTA, cuerpo, re.I): continue
+            for t in TELEFONO.finditer(cuerpo):
+                if re.search(r'\bp_(quien|empno)\b', t.group(2)) and 'sesion_empno_' not in t.group(2) \
+                        and 'quien_sesion_' not in t.group(2) and fn not in reescritas:
+                    falla('sesion', '%s: `%s` decide el permiso con el número que manda el teléfono (%s(…, %s)). '
+                          'Usa el de la sesión: sesion_empno_(p_store, p_token), como en supabase_sesion_resto.sql.'
+                          % (arch, fn, t.group(1), ' '.join(t.group(2).split())[:60]))
+                    break
+            if 'p_token' in firma: vistas.add(fn)
+    for fn in sorted(vistas - probadas - set(SESION_NO_SE_PRUEBA)):
+        falla('sesion', '`%s` tiene una puerta de gerencia y la auditoría con sesión no la prueba. '
+              'Agrégala a PRUEBAS en pruebas/auditoria_con_sesion.mjs (contra algo que no exista) '
+              'o a SESION_NO_SE_PRUEBA en verificar.py con su porqué.' % fn)
+
+    # ── 2 · La base de verdad ──
+    ruta = os.path.join(BASE, 'pruebas', 'auditoria_con_sesion.mjs')
+    if not os.path.exists(ruta):
+        falla('sesion', 'falta pruebas/auditoria_con_sesion.mjs')
+        return
+    try:
+        r = subprocess.run(['node', ruta], capture_output=True, timeout=120, encoding='utf-8', errors='replace')
+    except (OSError, subprocess.SubprocessError) as e:
+        aviso('sesion', 'no se pudo correr la auditoría con sesión: %s' % e)
+        return
+    lineas = (r.stdout or '').strip().splitlines() or ['(sin salida)']
+    if r.returncode == 0:
+        print('  ok     %s' % lineas[0])
+        for l in lineas[1:]: aviso('sesion', l.strip())
+    elif r.returncode == 1:
+        falla('sesion', lineas[0])
+        for l in lineas[1:]: falla('sesion', l.strip())
+    else:   # 2 = sin red · 3 = sin cuenta de prueba
+        aviso('sesion', lineas[0])
+
+
 # ── 5b · Gobernanza: documentos y formatos internos ─────────
 # Extensiones de DOCUMENTO: un archivo así dentro de lo publicado es un formato o
 # un reporte, no código. (`.pdf` también está en BINARIO: ahí significa «no lo
@@ -2651,7 +2736,7 @@ def main():
     r_preventa_sb(); r_preventa_stock(); r_cargas_sb(); r_lectura_con_escritura()
     r_porteros(); r_contrato_sql(); r_join_sql()
     r_sql_volatilidad(); r_galeria(); r_reparaciones_fuera(); r_alias_variable(); r_returns_table_drop(); r_funcion_repetida(); r_candado_anon()
-    r_personales(); r_nombres_forma(); r_secretos(); r_llave_en_llamadas(); r_auditoria_fuera(); r_documentos(); r_silencios(); r_cadenas(); r_precache(); r_paleta(); r_scripts_locales(); r_ejemplos_no_datos(); r_tablas_que_existen(); r_pruebas()
+    r_personales(); r_nombres_forma(); r_secretos(); r_llave_en_llamadas(); r_auditoria_fuera(); r_auditoria_sesion(); r_documentos(); r_silencios(); r_cadenas(); r_precache(); r_paleta(); r_scripts_locales(); r_ejemplos_no_datos(); r_tablas_que_existen(); r_pruebas()
 
     for regla, msg in avisos:
         print('  aviso  [%s] %s' % (regla, msg))
