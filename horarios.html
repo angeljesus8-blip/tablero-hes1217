@@ -437,8 +437,11 @@ body.modo-cambios { padding-bottom:76px; }
 .esp-day-wrap select { font-size:10px; padding:3px 4px; border:1px solid var(--linea); border-radius:4px; background:#fff; cursor:pointer; width:100%; }
 .esp-day-wrap select.sel-ap { background:var(--ok-bg); }
 .esp-day-wrap select.sel-ci { background:var(--alerta-bg); }
+.prox-cierre { margin-bottom:12px; }
+.prox-cierre .esp-grid { grid-template-columns:repeat(7,1fr); max-width:520px; margin-top:6px; }
 .esp-day-wrap select.sel-pm { background:var(--turno-aus-bg); color:var(--turno-aus); }
 .esp-day-wrap select.sel-cap { background:var(--atencion-bg); }
+.esp-day-wrap select.sel-dob { background:var(--info-bg); color:var(--info); font-weight:700; }
 .cap-times { display:flex; flex-direction:column; gap:2px; margin-top:2px; }
 .cap-times input[type=time] { font-size:9px; width:100%; border:1px solid var(--linea); border-radius:3px; padding:2px 4px; }
 
@@ -769,6 +772,36 @@ function fmtH(h) {
 }
 
 function buildTurnoInfo(hOpen, hClose) {
+  TURNO_INFO = turnosCon_(hOpen, hClose, 0);
+  _turnosPorCierre = {};
+}
+
+/* ── Cierre por día (9-dic-2026) ─────────────────────────────────────────
+   Algunos días la tienda cierra más tarde (22:00 en vez de 21:00) y quien
+   cierra se recorre con ella: entra igual de tarde que el cierre se movió y
+   su turno dura lo mismo. El doble va de la apertura al cierre de ESE día
+   (10:00–22:00). La Ley Silla del cierre se recorre igual, para no caerle a
+   los 30 min de haber entrado; la de apertura y las comidas no se mueven.
+
+   El dato vive en las excepciones de la semana (`cierre_dia`, día → hora) y
+   se congela dentro de la semana publicada (`semanas_guardadas.semana_N
+   .cierre`): el equipo ve la hora con la que se publicó, igual que los
+   turnos. Sin dato, el día cierra a la hora de Admin → Equipo. */
+let _turnosPorCierre = {};
+function turnosDelDia_(cierres, d) {
+  const h = Number(cierres?.[String(d)] ?? cierres?.[d]);
+  if (!h || h === _H_CLOSE) return TURNO_INFO;
+  return _turnosPorCierre[h] || (_turnosPorCierre[h] = turnosCon_(_H_OPEN, h, h - _H_CLOSE));
+}
+// Cierres de una semana: los congelados si ya se publicó; si no, los de la configuración.
+function cierresDe_(semN) {
+  const g = _cache.semanas_guardadas?.[`semana_${semN}`];
+  if (g) return g.cierre || {};
+  return _cache.excepciones?.[`semana_${semN}`]?.cierre_dia || {};
+}
+let _cierreActual = {};
+
+function turnosCon_(hOpen, hClose, desfase) {
   /* La compensación de gerencia descuenta 2 h del turno que le toque: el de
      apertura sale 2 h antes (gAp+7 en vez de gAp+9) y el de cierre entra 2 h
      después. 17-sep-2026: el de cierre decía `hClose - 7` —14:00 con cierre a
@@ -777,7 +810,8 @@ function buildTurnoInfo(hOpen, hClose) {
      cambie el horario de la tienda. */
   const gAp = hOpen, gCi = hClose - 8.5, gCo = gCi + 2;
   const aAp = hOpen + 1, aA10 = hOpen, aCi = hClose - 8.5;
-  TURNO_INFO = {
+  const lsC = hOpen + desfase;   // la Ley Silla del cierre se recorre con el cierre
+  return {
     ger: {
       apertura:      { label: `APERTURA ${fmtH(gAp)}–${fmtH(gAp+9)}`,      cls: 'apertura', entrada: gAp  },
       cierre:        { label: `CIERRE ${fmtH(gCi)}–${fmtH(hClose)}`,        cls: 'cierre',   entrada: gCi  },
@@ -788,7 +822,7 @@ function buildTurnoInfo(hOpen, hClose) {
     as: {
       apertura:    { label: `APERTURA ${fmtH(aAp)}–${fmtH(aAp+9)}`,   cls: 'apertura', entrada: aAp,  ls1: `${fmtH(hOpen+2)} a ${fmtH(hOpen+2+1/6)}`,  ls2: `${fmtH(hOpen+7)} a ${fmtH(hOpen+7+1/6)}`  },
       apertura_10: { label: `APERTURA ${fmtH(aA10)}–${fmtH(aA10+9)}`, cls: 'apertura', entrada: aA10, ls1: `${fmtH(hOpen+2)} a ${fmtH(hOpen+2+1/6)}`,  ls2: `${fmtH(hOpen+7)} a ${fmtH(hOpen+7+1/6)}`  },
-      cierre:      { label: `CIERRE ${fmtH(aCi)}–${fmtH(hClose)}`,    cls: 'cierre',   entrada: aCi,  ls1: `${fmtH(hOpen+4)} a ${fmtH(hOpen+4+1/6)}`,  ls2: `${fmtH(hOpen+8.5)} a ${fmtH(hOpen+8.5+1/6)}` },
+      cierre:      { label: `CIERRE ${fmtH(aCi)}–${fmtH(hClose)}`,    cls: 'cierre',   entrada: aCi,  ls1: `${fmtH(lsC+4)} a ${fmtH(lsC+4+1/6)}`,  ls2: `${fmtH(lsC+8.5)} a ${fmtH(lsC+8.5+1/6)}` },
     }
   };
 }
@@ -1065,8 +1099,8 @@ function domingoDeNumero_(semN) {
   return null;
 }
 
-function filasAvisosSemana_(dias, domingo) {
-  const comidas = calcularComidas(dias);
+function filasAvisosSemana_(dias, domingo, cierres) {
+  const comidas = calcularComidas(dias, cierres);
   const filas = [], sinNumero = new Set();
   for (let d = 0; d < 7; d++) {
     const f = new Date(domingo); f.setDate(f.getDate() + d);
@@ -1074,7 +1108,7 @@ function filasAvisosSemana_(dias, domingo) {
     PERSONAS.forEach(p => {
       const turno = dias[d] && dias[d][p];
       if (!turno) return;
-      const inf = infoTurno(p, turno, d);
+      const inf = infoTurno(p, turno, d, cierres);
       const textos = { comida: comidas[d][p], ls1: inf.ls1, ls2: inf.ls2 };
       const emp = String(EQUIPO[p].emp || '').trim();
       Object.keys(textos).forEach(tipo => {
@@ -1093,7 +1127,7 @@ async function sincronizarAvisos_(semN) {
   const dom = domingoDeNumero_(semN);
   if (!dom) return;   // semana lejana: ni ha empezado a importar ni ya importa
   const g = _cache.semanas_guardadas?.[`semana_${semN}`];
-  const { filas, sinNumero } = g ? filasAvisosSemana_(g.dias, dom) : { filas: [], sinNumero: [] };
+  const { filas, sinNumero } = g ? filasAvisosSemana_(g.dias, dom, g.cierre || {}) : { filas: [], sinNumero: [] };
   const fin = new Date(dom); fin.setDate(fin.getDate() + 6);
   try {
     const { data, error } = await _sb.rpc('avisos_semana_guardar', {
@@ -1260,7 +1294,7 @@ function hoyEnHorario_() {
   const hoy = new Date();
   const sem = semanaISO(new Date(domingoDeSemanaDe(hoy).getTime() + 86400000));
   const g = _cache.semanas_guardadas?.[`semana_${sem}`];
-  return g ? { dias: g.dias, d: hoy.getDay(), fecha: fechaLocal_(hoy) } : null;
+  return g ? { dias: g.dias, cierre: g.cierre || {}, d: hoy.getDay(), fecha: fechaLocal_(hoy) } : null;
 }
 
 async function renderPanelLs_(forzar) {
@@ -1268,7 +1302,7 @@ async function renderPanelLs_(forzar) {
   if (!cont) return;
   const h = avisosSincronizables_() ? hoyEnHorario_() : null;
   const quienes = h ? ASESORES.filter(p => !EQUIPO[p].vacante && h.dias[h.d] &&
-                        infoTurno(p, h.dias[h.d][p], h.d).ls1) : [];
+                        infoTurno(p, h.dias[h.d][p], h.d, h.cierre).ls1) : [];
   if (!quienes.length) { cont.style.display = 'none'; return; }
 
   // Se relee como mucho cada 30 s; el latido de abajo lo pide cada minuto.
@@ -1292,7 +1326,7 @@ async function renderPanelLs_(forzar) {
   if (_ls.equipoError) html += `<div class="tar-nota">⚠ No se pudieron leer las marcas: ${escH_(_ls.equipoError)}</div>`;
   quienes.forEach(p => {
     const emp = String(EQUIPO[p].emp || '').trim();
-    const inf = infoTurno(p, h.dias[h.d][p], h.d);
+    const inf = infoTurno(p, h.dias[h.d][p], h.d, h.cierre);
     html += `<div class="ls-fila"><div class="ls-nom">${escH_(EQUIPO[p].nombre)}</div>`;
     if (!emp) { html += `<div class="ls-per">Sin número de empleado en Admin → Equipo: no puede marcar.</div></div>`; return; }
     [[1, inf.ls1], [2, inf.ls2]].forEach(([per, plan]) => {
@@ -1905,13 +1939,14 @@ function renderFormProxima() {
     const espCell = `<td class="prox-esp"><div class="esp-grid">${[0,1,2,3,4,5,6].map(d => {
       const val = getEspVal(p.key, d);
       const cap = val === 'capacitacion' ? getCapTimes(p.key, d) : null;
-      const cls = val==='apertura'?'sel-ap':val==='cierre'?'sel-ci':val==='permiso'?'sel-pm':val==='capacitacion'?'sel-cap':'';
+      const cls = val==='apertura'?'sel-ap':val==='cierre'?'sel-ci':val==='permiso'?'sel-pm':val==='capacitacion'?'sel-cap':val==='doble'?'sel-dob':'';
       return `<div class="esp-day-wrap">
         <span class="esp-lbl">${DIAS_NOMBRES[d].slice(0,3)}</span>
-        <select class="esp-sel ${cls}" data-persona="${p.key}" data-dia="${d}" onchange="onEspChange(this)" title="${val?({'apertura':'Forzar apertura','cierre':'Forzar cierre','permiso':'Permiso','capacitacion':'Capacitación'}[val]||''):'Sin solicitud'}">
+        <select class="esp-sel ${cls}" data-persona="${p.key}" data-dia="${d}" onchange="onEspChange(this)" title="${val?({'apertura':'Forzar apertura','cierre':'Forzar cierre','permiso':'Permiso','capacitacion':'Capacitación','doble':'Doble por operación: de la apertura al cierre'}[val]||''):'Sin solicitud'}">
           <option value="">Normal</option>
           <option value="apertura"${val==='apertura'?' selected':''}>Apertura</option>
-          <option value="cierre"${val==='cierre'?' selected':''}>Cierre</option>
+          <option value="cierre"${val==='cierre'?' selected':''}>Cierre</option>${esAs ? '' : `
+          <option value="doble"${val==='doble'?' selected':''}>Doble</option>`}
           <option value="permiso"${val==='permiso'?' selected':''}>Permiso</option>
           <option value="capacitacion"${val==='capacitacion'?' selected':''}>Capacit.</option>
         </select>
@@ -1946,6 +1981,19 @@ function renderFormProxima() {
       })()}</td>
       ${espCell}</tr>`;
   }).join('');
+  /* Cierre por día (9-dic-2026): solo más tarde que el normal. Quien cierra se
+     recorre con la tienda; ver `turnosDelDia_`. */
+  const hBase = eq.horaCierre ?? 21;
+  const cierreHtml = `<div class="prox-cierre">
+    <div class="t-12b">🌙 Cierre de la tienda <span class="nota">— quien cierra entra y sale más tarde ese día</span></div>
+    <div class="esp-grid">${[0,1,2,3,4,5,6].map(d => {
+      const v = Number(excSem.cierre_dia?.[String(d)]) || hBase;
+      return `<div class="esp-day-wrap"><span class="esp-lbl">${DIAS_NOMBRES[d].slice(0,3)}</span>
+        <select class="cierre-dia-sel${v !== hBase ? ' sel-ci' : ''}" data-dia="${d}"
+          onchange="this.classList.toggle('sel-ci', Number(this.value) !== ${hBase})">
+          ${[hBase, hBase + 1, hBase + 2].map(h => `<option value="${h}"${h === v ? ' selected' : ''}>${fmtH(h)}</option>`).join('')}
+        </select></div>`;
+    }).join('')}</div></div>`;
   const esFuturaProx  = semTarget > _base.semana;
   const tieneConfig   = !!_datosAdmin.excepciones?.[`semana_${semTarget}`] || !!_cache.semanas_guardadas?.[`semana_${semTarget}`];
   const btnReset = (esFuturaProx && tieneConfig)
@@ -1958,6 +2006,7 @@ function renderFormProxima() {
       <button class="btn-sm" onclick="cambiarSemProx(1)">►</button>
       ${btnReset}
     </div>
+    ${cierreHtml}
     <table class="prox-table"><thead><tr>
       <th>Integrante</th><th>Vacaciones</th><th>Descanso</th><th>Solicitud especial — por día</th>
     </tr></thead><tbody>${rows}</tbody></table>`;
@@ -1986,7 +2035,7 @@ document.addEventListener('change', e => {
 });
 function onEspChange(sel) {
   const p = sel.dataset.persona, d = sel.dataset.dia, v = sel.value;
-  sel.className = `esp-sel ${v==='apertura'?'sel-ap':v==='cierre'?'sel-ci':v==='permiso'?'sel-pm':v==='capacitacion'?'sel-cap':''}`;
+  sel.className = `esp-sel ${v==='apertura'?'sel-ap':v==='cierre'?'sel-ci':v==='permiso'?'sel-pm':v==='capacitacion'?'sel-cap':v==='doble'?'sel-dob':''}`;
   const ct = sel.closest('.esp-day-wrap').querySelector('.cap-times');
   if (ct) ct.style.display = v === 'capacitacion' ? '' : 'none';
 }
@@ -2041,6 +2090,14 @@ function leerFormProxima() {
   });
   const data = { vacaciones, descanso_override, turno_especial };
   if (Object.keys(descanso_extra).length) data.descanso_extra = descanso_extra;
+  // Solo los días que cierran distinto: sin dato = la hora de Admin → Equipo.
+  const hBase = (_equipoData || EQUIPO_DEFAULT).horaCierre ?? 21;
+  const cierre_dia = {};
+  document.querySelectorAll('.cierre-dia-sel').forEach(sel => {
+    const h = Number(sel.value);
+    if (h && h !== hBase) cierre_dia[sel.dataset.dia] = h;
+  });
+  if (Object.keys(cierre_dia).length) data.cierre_dia = cierre_dia;
   return { semana: semTarget, data };
 }
 
@@ -2165,14 +2222,14 @@ async function mostrarApp(quienDice) {
 // ============================================================
 
 // Calcula las comidas escalonadas según hora de apertura + 3h
-function calcularComidas(dias) {
+function calcularComidas(dias, cierres = _cierreActual) {
   const comidas = new Array(7).fill(null).map(() => ({}));
   for (let d = 0; d < 7; d++) {
     const trabajadores = [];
     PERSONAS.forEach(p => {
       const turno = dias[d][p];
       if (!turno || ['descanso','vacante','ausente'].includes(turno)) return;
-      const inf = TURNO_INFO[EQUIPO[p].tipo]?.[turno];
+      const inf = turnosDelDia_(cierres, d)[EQUIPO[p].tipo]?.[turno];
       if (!inf || inf.entrada === null) return;
       trabajadores.push({ p, entrada: inf.entrada, tipo: EQUIPO[p].tipo });
     });
@@ -2519,6 +2576,12 @@ function generarSemana(semana, historial, excepciones) {
     [0,1,2,3,4,5,6].forEach(d => {
       if (!trabaja(p, d)) return;
       const et = espTipo(p, d);
+      /* Doble por operación (9-dic-2026): gerencia se queda de la apertura al
+         cierre aunque la pareja trabaje —p. ej. los días que se cierra a las
+         22:00—. La pareja conserva el turno que le tocó y no hay compensación:
+         la compensación paga el doble que cubre un descanso, y aquí nadie
+         descansó. Solo gerencia: el asesor no tiene turno doble. */
+      if (et === 'doble' && EQUIPO[p].tipo === 'ger') dias[d][p] = 'doble';
       if (et === 'permiso')      dias[d][p] = 'permiso';
       if (et === 'capacitacion') dias[d][p] = 'capacitacion';
     });
@@ -3449,7 +3512,8 @@ async function cargarTareasHechas() {
 // ============================================================
 //  RENDER
 // ============================================================
-function infoTurno(persona, turno, dia) {
+// `cierres`: los de la semana que se pinta; quien mira OTRA semana (avisos, Ley Silla de hoy) pasa los suyos.
+function infoTurno(persona, turno, dia, cierres = _cierreActual) {
   if (turno === 'descanso') return INFO_DESCANSO;
   if (turno === 'vacante')  return INFO_VACANTE;
   if (turno === 'ausente')  return INFO_AUSENTE;
@@ -3460,7 +3524,7 @@ function infoTurno(persona, turno, dia) {
     const ent = v?.entrada || '09:00', sal = v?.salida || '14:00';
     return { label: `CAPACITACIÓN ${ent}–${sal}`, cls: 'capacitacion', ls1: '', ls2: '' };
   }
-  return TURNO_INFO[EQUIPO[persona].tipo]?.[turno] ?? { label: turno, cls: '', ls1: '', ls2: '' };
+  return turnosDelDia_(cierres, dia)[EQUIPO[persona].tipo]?.[turno] ?? { label: turno, cls: '', ls1: '', ls2: '' };
 }
 
 function td(v, cls) {
@@ -3845,7 +3909,8 @@ function renderTabla(semana, domingo, dias, comidas) {
   for (let i = 0; i < 7; i++) {
     const f = new Date(domingo);
     f.setDate(f.getDate() + i);
-    document.getElementById(`f${i}`).textContent = fmt(f);
+    const hC = Number(_cierreActual?.[String(i)]);
+    document.getElementById(`f${i}`).textContent = fmt(f) + (hC && hC !== _H_CLOSE ? ` · cierra ${fmtH(hC)}` : '');
   }
 
   let html = '';
@@ -4035,6 +4100,7 @@ function renderSemana() {
   const dias = guardada ? guardada.dias : generarSemana(_semana, _cache.historial, _cache.excepciones);
   _diasActuales = dias;
   _espActual = _cache.excepciones?.[`semana_${_semana}`]?.turno_especial ?? {};
+  _cierreActual = cierresDe_(_semana);
   const comidas = calcularComidas(dias);
   renderTabla(_semana, _domingo, dias, comidas);
   renderPanelLs_();
@@ -4057,6 +4123,12 @@ async function guardarDiasSemana_(dias, cambios, semana) {
 
   const sem = { dias };
   if (cambios && cambios.length) sem.cambios = cambios;
+  /* El cierre por día se congela con la semana. Si ya estaba publicada (cambio
+     de un día, «Guardar semana» otra vez) se conserva el suyo; si es nueva, sale
+     de la configuración de «📅 Próx. semana». */
+  const prevSem = _cache.semanas_guardadas?.[`semana_${semN}`];
+  const cierre = prevSem ? (prevSem.cierre || {}) : (_cache.excepciones?.[`semana_${semN}`]?.cierre_dia || {});
+  if (Object.keys(cierre).length) sem.cierre = cierre;
   const sg = { ..._cache.semanas_guardadas, [`semana_${semN}`]: sem };
   /* Se borran solo las PASADAS más viejas: se quedan las 7 anteriores a la
      actual (gerencia, 24-nov-2026), además de la actual y todas las futuras.
