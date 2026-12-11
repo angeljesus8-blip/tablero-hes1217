@@ -199,7 +199,9 @@ body.solo-mi-horario .leyenda { display: none; }
 .mv-btn-tabla:hover { background: var(--fondo); }
 
 /* ── A mi calendario (11-dic-2026) ── */
-.cal-det { margin-top: 10px; border-top: 1px solid var(--linea); padding-top: 8px; }
+.cal-det { border-top: 1px solid var(--linea); padding: 10px 12px; }
+.cal-propio { max-width: 520px; }
+.cal-propio .cal-det { border-top: 0; }
 .cal-det > summary { font-size: 13px; font-weight: 700; color: var(--tinta); cursor: pointer; list-style: none; padding: 4px 0; }
 .cal-det > summary::-webkit-details-marker { display: none; }
 .cal-nota { font-size: 11px; color: var(--tinta-2); margin: 6px 0 8px; line-height: 1.4; }
@@ -664,6 +666,9 @@ body.modo-cambios { padding-bottom:76px; }
 </div>
 
 <!-- Vista de celular: la llena renderMovil() con los MISMOS datos de la tabla -->
+<!-- «Pasar a mi calendario» de gerencia con PIN (11-dic-2026). Fuera de
+     #vista-movil porque esa capa se apaga en escritorio. La llena renderMovil(). -->
+<div id="cal-propio"></div>
 <div id="vista-movil"></div>
 
 <!-- Checklist de piso. Lo llena renderTareas() con el reparto que sale del
@@ -3868,8 +3873,17 @@ function icsSemana_(persona, eventos) {
   L.push('END:VCALENDAR');
   return L.join('\r\n') + '\r\n';
 }
+/* Quién manda SU semana al calendario. El asesor: su tarjeta (`quienSoy`).
+   Gerencia con PIN: `_empno` queda vacío a propósito en modo gerente, así que
+   se le reconoce por el número de su PIN. Por correo no hay número: no hay a
+   quién reconocer y no sale el bloque. */
+function yoCalendario_() {
+  if (quienSoy()) return quienSoy();
+  if (!_empnoPin) return null;
+  return PERSONAS.find(p => String(EQUIPO[p].emp || '').trim() === String(_empnoPin).trim()) || null;
+}
 function descargarCalendario() {
-  const yo = quienSoy();
+  const yo = yoCalendario_();
   if (!yo || !_pintado) return;
   const ev = eventosCalendario_(yo, _pintado.dias, _pintado.comidas, _pintado.domingo);
   if (!ev.length) return;
@@ -3969,6 +3983,14 @@ function renderMovil(dias, comidas, domingo) {
   }
 
   cont.innerHTML = html;
+
+  // Gerencia con PIN: su propio bloque, fuera de la vista de celular.
+  const cp = document.getElementById('cal-propio');
+  if (cp) {
+    const g = !yo ? yoCalendario_() : null;
+    const b = g ? calBloque_(g, dias, comidas, domingo) : '';
+    cp.innerHTML = b ? `<div class="mv-card cal-propio">${b}</div>` : '';
+  }
 }
 
 function verTablaCompleta(si) {
