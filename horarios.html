@@ -198,6 +198,15 @@ body.solo-mi-horario .leyenda { display: none; }
 }
 .mv-btn-tabla:hover { background: var(--fondo); }
 
+/* ── A mi calendario (11-dic-2026) ── */
+.cal-det { margin-top: 10px; border-top: 1px solid var(--linea); padding-top: 8px; }
+.cal-det > summary { font-size: 13px; font-weight: 700; color: var(--tinta); cursor: pointer; list-style: none; padding: 4px 0; }
+.cal-det > summary::-webkit-details-marker { display: none; }
+.cal-nota { font-size: 11px; color: var(--tinta-2); margin: 6px 0 8px; line-height: 1.4; }
+.cal-dia { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.cal-dia b { font-size: 11px; width: 52px; color: var(--tinta); }
+.cal-dia a { font-size: 11px; padding: 5px 8px; border: 1px solid var(--linea); border-radius: 6px; color: var(--azul); text-decoration: none; background: #fff; }
+
 /* El "volver" se inyecta fuera de #vista-movil (va encima de la tabla), así que
    se oculta a mano: en escritorio la tabla manda y no hay a dónde volver. */
 #mv-volver { display: none; }
@@ -3798,6 +3807,103 @@ function mvCardExterno_(ext, domingo, hoyISO) {
   </div>`;
 }
 
+/* ── A mi calendario (11-dic-2026) ─────────────────────────────────────────
+   El asesor pasa SU semana publicada a su calendario: turno, comida y Ley
+   Silla, nunca a los compañeros. Sale de los mismos `dias` y `comidas` que la
+   tarjeta, así que no hay otra versión del horario que se pueda contradecir.
+   Es una foto: si el gerente cambia algo después, el calendario no se entera;
+   por eso cada evento dice que manda el tablero.
+   Dos salidas: un .ics con la semana (iPhone y calendarios que lo abren) y un
+   enlace de Google Calendar por evento (Android, donde el .ics no siempre abre). */
+const CAL_TZ = 'America/Mexico_City';
+function eventosCalendario_(persona, dias, comidas, domingo) {
+  const ev = [];
+  const hora = s => { const m = /(\d{1,2}):(\d{2})/.exec(s || ''); return m ? [Number(m[1]), Number(m[2])] : null; };
+  const rango = s => { const m = /(\d{1,2}:\d{2})\s*(?:–|-|a)\s*(\d{1,2}:\d{2})/.exec(s || ''); return m ? [hora(m[1]), hora(m[2])] : null; };
+  for (let d = 0; d < 7; d++) {
+    const turno = dias[d] && dias[d][persona];
+    if (!turno) continue;
+    const inf = infoTurno(persona, turno, d);
+    const r = rango(inf.label);
+    if (!r) continue;                      // descanso, vacaciones, permiso: no hay a qué hora ir
+    const f = new Date(domingo); f.setDate(f.getDate() + d);
+    const items = [{ tipo: 'turno', titulo: 'Turno · ' + inf.label.replace(/\s*\d{1,2}:\d{2}.*$/, '').trim(), r }];
+    const rc = rango(comidas[d] && comidas[d][persona]);
+    if (rc) items.push({ tipo: 'comida', titulo: 'Comida', r: rc });
+    [['ls1', inf.ls1], ['ls2', inf.ls2]].forEach(([k, t], i) => {
+      const rl = rango(t);
+      if (rl) items.push({ tipo: k, titulo: 'Ley Silla ' + (i + 1), r: rl });
+    });
+    items.forEach(it => ev.push({ d, fecha: f, ...it }));
+  }
+  return ev;
+}
+function calSello_(fecha, hm) {            // 20261214T110000 (hora local de la tienda)
+  const p = n => String(n).padStart(2, '0');
+  return fecha.getFullYear() + p(fecha.getMonth() + 1) + p(fecha.getDate()) + 'T' + p(hm[0]) + p(hm[1]) + '00';
+}
+const CAL_NOTA = 'Si hay cambios, manda el horario del tablero.';
+function enlaceGoogle_(e) {
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE'
+    + '&text=' + encodeURIComponent(e.titulo)
+    + '&dates=' + calSello_(e.fecha, e.r[0]) + '/' + calSello_(e.fecha, e.r[1])
+    + '&ctz=' + encodeURIComponent(CAL_TZ)
+    + '&details=' + encodeURIComponent(CAL_NOTA);
+}
+function icsSemana_(persona, eventos) {
+  const ahora = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Odemas//Horario semanal//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    /* México no tiene horario de verano desde 2022: UTC-6 todo el año. */
+    'BEGIN:VTIMEZONE', 'TZID:' + CAL_TZ, 'BEGIN:STANDARD', 'DTSTART:19700101T000000',
+    'TZOFFSETFROM:-0600', 'TZOFFSETTO:-0600', 'TZNAME:CST', 'END:STANDARD', 'END:VTIMEZONE'];
+  eventos.forEach(e => {
+    /* UID estable por persona, día y tipo: volver a importar la semana debería
+       reemplazar el evento en vez de duplicarlo (depende del calendario). */
+    const uid = 'hor-' + (_tienda?.store_id || 'x') + '-' + persona + '-' + calSello_(e.fecha, [0, 0]).slice(0, 8) + '-' + e.tipo + '@odemas-horario';
+    L.push('BEGIN:VEVENT', 'UID:' + uid, 'DTSTAMP:' + ahora,
+      'DTSTART;TZID=' + CAL_TZ + ':' + calSello_(e.fecha, e.r[0]),
+      'DTEND;TZID=' + CAL_TZ + ':' + calSello_(e.fecha, e.r[1]),
+      'SUMMARY:' + e.titulo, 'DESCRIPTION:' + CAL_NOTA, 'END:VEVENT');
+  });
+  L.push('END:VCALENDAR');
+  return L.join('\r\n') + '\r\n';
+}
+function descargarCalendario() {
+  const yo = quienSoy();
+  if (!yo || !_pintado) return;
+  const ev = eventosCalendario_(yo, _pintado.dias, _pintado.comidas, _pintado.domingo);
+  if (!ev.length) return;
+  const blob = new Blob([icsSemana_(yo, ev)], { type: 'text/calendar;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'mi-horario-semana-' + _semana + '.ics';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+function calBloque_(persona, dias, comidas, domingo) {
+  // Solo lo PUBLICADO: un borrador no se manda a ningún calendario.
+  if (!_cache.semanas_guardadas?.[`semana_${_semana}`]) return '';
+  const ev = eventosCalendario_(persona, dias, comidas, domingo);
+  if (!ev.length) return '';
+  const nombres = { turno: 'Turno', comida: '🍽 Comida', ls1: '🪑 LS 1', ls2: '🪑 LS 2' };
+  let filas = '';
+  for (let d = 0; d < 7; d++) {
+    const delDia = ev.filter(e => e.d === d);
+    if (!delDia.length) continue;
+    const f = delDia[0].fecha;
+    filas += `<div class="cal-dia"><b>${DIAS_CORTOS[d]} ${String(f.getDate()).padStart(2, '0')}</b>`
+      + delDia.map(e => `<a href="${escH_(enlaceGoogle_(e))}" target="_blank" rel="noopener">${nombres[e.tipo]}</a>`).join('')
+      + `</div>`;
+  }
+  return `<details class="cal-det">
+    <summary>📅 Pasar a mi calendario</summary>
+    <div class="cal-nota">Es una copia de la semana publicada. Si el gerente cambia algo, aquí manda el tablero.</div>
+    <button class="mv-btn-tabla" onclick="descargarCalendario()">⬇ Toda la semana (archivo de calendario)</button>
+    <div class="cal-nota">O uno por uno en Google Calendar:</div>
+    ${filas}
+  </details>`;
+}
+
 function renderMovil(dias, comidas, domingo) {
   const cont = document.getElementById('vista-movil');
   if (!cont) return;
@@ -3810,6 +3916,7 @@ function renderMovil(dias, comidas, domingo) {
     html += `<div class="mv-card mv-yo">
       <div class="mv-head">TU SEMANA<small>${eq.nombre} — ${eq.cargo}</small></div>
       ${mvDias(yo, dias, comidas, domingo, hoyISO)}
+      ${calBloque_(yo, dias, comidas, domingo)}
     </div>`;
   }
 
