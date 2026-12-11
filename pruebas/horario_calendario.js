@@ -86,6 +86,8 @@ try{
   if(vevents !== ev.length) fallos.push(`el .ics trae ${vevents} eventos y deberían ser ${ev.length}`);
   if(!/Ley Silla 1/.test(ics) || !/Ley Silla 2/.test(ics)) fallos.push('el .ics no trae la Ley Silla');
   if(!/DTSTART;TZID=America\/Mexico_City:\d{8}T\d{6}/.test(ics)) fallos.push('el .ics no fija la zona de la tienda');
+  const alarmas = (ics.match(/TRIGGER:-PT3H/g) || []).length;
+  if(alarmas !== ev.filter(e => e.tipo === 'turno').length) fallos.push(`el .ics trae ${alarmas} alarmas de 3 h y debería una por turno`);
 
   // 3. Nada de compañeros (ni del propio número) en lo que sale de la página.
   const bloque = movil.slice(movil.indexOf('cal-det'));
@@ -119,6 +121,36 @@ try{
     if(gPin.includes(s)) fallos.push(`el bloque del gerente nombra a «${s}»`);
   if(/Pasar a mi calendario/.test(gerente(null))) fallos.push('el gerente por correo (sin número) recibe bloque de calendario');
   ent.correr('_empnoPin = null;');
+
+  // 7. Aviso push de ENTRADA (11-dic-2026: «3 horas antes»). La lista que la app
+  //    manda al servidor lleva la entrada de cada día trabajado = la hora de la etiqueta.
+  const av = ent.correr('filasAvisosSemana_(_dPrueba, _domingo, {})').filas;
+  const fechaDe = d => ent.correr(`(() => { const f = new Date(_domingo); f.setDate(f.getDate() + ${d}); return fechaLocal_(f); })()`);
+  for(const key of ['G1','G2','A1','A2']){
+    const emp = EQUIPO.gerentes.concat(EQUIPO.asesores).find(x => x.key === key).emp;
+    for(let d = 0; d < 7; d++){
+      const turno = ent.correr(`_dPrueba[${d}].${key}`);
+      const lab = ent.correr(`infoTurno("${key}", _dPrueba[${d}].${key}, ${d}).label`) || '';
+      const esperada = (lab.match(/\d{2}:\d{2}/) || [])[0] || null;
+      const fila = av.find(f => f.empno === emp && f.tipo === 'entrada' && f.fecha === fechaDe(d));
+      if(esperada && (!fila || fila.hora !== esperada))
+        fallos.push(`${key} día ${d} (${turno}): entrada ${esperada}, aviso ${fila ? fila.hora : 'NINGUNO'}`);
+      if(!esperada && fila) fallos.push(`${key} día ${d} (${turno}): sin hora de entrada y aun así lleva aviso`);
+    }
+  }
+  if(!av.some(f => f.tipo === 'entrada')) fallos.push('la lista de avisos no trae ninguna entrada');
+
+  // El SQL: 3 h, mensaje, y que no se pegue sobre algo que no conoce.
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase_avisos_entrada.sql'), 'utf8');
+  for(const [que, re] of [['3 horas', /WHEN 'entrada' THEN interval '3 hours'/],
+                          ['el tipo en la tabla', /CHECK \(tipo IN \('comida','ls1','ls2','entrada'\)\)/],
+                          ['el tipo en el guardado', /x\.tipo IN \('comida','ls1','ls2','entrada'\)/],
+                          ['el freno si la función no es la esperada', /no dice lo que esperaba/]])
+    if(!re.test(sql)) fallos.push('supabase_avisos_entrada.sql no tiene ' + que);
+  // Y que lo que busca exista tal cual en la definición original (si no, el freno saltaría siempre).
+  const fase2 = fs.readFileSync(path.join(__dirname, '..', 'supabase_avisos_horario_fase2.sql'), 'utf8');
+  for(const t of ["x.tipo IN ('comida','ls1','ls2')", "CASE a.tipo WHEN 'comida' THEN interval '10 minutes'", 'v_msg := CASE r.tipo'])
+    if(!fase2.includes(t)) fallos.push('la definición original ya no dice «' + t + '»: el SQL de entrada no encontraría qué cambiar');
 }catch(e){ fallos.push('se cae -> ' + (e && e.message)); }
 
 if(fallos.length){
@@ -126,4 +158,4 @@ if(fallos.length){
   fallos.forEach(f => console.log('   · ' + f));
   process.exit(1);
 }
-console.log('horario calendario: solo lo publicado, turno + comida + 2 Ley Silla con las horas de la tarjeta, sin compañeros');
+console.log('horario calendario: solo lo publicado, turno + comida + 2 Ley Silla con las horas de la tarjeta, sin compañeros; gerencia con PIN; aviso de entrada 3 h antes en la lista');
