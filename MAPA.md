@@ -2642,6 +2642,48 @@ desde el 15-oct. Dos fallas a la vez:
 
 Muestra real en `pruebas/cea/cea283_items.json`.
 
+### Un CEA con varias vigencias se guardaba con la primera *(11-dic-2026, v345)*
+
+El **CEA HUAWEI 318 PROMOCIONES DICIEMBRE 2026** (2-dic) trae tres tablas,
+cada una con su «Vigencia:» encima:
+
+```
+Vigencia: del 2 al 10 de diciembre del 2026   → 18 relojes
+Vigencia: del 2 al 24 de diciembre del 2024   → MateBook D16 ($22,999 → $17,999)
+Vigencia: del 2 al 26 de diciembre del 2024   → 5 Watch 5 / Watch Kid
+```
+
+`_ceaVigencia(flat)` toma la **primera** y se la pegaba a los 24: el MateBook y
+los Watch 5 vencían el 10, y desde el 11 la app los cobraba a precio regular.
+
+**Cómo quedó** (sólo `admin.html` → Promos; `carga_promos` no cambia, ya
+guardaba fecha por renglón):
+
+- `_ceaBloquesVig` busca **todos** los renglones «Vigencia:» con su lugar en el
+  documento; a cada SKU le toca el último que tiene arriba. Si todos dicen lo
+  mismo, se sigue el camino de siempre — comprobado: 223, 265, 267, 269, 273,
+  282 y 283 salen **idénticos campo por campo** antes y después.
+- ⚠️ **El año de dedo.** Los bloques 2 y 3 dicen **2024** en un CEA fechado en
+  2026. `_ceaCorrigeAnio` lo pasa al año del documento (`_ceaFechaDoc`) solo si
+  el fin cae antes de la fecha del comunicado y con el año corregido ya no, y
+  **lo dice en ámbar** con el texto original. No se arregla callado.
+- `_ceaFechaDoc` exige que el día no venga pegado a otra cifra: el 318 abre con
+  «Docusign Envelope ID: …5F23 2 de diciembre» y se leía día 32.
+- De paso: «28 de noviembre al 5 de diciembre» salía del **28-dic** al 5-dic
+  (el mes de inicio se tragaba sin guardarlo). Ahora se captura, y dic→ene pasa
+  al año anterior.
+- **Pantalla:** con varias vigencias los campos de fecha salen vacíos y **sólo
+  rellenan** renglones sin fecha; escribir una a mano ya no aplasta los bloques.
+
+Lo cubre `pruebas/cea_varias_vigencias.js` con `pruebas/cea/cea318_items.json`
+(páginas 1–2 del PDF real con la pdf.js 3.11.174, **sin firmas ni Docusign**).
+Seis cebos, los seis fallan: sin bloques, sin corregir año, la mano aplasta, sin
+mes de inicio, fecha del documento vieja, texto de pantalla viajando a la nube.
+
+⚠️ **Abierto:** el 318 marca cinco Watch 5/Kid como «Descontinuado», y el lector
+lo guarda como **Activo** (solo «EOL» es EOL). Si para la tienda es lo mismo,
+cambia si llevan seguro: decisión del gerente, no del lector.
+
 ### Un CEA de lanzamiento no dice "Vigencia:", y se perdía entero *(17-sep-2026, v244)*
 
 El **CEA HUAWEI 269 LANZAMIENTO WATCH GT 7 Y GT 7 PRO** (10-sep) se cargó por
