@@ -94,8 +94,31 @@ try{
   const enlaces = (bloque.match(/calendar\.google\.com\/calendar\/render\?action=TEMPLATE/g) || []).length;
   if(enlaces !== ev.length) fallos.push(`hay ${enlaces} enlaces de Google y ${ev.length} eventos`);
 
+  // El asesor lo tiene en SU tarjeta, no repetido arriba.
+  if(/Pasar a mi calendario/.test(ent.htmlDe('cal-propio'))) fallos.push('el asesor ve el bloque dos veces (tarjeta y arriba)');
+
   // 5. Sin número que lo reconozca: sin bloque.
-  if(/Pasar a mi calendario/.test(pintar(true, null))) fallos.push('quien no se reconoce recibe el bloque de calendario');
+  if(/Pasar a mi calendario/.test(pintar(true, null) + ent.htmlDe('cal-propio'))) fallos.push('quien no se reconoce recibe el bloque de calendario');
+
+  // 6. Gerencia (11-dic-2026: «a mí no me aparece el botón»). En modo gerente
+  //    `_empno` queda vacío: con PIN se le reconoce por `_empnoPin`; por correo no hay número.
+  const gerente = (pin) => {
+    ent.correr('aplicarEquipo(' + JSON.stringify(EQUIPO) + ');');
+    ent.correr(`fijarSesion({ store_id:"1217", nombre:"A" }, { puedeEditar:true }); _empnoPin = ${pin ? `"${pin}"` : 'null'};`);
+    ent.correr(`_dPrueba = generarSemana(_semana, null, null);
+      _cache = { historial:{}, excepciones:{}, semanas_guardadas: { ["semana_" + _semana]: { dias: _dPrueba, cierre: {} } } };
+      renderTabla(_semana, _domingo, _dPrueba, calcularComidas(_dPrueba));`);
+    return ent.htmlDe('cal-propio');
+  };
+  const gPin = gerente('900001');
+  if(!/Pasar a mi calendario/.test(gPin)) fallos.push('el gerente con PIN no ve su bloque de calendario');
+  const evG = ent.correr('eventosCalendario_("G1", _dPrueba, calcularComidas(_dPrueba), _domingo)');
+  if(!evG.length) fallos.push('el gerente no tiene eventos que mandar');
+  if(evG.some(e => /^ls/.test(e.tipo))) fallos.push('al gerente le salen Ley Silla que no tiene');
+  for(const s of ['BENI SUBGER','CARO ASESORA','DANI ASESOR'])
+    if(gPin.includes(s)) fallos.push(`el bloque del gerente nombra a «${s}»`);
+  if(/Pasar a mi calendario/.test(gerente(null))) fallos.push('el gerente por correo (sin número) recibe bloque de calendario');
+  ent.correr('_empnoPin = null;');
 }catch(e){ fallos.push('se cae -> ' + (e && e.message)); }
 
 if(fallos.length){
