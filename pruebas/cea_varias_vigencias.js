@@ -66,6 +66,11 @@ const BLOQUE3 = ['100259491', '100283319', '100259466', '100074509', '100074525'
   ok('CEA 318 · Watch Kid RS $3,490 → $2,290', de('100074509').pr === '3,490.00' && de('100074509').pp === '2,290.00',
      [de('100074509').pr, de('100074509').pp]);
   ok('CEA 318 · GT6 sigue EOL', de('100274914').est === 'EOL', de('100274914').est);
+  /* «Descontinuado» es EOL (gerente, 11-dic-2026). No toca el seguro: eso lo
+     lleva la pieza de exhibición en `eol`, no el estatus de la promo. */
+  BLOQUE3.forEach(s => ok('CEA 318 · ' + s + ' «Descontinuado» se lee EOL', de(s).est === 'EOL', de(s).est));
+  ok('CEA 318 · los 18 activos del bloque 1 siguen activos',
+     b1.filter(r => r.sku !== '100274914').every(r => r.est === 'Activo'));
 
   /* 2 · El año de dedo se corrige y se dice */
   const av = (t && t.avisos) || [];
@@ -88,14 +93,18 @@ const BLOQUE3 = ['100259491', '100283319', '100259466', '100074509', '100074525'
   /* 4 · La pantalla */
   ent.correr('parsePromosPDF = async function(){ return ' + JSON.stringify(t) + '; };');
   await Promise.resolve(ent.el('filePromos').onchange({ target: { files: [{ name: 'CEA_318.pdf' }] } }));
-  ok('pantalla · el botón se arma (todas traen fecha)', ent.el('btnPromos').disabled === false);
+  /* El año corregido es una duda del lector: el botón espera la casilla. */
+  ok('pantalla · con el año corregido, el botón espera «Ya lo comparé»', ent.el('btnPromos').disabled === true);
+  ent.el('revOkPromos').checked = true;
+  ent.correr('_vigPromosPintar()');
+  ok('pantalla · marcada la casilla, el botón se arma (todas traen fecha)', ent.el('btnPromos').disabled === false);
   ok('pantalla · los campos no precargan una vigencia como si fuera de todos',
      !ent.el('vigD1Promos').value && !ent.el('vigD2Promos').value,
      [ent.el('vigD1Promos').value, ent.el('vigD2Promos').value]);
   const fph = (ent.htmlDe('fphPromos') || '');
   ok('pantalla · enseña las 3 vigencias con sus SKU', /3 vigencias/.test(fph) && /18 SKU/.test(fph) && /5 SKU/.test(fph), fph.slice(0, 200));
-  ok('pantalla · el aviso del año está a la vista', /2024/.test(ent.el('vigNotaPromos').innerHTML || ''),
-     (ent.el('vigNotaPromos').innerHTML || '').slice(0, 160));
+  ok('pantalla · el aviso del año está a la vista, en la revisión', /2024/.test(ent.htmlDe('revPromos') || ''),
+     (ent.htmlDe('revPromos') || '').slice(0, 160));
 
   /* Aunque el gerente escriba una fecha, no aplasta los bloques. */
   ent.el('vigD1Promos').value = '2026-12-02';

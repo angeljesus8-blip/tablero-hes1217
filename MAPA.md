@@ -2642,6 +2642,38 @@ desde el 15-oct. Dos fallas a la vez:
 
 Muestra real en `pruebas/cea/cea283_items.json`.
 
+### El lector avisa cuando un CEA no viene como lo conoce *(11-dic-2026, v346)*
+
+`_ceaRevision` no lee mejor: dice **dónde dudó**, con el SKU. Ocho señales:
+SKU impreso que no entró · renglón leído sin columnas · regular sin promoción ·
+precio adivinado (promo ≥ regular) · marcas de MSI que no cuadran · estatus
+desconocido · palabra nueva en el encabezado (`_CEA_CAB_CONOCIDAS`) · un
+«Vigencia: … al …» ilegible. Más los avisos de año de dedo.
+
+En pantalla: recuadro **Revisión del lector** arriba de la lista — verde si no
+hay dudas, ámbar con cada una y su renglón marcado. Con dudas, **subir pide
+marcar «Ya lo comparé con el PDF»**: no es candado (a veces hay que subir un
+CEA raro), es que no se suba sin que nadie lo vea. El Excel no trae revisión y
+no pinta recuadro: un verde que nadie midió sería peor que callar.
+
+⚠️ **Medido antes de escribirlo:** los 8 CEA reales (223, 265, 267, 269, 273,
+282, 283, 318) salen **sin dudas** salvo el año del 318. La señal 4 se apaga en
+cambios de lista: en el 283 el precio nuevo es MAYOR a propósito. Si una
+palabra legítima de encabezado empieza a saltar, se agrega a
+`_CEA_CAB_CONOCIDAS` con el CEA que la trajo como muestra.
+
+**«Descontinuado» = EOL** (gerente, 11-dic-2026). No toca el seguro: el
+estatus de `promos` no decide nada de Assurant; sin seguro va solo la **pieza
+de exhibición**, y eso vive en `eol` / `eol_precio_venta`.
+
+Lo cubre `pruebas/cea_revision.js`: los 8 reales en `pruebas/cea/` (cortados
+antes de «ATENTAMENTE», sin firmas) + una variante rota del 318 por señal. 12
+cebos, los 12 fallan (cada señal, la casilla, el escapado, la señal 4 en lista,
+Descontinuado como activo).
+
+⚠️ **No cubre:** un cambio de formato que ninguna de las ocho mire. Cada CEA que
+llegue mal se suma como muestra y, si hace falta, como señal.
+
 ### Un CEA con varias vigencias se guardaba con la primera *(11-dic-2026, v345)*
 
 El **CEA HUAWEI 318 PROMOCIONES DICIEMBRE 2026** (2-dic) trae tres tablas,
@@ -2680,9 +2712,8 @@ Lo cubre `pruebas/cea_varias_vigencias.js` con `pruebas/cea/cea318_items.json`
 Seis cebos, los seis fallan: sin bloques, sin corregir año, la mano aplasta, sin
 mes de inicio, fecha del documento vieja, texto de pantalla viajando a la nube.
 
-⚠️ **Abierto:** el 318 marca cinco Watch 5/Kid como «Descontinuado», y el lector
-lo guarda como **Activo** (solo «EOL» es EOL). Si para la tienda es lo mismo,
-cambia si llevan seguro: decisión del gerente, no del lector.
+✔ **Cerrado en v346:** «Descontinuado» se lee EOL. *(Aquí decía que eso
+decidía el seguro: era falso — sin seguro va solo la pieza de exhibición.)*
 
 ### Un CEA de lanzamiento no dice "Vigencia:", y se perdía entero *(17-sep-2026, v244)*
 
