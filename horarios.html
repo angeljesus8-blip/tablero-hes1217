@@ -1032,7 +1032,7 @@ function estadoAvisos_() {
   if (_avisos.error) return { k: 'err', txt: 'Los avisos fallaron: ' + _avisos.error };
   if (Notification.permission === 'denied') return { k: 'bloq', txt: 'Bloqueaste los avisos. Candado junto a la dirección → Permisos → Notificaciones → Permitir, y vuelve a tocar 🔔.' };
   if (!_avisos.listo) return { k: 'carga', txt: '' };
-  if (!avisosSuscrito_()) return { k: 'off', txt: 'Toca 🔔 para que te avisemos antes de tu comida y tu Ley Silla.' };
+  if (!avisosSuscrito_()) return { k: 'off', txt: 'Toca 🔔 para que te avisemos 3 h antes de tu entrada, y antes de tu comida y tu Ley Silla.' };
   if (_avisos.sinFicha) return { k: 'sinficha', txt: 'Los avisos están activados, pero esta cuenta no tiene ficha de empleado: no sabremos de quién son tus recordatorios. Entra con tu propia cuenta o con tu número.' };
   if (_avisos.ligado) return { k: 'on', txt: '' };
   return { k: 'carga', txt: '' };
@@ -1059,7 +1059,7 @@ function pintarCampana_() {
 async function tocarCampana() {
   const e = estadoAvisos_();
   if (e.k === 'on') {
-    mostrarAvisoCampana_('✅ Avisos activados en este celular. Te llegarán tus recordatorios de comida y Ley Silla.');
+    mostrarAvisoCampana_('✅ Avisos activados en este celular. Te llegarán tus recordatorios de entrada (3 h antes), comida y Ley Silla.');
     return;
   }
   if (['ios', 'no', 'cdn', 'err', 'bloq', 'sinficha'].includes(e.k)) { mostrarAvisoCampana_(e.txt); return; }
@@ -1085,7 +1085,7 @@ async function tocarCampana() {
   pintarCampana_();
   const ahora = estadoAvisos_();
   mostrarAvisoCampana_(ahora.k === 'on'
-    ? '✅ Listo. Te avisaremos antes de tu comida y de cada Ley Silla.'
+    ? '✅ Listo. Te avisaremos 3 h antes de tu entrada, y antes de tu comida y de cada Ley Silla.'
     : (ahora.txt || 'No quedó activado. Vuelve a tocar 🔔 en unos segundos.'));
 }
 
@@ -1123,7 +1123,10 @@ function filasAvisosSemana_(dias, domingo, cierres) {
       const turno = dias[d] && dias[d][p];
       if (!turno) return;
       const inf = infoTurno(p, turno, d, cierres);
-      const textos = { comida: comidas[d][p], ls1: inf.ls1, ls2: inf.ls2 };
+      /* La entrada (11-dic-2026) es la primera hora de la etiqueta del turno publicado
+         («APERTURA 11:00–20:00» → 11:00); el servidor la manda 3 h antes. Descanso,
+         vacaciones y permiso no llevan hora: no salen. */
+      const textos = { entrada: inf.label, comida: comidas[d][p], ls1: inf.ls1, ls2: inf.ls2 };
       const emp = String(EQUIPO[p].emp || '').trim();
       Object.keys(textos).forEach(tipo => {
         const m = /(\d{1,2}):(\d{2})/.exec(textos[tipo] || '');
@@ -3868,7 +3871,11 @@ function icsSemana_(persona, eventos) {
     L.push('BEGIN:VEVENT', 'UID:' + uid, 'DTSTAMP:' + ahora,
       'DTSTART;TZID=' + CAL_TZ + ':' + calSello_(e.fecha, e.r[0]),
       'DTEND;TZID=' + CAL_TZ + ':' + calSello_(e.fecha, e.r[1]),
-      'SUMMARY:' + e.titulo, 'DESCRIPTION:' + CAL_NOTA, 'END:VEVENT');
+      'SUMMARY:' + e.titulo, 'DESCRIPTION:' + CAL_NOTA);
+    /* La entrada avisa 3 h antes, como el push (11-dic-2026). Algunos calendarios
+       ignoran la alarma al importar; el push de la app no depende de eso. */
+    if (e.tipo === 'turno') L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Entras a las ' + fmtH(e.r[0][0] + e.r[0][1] / 60), 'TRIGGER:-PT3H', 'END:VALARM');
+    L.push('END:VEVENT');
   });
   L.push('END:VCALENDAR');
   return L.join('\r\n') + '\r\n';
