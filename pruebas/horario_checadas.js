@@ -420,10 +420,42 @@ const escanear = (ent, hace = 0) => ent.LS.hes1217_qr = JSON.stringify({ c: QR, 
     ok('la pantalla del PIN dice por qué se pide', /Escaneaste el QR del checador: escribe tu PIN para checar/.test(idx));
   }
 
+
+  /* ── 11 · La versión nueva no recarga encima de quien está mirando (12-dic-2026) ──
+     Ángel: «se ve como un pestañeo y me mueve al principio de la página». */
+  {
+    const { ent } = entorno({});
+    const ss = {};
+    ent.caja.sessionStorage = { getItem: k => (k in ss ? ss[k] : null), setItem: (k, v) => { ss[k] = String(v); }, removeItem: k => { delete ss[k]; } };
+    ok('recién tocada la pantalla: NO recarga', ent.correr('recargaPermitida_(false)') === false);
+    ok('3 min sin tocarla: sí recarga', ent.correr('recargaPermitida_(false, Date.now() + 3 * 60 * 1000 + 1)') === true);
+    ok('al salir o volver a la app: sí recarga', ent.correr('recargaPermitida_(true)') === true);
+    ent.caja.scrollY = 900;
+    ent.correr('guardarScroll_()');
+    ok('antes de recargar guarda dónde estaba', JSON.parse(ss.hor_scroll || '{}').y === 900, ss.hor_scroll);
+    const fue = [];
+    ent.caja.scrollTo = (x, y) => fue.push(y);
+    ent.caja.innerHeight = 800;
+    ent.caja.document.documentElement.scrollHeight = 2400;
+    ent.caja.setInterval = (f) => { Promise.resolve().then(f); return 1; };   // como el real: nunca en el acto
+    const r1 = ent.correr('restaurarScroll_()'); await espera();
+    ok('al cargar regresa a donde estaba', r1 === true && fue[0] === 900, JSON.stringify(fue));
+    ok('y lo usa una sola vez', !ss.hor_scroll && ent.correr('restaurarScroll_()') === false);
+    ss.hor_scroll = JSON.stringify({ y: 900, t: Date.now() - 120000 });
+    const r2 = ent.correr('restaurarScroll_()'); await espera();
+    ok('una posición de hace 2 min no se usa', r2 === false && fue.length === 1);
+    // El cableado: al volver a la app sí; el reloj de 15 s y la versión nueva, solo si está quieta; guarda antes de recargar
+    ok('cableado: visibilidad → recargar(true); 15 s y controllerchange → recargar(false); guarda antes',
+      /recargar\(true\);\s*\}\);/.test(html) && /setInterval\(\(\) => recargar\(false\), 15000\)/.test(html)
+      && /controllerchange', \(\) => \{ nueva = true; recargar\(false\); \}/.test(html)
+      && /guardarScroll_\(\);\s*location\.reload\(\);/.test(html)
+      && /if \(!nueva \|\| ocupado\(\) \|\| !recargaPermitida_\(volvio\)\) return;/.test(html));
+  }
+
   if (fallos.length) {
     console.log('horario checadas: FALLA');
     fallos.forEach(f => console.log('  - ' + f));
     process.exit(1);
   }
-  console.log('horario checadas: ok (QR: escaneo de 10 min y una checada, código fuera de la dirección, sin escaneo no hay botones; Ley Silla por QR; doble toque; sin número al servidor; panel de solo lectura con intentos de QR viejo; generar QR; lector dentro de la app; navegador sin sesión -> PIN -> checar)');
+  console.log('horario checadas: ok (QR: escaneo de 10 min y una checada, código fuera de la dirección, sin escaneo no hay botones; Ley Silla por QR; doble toque; sin número al servidor; panel de solo lectura con intentos de QR viejo; generar QR; lector dentro de la app; navegador sin sesión -> PIN -> checar; la versión nueva no recarga encima de quien mira y vuelve a su lugar)');
 })().catch(e => { console.log('horario checadas: se cayó -> ' + ((e && e.stack) || e)); process.exit(1); });
