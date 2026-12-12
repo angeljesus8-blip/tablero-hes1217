@@ -2,6 +2,18 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<script>
+/* QR del checador (11-dic-2026). El QR impreso bajo el reloj abre esta página
+   con #qr=<código>. Se guarda el escaneo 10 min en este teléfono y se borra
+   el código de la dirección en el acto: así no queda en el historial ni en un
+   marcador. Va antes de todo para que nada lea la dirección con el código. */
+(function () {
+  var m = /[#&]qr=([0-9a-f]{20,64})/i.exec(location.hash || '');
+  if (!m) return;
+  try { localStorage.setItem('hes1217_qr', JSON.stringify({ c: m[1].toLowerCase(), t: Date.now() })); } catch (e) {}   // sin almacenamiento no hay escaneo: la tarjeta pedirá escanear otra vez
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}   // sin history la dirección conserva el código; el escaneo igual vence en 10 min
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Planeador de Horarios — Odemás</title>
 <!-- Estilo común (22-sep-2026, fase 5 del rediseño): tokens de color, el
@@ -222,6 +234,32 @@ body.solo-mi-horario .leyenda { display: none; }
 #panel-tareas { display: none; }
 /* ── Ley Silla confirmada (24-nov-2026) ── */
 #panel-ls { display: none; }
+/* ── Checadas (11-dic-2026) ── */
+#panel-ch { display: none; }
+.ch-box { border-top: 1px dashed var(--linea); padding-top: 8px; }
+.ch-tit { font-size: 11px; font-weight: 800; color: var(--tinta-2); letter-spacing: 0.3px; text-transform: uppercase; }
+.ls-btn.ch-sale { background: var(--rojo); }
+.ls-btn.armado { background: var(--naranja); }
+.ch-qr-nota { font-size: 12px; font-weight: 600; color: var(--azul); text-align: center; line-height: 1.4; }
+#panel-qr { display: none; }
+.qr-acc { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+#qr-hoja { position: fixed; inset: 0; background: #FFF; z-index: 9999; overflow: auto;
+           display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 28px 16px;
+           font-family: Montserrat, sans-serif; color: var(--tinta); text-align: center; }
+#qr-hoja img.qr-logo { height: 54px; }
+#qr-hoja h2 { font-size: 22px; color: var(--rojo); margin: 0; }
+#qr-hoja .qr-svg svg { width: min(78vw, 360px); height: auto; }
+#qr-hoja ol { text-align: left; font-size: 14px; line-height: 1.6; margin: 0; padding-left: 22px; }
+#qr-hoja .qr-pie { font-size: 11px; color: var(--tinta-2); }
+#qr-hoja .qr-botones { display: flex; gap: 8px; }
+#qr-hoja .qr-botones button { border: 0; border-radius: 8px; padding: 10px 18px; font: inherit; font-weight: 700;
+                              cursor: pointer; background: var(--azul); color: #FFF; }
+#qr-hoja .qr-botones button.gris { background: var(--tinta-3); }
+@media print {
+  body.imprimiendo-qr > *:not(#qr-hoja) { display: none !important; }
+  body.imprimiendo-qr #qr-hoja { position: static; }
+  #qr-hoja .qr-botones { display: none; }
+}
 .ls-box { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
 .ls-btn { width: 100%; padding: 11px 10px; border: 0; border-radius: 8px; font: inherit;
           font-size: 13px; font-weight: 700; cursor: pointer; background: var(--azul); color: #fff; }
@@ -679,6 +717,13 @@ body.modo-cambios { padding-bottom:76px; }
 <!-- Ley Silla de hoy (gerente): plan contra lo que marcó cada asesor. Lo llena
      renderPanelLs_(); fuera de #vista-movil por lo mismo que las tareas. -->
 <div id="panel-ls"></div>
+
+<!-- Checadas de hoy (gerencia): plan publicado contra la hora en que checó cada
+     quien. Solo lectura. Lo llena renderPanelCh_(). -->
+<div id="panel-ch"></div>
+
+<!-- QR del checador (gerencia): cuál está vigente y generar uno nuevo para imprimir. -->
+<div id="panel-qr"></div>
 
 <div class="wrapper-tabla" id="wrapper-tabla">
 <table>
@@ -1201,6 +1246,9 @@ const LS_ERRORES = {
   ya_salio:         'Ese descanso ya lo marcaste.',
   otro_abierto:     'Primero marca tu regreso del otro descanso.',
   no_estaba_fuera:  'No tenías ese descanso abierto.',
+  sin_sesion:       'Tu sesión venció: vuelve a entrar con tu PIN e inténtalo otra vez.',
+  qr_invalido:      'Ese QR no es el del checador. Escanea el que está pegado bajo el reloj.',
+  qr_retirado:      'Ese QR ya se cambió y no sirve. Escanea el que está pegado bajo el reloj.',
 };
 
 async function cargarLsMias_() {
@@ -1222,7 +1270,8 @@ async function cargarLsMias_() {
   if (_pintado) renderMovil(_pintado.dias, _pintado.comidas, _pintado.domingo);
 }
 
-function lsBloque_(inf) {
+// `botones` = false: se ve lo marcado, sin botones (no hay escaneo del QR).
+function lsBloque_(inf, botones = true) {
   if (!_ls.cargado) return '<div class="ls-box"><div class="ls-nota">Cargando tu Ley Silla…</div></div>';
   if (_ls.error && !Object.keys(_ls.mias).length && /leer/.test(_ls.error))
     return `<div class="ls-box"><div class="ls-err">${escH_(_ls.error)}</div>
@@ -1234,6 +1283,8 @@ function lsBloque_(inf) {
     const m = _ls.mias[p];
     if (m && m.regreso) {
       filas.push(`<div class="ls-hecho">✓ Ley Silla ${p}: ${hhmm_(m.salida)} → ${hhmm_(m.regreso)} (${minutos_(m.salida, m.regreso)} min)${m.por === 'gerencia' ? ' · capturada por gerencia' : ''}</div>`);
+    } else if (!botones) {
+      if (m) filas.push(`<div class="ls-nota">Ley Silla ${p}: saliste ${hhmm_(m.salida)}</div>`);
     } else if (m) {
       filas.push(`<button class="ls-btn regreso" onclick="lsMarcar(${p},'regreso',this)">✅ Ya regresé de Ley Silla ${p}
         <span class="ls-cuenta" data-salida="${escH_(m.salida)}">· saliste ${hhmm_(m.salida)}, llevas ${minutos_(m.salida)} min</span></button>`);
@@ -1241,25 +1292,39 @@ function lsBloque_(inf) {
       filas.push(`<button class="ls-btn" onclick="lsMarcar(${p},'salgo',this)"${abierto ? ' disabled' : ''}>🪑 Salgo a Ley Silla ${p} · planeada ${escH_(plan.split(' a ')[0])}</button>`);
     }
   });
+  if (!botones && [[1, inf.ls1], [2, inf.ls2]].some(([p, plan]) => plan && !(_ls.mias[p] && _ls.mias[p].regreso)))
+    filas.push('<div class="ls-nota">🪑 Ley Silla: escanea el QR del checador para marcarla.</div>');
   if (_ls.error) filas.push(`<div class="ls-err">${escH_(_ls.error)}</div>`);
   return `<div class="ls-box">${filas.join('')}</div>`;
+}
+/* Ley Silla con el QR del checador (11-dic-2026): se marca en el mismo reloj,
+   así que sus botones solo salen con un escaneo vigente, como las checadas. */
+function lsBloqueQr_(inf) {
+  return lsBloque_(inf, !!qrListo_());
 }
 
 async function lsMarcar(periodo, accion, btn) {
   if (btn) btn.disabled = true;
   _ls.error = '';
   try {
-    const { data, error } = await _sb.rpc('ley_silla_marcar', {
-      p_store: _tienda.store_id, p_token: tokenTienda_(), p_empno: String(_empno).trim(),
+    const q = qrPendiente_();
+    if (!q) { _ls.error = 'Tu escaneo ya venció: vuelve a escanear el QR del checador.'; if (_pintado) renderMovil(_pintado.dias, _pintado.comidas, _pintado.domingo); return; }
+    const { data, error } = await _sb.rpc('ley_silla_marcar_qr', {
+      p_store: _tienda.store_id, p_token: tokenTienda_(), p_codigo: q.c,
       p_periodo: periodo, p_accion: accion });
     if (error) throw error;
+    if (data && /^qr_/.test(data.error || '')) qrConsumir_();
     if (!data || data.ok !== true) {
-      _ls.error = LS_ERRORES[data && data.error] || ('No se registró (' + ((data && data.error) || 'sin respuesta') + ').');
+      const msg = LS_ERRORES[data && data.error] || ('No se registró (' + ((data && data.error) || 'sin respuesta') + ').');
       // Lo que diga el servidor manda: se relee para que la tarjeta cuadre.
+      // El mensaje va DESPUÉS de releer: cargarLsMias_ lo limpia al leer bien.
       await cargarLsMias_();
+      _ls.error = msg;
+      if (_pintado) renderMovil(_pintado.dias, _pintado.comidas, _pintado.domingo);
       return;
     }
     _ls.mias[periodo] = { periodo, salida: data.salida, regreso: data.regreso, por: 'asesor' };
+    qrConsumir_();   // un escaneo, una marca
   } catch (e) {
     // Nunca una marca que solo existe en la pantalla (igual que las tareas).
     _ls.error = 'No se registró: revisa tu señal e inténtalo otra vez.';
@@ -1431,6 +1496,489 @@ async function hojaLeySilla_(wb, dom) {
                    s.c + ' ' + s.t, m ? (m.por === 'gerencia' ? 'Gerencia' : 'Asesor') : '']);
       });
     });
+  }
+}
+
+/* ── Checadas · 11-dic-2026 ─────────────────────────────────────────────────
+   Cuatro momentos del día —llegué, salgo a comer, regresé, me voy— desde la
+   tarjeta de HOY. Regla de gerencia: «las checadas no se corrigen, son a la
+   hora que las registran y listo». Por eso la hora la pone el servidor, el
+   número sale de la sesión del PIN (supabase_checadas.sql) y NO hay captura a
+   mano: lo que falta, falta. Como un dedazo no tiene vuelta, cada botón pide un
+   segundo toque. Se compara contra el horario PUBLICADO de la semana en curso. */
+const CH_TOLERANCIA = 10;   // min · propuesta del 11-dic-2026, por confirmar con gerencia
+const CH_TIPOS = {
+  entrada:        { boton: '🟢 Entrada a tienda', hecho: 'Entrada a tienda' },
+  sale_comida:    { boton: '🍽 Salgo a comer',    hecho: 'Salida a comer' },
+  regresa_comida: { boton: '✅ Regresé de comer', hecho: 'Regreso de comer' },
+  salida:         { boton: '🚪 Salida de tienda', hecho: 'Salida de tienda' },
+};
+const CH_ERRORES = {
+  sin_sesion:        'Tu sesión venció: vuelve a entrar con tu PIN e inténtalo otra vez.',
+  ya_checado:        'Eso ya lo checaste hoy.',
+  falta_entrada:     'Primero checa tu entrada a tienda.',
+  falta_salir_comer: 'No habías checado tu salida a comer.',
+  ya_salio:          'Ya checaste tu salida de tienda de hoy.',
+  qr_invalido:       'Ese QR no es el del checador. Escanea el que está pegado bajo el reloj.',
+  qr_retirado:       'Ese QR ya se cambió y no sirve. Escanea el que está pegado bajo el reloj.',
+};
+/* El escaneo: vale 10 min y UNA checada (o una marca de Ley Silla). Así no se
+   escanea en la mañana para checar todo el día desde donde sea. */
+const CH_QR_KEY = 'hes1217_qr', CH_QR_MIN = 10;
+function qrPendiente_() {
+  try {
+    const q = JSON.parse(localStorage.getItem(CH_QR_KEY) || 'null');
+    if (q && q.c && Date.now() - q.t < CH_QR_MIN * 60000) return q;
+  } catch (e) {}   // ilegible: como si no hubiera escaneo (se vuelve a escanear)
+  return null;
+}
+function qrConsumir_() {
+  try { localStorage.removeItem(CH_QR_KEY); } catch (e) {}   // sin almacenamiento no había escaneo guardado que gastar
+  _ch.qrRevisado = null; _ch.qrVigente = null;
+}
+/* Antes de pintar botones se le pregunta al servidor si el QR sigue vigente:
+   con una foto de uno viejo, mejor decirlo antes de que toque nada. */
+async function qrRevisar_(q) {
+  if (_ch.qrRevisando) return;
+  _ch.qrRevisando = true;
+  _ch.qrError = '';   // escaneo nuevo: el aviso del anterior ya no aplica
+  try {
+    const { data, error } = await _sb.rpc('checador_qr_valido', { p_store: _tienda.store_id, p_token: tokenTienda_(), p_codigo: q.c });
+    if (error) throw error;
+    if (!data || data.ok !== true) throw new Error(CH_ERRORES[data && data.error] || (data && data.error) || 'sin respuesta');
+    _ch.qrVigente = data.vigente === true;
+    /* El aviso va en su propio campo: leer las checadas limpia `error`, y esa
+       lectura puede llegar DESPUÉS de esta respuesta (la Ley Silla también
+       pregunta por el QR) y borraría el aviso. */
+    if (!_ch.qrVigente) {
+      qrConsumir_();
+      _ch.qrError = data.retirado ? CH_ERRORES.qr_retirado : CH_ERRORES.qr_invalido;
+    }
+  } catch (e) {
+    _ch.qrVigente = null;
+    _ch.qrError = 'No se pudo revisar el QR (' + ((e && e.message) || e) + ').';
+  }
+  _ch.qrRevisado = q.c;
+  _ch.qrRevisando = false;
+  repintarCh_();
+}
+// ¿Hay un escaneo vigente y revisado? Devuelve el código o null (y lo pide revisar).
+function qrListo_() {
+  const q = qrPendiente_();
+  if (!q) return null;
+  if (_ch.qrRevisado !== q.c) { qrRevisar_(q); return null; }
+  return _ch.qrVigente ? q.c : null;
+}
+function notaQr_() {
+  const q = qrPendiente_();
+  if (q && _ch.qrRevisado !== q.c) return '<div class="ls-nota">Revisando el QR…</div>';
+  if (q && _ch.qrVigente) {
+    const quedan = Math.max(1, Math.ceil((q.t + CH_QR_MIN * 60000 - Date.now()) / 60000));
+    return `<div class="ls-nota">📷 QR escaneado · registra en los próximos ${quedan} min.</div>`;
+  }
+  return '<div class="ch-qr-nota">📷 Para registrar, escanea con la cámara de tu teléfono el QR pegado bajo el reloj checador.</div>';
+}
+const _ch = { cargado: false, cargando: false, fecha: '', mias: {}, error: '', armado: null, enviando: false,
+              equipo: null, rechazos: [], equipoHora: 0, equipoError: '',
+              qrRevisado: null, qrVigente: null, qrRevisando: false, qrError: '' };
+
+// Quien entra con su PIN en la 1217: el asesor (`_empno`) o gerencia (`_empnoPin`).
+// Por correo no hay número ni sesión personal: no checa.
+function checadaPosible_() {
+  return !!(_tienda && _tienda.store_id === AVISOS_TIENDA && (_empno || _empnoPin) && tokenTienda_());
+}
+function minDelDia_(iso) { const f = new Date(iso); return f.getHours() * 60 + f.getMinutes(); }
+function hmAMin_(hm) { const [h, m] = String(hm).split(':').map(Number); return h * 60 + m; }
+
+/* Lo planeado de un día: entrada y salida, de la etiqueta del turno
+   («APERTURA 11:00–20:00»), igual que el aviso de entrada; la comida, de
+   calcularComidas («Com. 14:00 a 15:00»). Sin horas (descanso, vacaciones,
+   permiso) → null: ese día no se checa. */
+function planCh_(inf, comida) {
+  const h = String((inf && inf.label) || '').match(/\d{1,2}:\d{2}/g);
+  if (!h || h.length < 2) return null;
+  const c = String(comida || '').match(/\d{1,2}:\d{2}/g) || [];
+  const p5 = x => x.padStart(5, '0');
+  return { entrada: p5(h[0]), salida: p5(h[1]),
+           comida: c[0] ? p5(c[0]) : '', comidaFin: c[1] ? p5(c[1]) : '' };
+}
+// Lo planeado HOY para `persona`, del horario PUBLICADO (nunca de un borrador).
+function planChHoy_(persona) {
+  const h = hoyEnHorario_();
+  if (!h || !persona || !h.dias[h.d] || !h.dias[h.d][persona]) return null;
+  const com = calcularComidas(h.dias, h.cierre)[h.d][persona];
+  return planCh_(infoTurno(persona, h.dias[h.d][persona], h.d, h.cierre), com);
+}
+
+/* Semáforo de un día. `m` = { entrada: iso, sale_comida: iso, … }. `fechaISO`
+   decide qué es «ya pasó», como en semaforoLs_: un día anterior se mira
+   completo; uno futuro, todo pendiente. */
+function evaluarCh_(plan, m, fechaISO, ahora = new Date()) {
+  const hoy = fechaLocal_(ahora);
+  const now = fechaISO < hoy ? 24 * 60 : fechaISO > hoy ? -1 : ahora.getHours() * 60 + ahora.getMinutes();
+  const T = CH_TOLERANCIA, mot = [];
+  m = m || {};
+  let peor = 0;   // 0 bien · 1 pendiente / en curso · 2 amarillo · 3 rojo
+  const sube = (n, t) => { peor = Math.max(peor, n); if (t) mot.push(t); };
+  const E = hmAMin_(plan.entrada), S = hmAMin_(plan.salida);
+
+  if (!m.entrada) {
+    if (now > E + T) sube(3, 'no checó entrada'); else sube(1, '');
+  } else {
+    const tarde = minDelDia_(m.entrada) - E;
+    if (tarde > T) sube(2, `llegó ${tarde} min tarde`);
+  }
+  if (plan.comida && m.entrada) {
+    const C = hmAMin_(plan.comida), CF = plan.comidaFin ? hmAMin_(plan.comidaFin) : C + 60;
+    const dur = CF - C;
+    if (m.sale_comida && m.regresa_comida) {
+      const real = minutos_(m.sale_comida, m.regresa_comida);
+      if (real > dur + T) sube(2, `comida de ${real} min`);
+    } else if (m.sale_comida) {
+      if (m.salida || now >= 24 * 60) sube(2, 'no checó regreso de comida');
+      else {
+        const va = Math.max(0, Math.round((ahora - new Date(m.sale_comida)) / 60000));
+        sube(va > dur + T ? 2 : 1, `en comida (${va} min)`);
+      }
+    } else if (m.salida || now > CF + T) {
+      sube(2, 'no checó comida');
+    }
+  }
+  if (m.salida) {
+    const antes = S - minDelDia_(m.salida);
+    if (antes > T) sube(2, `salió ${antes} min antes`);
+  } else if (m.entrada && now > S + 60) {
+    sube(3, 'no checó salida');
+  }
+  const c = peor === 3 ? '🔴' : peor === 2 ? '🟡' : peor === 1 ? (mot.length ? '⏳' : '⚪') : '🟢';
+  return { c, t: mot.join(' · ') || (peor === 1 ? 'Pendiente' : 'Bien') };
+}
+
+function textoCh_(plan, m) {
+  m = m || {};
+  const h = x => (x ? hhmm_(x) : '—');
+  let s = `Entrada ${plan.entrada} → ${h(m.entrada)}`;
+  if (plan.comida) s += ` · Comida ${plan.comida} → ${h(m.sale_comida)}–${h(m.regresa_comida)}`
+    + (m.sale_comida && m.regresa_comida ? ` (${minutos_(m.sale_comida, m.regresa_comida)} min)` : '');
+  return s + ` · Salida ${plan.salida} → ${h(m.salida)}`;
+}
+
+async function cargarChMias_() {
+  if (!checadaPosible_() || _ch.cargando) return;
+  _ch.cargando = true;
+  const fecha = fechaLocal_(new Date());
+  try {
+    const { data, error } = await _sb.rpc('checadas_mias', { p_store: _tienda.store_id, p_token: tokenTienda_() });
+    if (error) throw error;
+    if (!data || data.ok !== true) throw new Error(CH_ERRORES[data && data.error] || (data && data.error) || 'sin respuesta');
+    _ch.mias = {};
+    (data.checadas || []).forEach(x => { _ch.mias[x.tipo] = x.hora; });
+    _ch.error = '';
+  } catch (e) {
+    /* Sin poder leer NO se pintan botones: «Entrada a tienda» sobre una entrada ya
+       checada solo daría un error, y peor, haría creer que no se checó. */
+    _ch.mias = {};
+    _ch.error = 'No se pudieron leer tus checadas de hoy (' + ((e && e.message) || e) + ').';
+  }
+  _ch.fecha = fecha;
+  _ch.cargado = true;
+  _ch.cargando = false;
+  repintarCh_();
+}
+function repintarCh_() {
+  if (_pintado) renderMovil(_pintado.dias, _pintado.comidas, _pintado.domingo);
+}
+
+// El bloque de botones de HOY. `persona` es la clave del planeador de quien entró.
+function chBloque_(persona) {
+  const plan = planChHoy_(persona);
+  if (!plan) return '';
+  // Pantalla abierta de un día para otro: se relee y se empieza de cero.
+  if (_ch.cargado && _ch.fecha !== fechaLocal_(new Date())) { _ch.cargado = false; cargarChMias_(); }
+  if (!_ch.cargado) {
+    cargarChMias_();
+    return '<div class="ls-box ch-box"><div class="ls-nota">Cargando tus checadas…</div></div>';
+  }
+  const tit = '<div class="ch-tit">🕘 Checadas de hoy</div>';
+  if (_ch.error && /leer/.test(_ch.error))
+    return `<div class="ls-box ch-box">${tit}<div class="ls-err">${escH_(_ch.error)}</div>
+      <button class="ls-btn" onclick="_ch.cargado=false;cargarChMias_()">↻ Intentar otra vez</button></div>`;
+  const m = _ch.mias, filas = [tit];
+  const hechas = Object.keys(CH_TIPOS).filter(k => m[k]).map(k => `${CH_TIPOS[k].hecho} ${hhmm_(m[k])}`);
+  if (hechas.length) filas.push(`<div class="ls-hecho">✓ ${hechas.join(' · ')}</div>`);
+
+  const botones = [];
+  const qr = m.salida ? null : qrListo_();
+  if (!qr) {
+    if (!m.salida) filas.push(notaQr_());
+    if (!m.salida && _ch.qrError) filas.push(`<div class="ls-err">${escH_(_ch.qrError)}</div>`);
+  } else if (!m.entrada) botones.push(['entrada', `entras ${plan.entrada}`]);
+  else if (!m.salida) {
+    if (plan.comida && !m.sale_comida) botones.push(['sale_comida', `planeada ${plan.comida}`]);
+    if (m.sale_comida && !m.regresa_comida) botones.push(['regresa_comida', `saliste ${hhmm_(m.sale_comida)}`]);
+    botones.push(['salida', `sales ${plan.salida}`]);
+  }
+  botones.forEach(([tipo, nota]) => {
+    const armado = _ch.armado === tipo;
+    filas.push(`<button class="ls-btn ch-btn${armado ? ' armado' : ''}${tipo === 'salida' ? ' ch-sale' : ''}" data-ch="${tipo}"
+      onclick="chTocar('${tipo}')"${_ch.enviando ? ' disabled' : ''}>${armado
+        ? `Toca otra vez para confirmar: ${CH_TIPOS[tipo].boton}`
+        : `${CH_TIPOS[tipo].boton} <span class="ls-cuenta">· ${escH_(nota)}</span>`}</button>`);
+  });
+  if (m.salida) filas.push('<div class="ls-nota">Día cerrado. Las checadas no se corrigen.</div>');
+  else if (qr) {
+    filas.push(notaQr_());
+    filas.push('<div class="ls-nota">Se registra la hora en que tocas. No se corrige.</div>');
+  }
+  if (_ch.error) filas.push(`<div class="ls-err">${escH_(_ch.error)}</div>`);
+  return `<div class="ls-box ch-box">${filas.join('')}</div>`;
+}
+
+// Primer toque: arma el botón 5 s. Segundo toque sobre el MISMO botón: checa.
+function chTocar(tipo) {
+  if (_ch.enviando) return;
+  clearTimeout(chTocar._t);
+  if (_ch.armado !== tipo) {
+    _ch.armado = tipo;
+    chTocar._t = setTimeout(() => { _ch.armado = null; repintarCh_(); }, 5000);
+    repintarCh_();
+    return;
+  }
+  _ch.armado = null;
+  chMarcar_(tipo);
+}
+
+async function chMarcar_(tipo) {
+  _ch.enviando = true;
+  _ch.error = '';
+  repintarCh_();
+  try {
+    const q = qrPendiente_();
+    if (!q) { _ch.enviando = false; _ch.error = 'Tu escaneo ya venció: vuelve a escanear el QR del checador.'; repintarCh_(); return; }
+    const { data, error } = await _sb.rpc('checada_marcar', { p_store: _tienda.store_id, p_token: tokenTienda_(), p_tipo: tipo, p_codigo: q.c });
+    if (error) throw error;
+    if (!data || data.ok !== true) {
+      const esQr = !!(data && /^qr_/.test(data.error || ''));
+      if (esQr) { qrConsumir_(); _ch.qrError = CH_ERRORES[data.error]; }
+      // El de QR ya va en qrError: aquí no se repite.
+      const msg = esQr ? '' : (CH_ERRORES[data && data.error] || ('No se registró (' + ((data && data.error) || 'sin respuesta') + ').'));
+      _ch.enviando = false;
+      // Lo que diga el servidor manda: se relee para que la tarjeta cuadre.
+      await cargarChMias_();
+      _ch.error = msg;
+      repintarCh_();
+      return;
+    }
+    _ch.mias[tipo] = data.hora;
+    qrConsumir_();   // un escaneo, una checada
+  } catch (e) {
+    // Nunca una checada que solo existe en la pantalla.
+    _ch.error = 'No se registró: revisa tu señal e inténtalo otra vez.';
+  }
+  _ch.enviando = false;
+  repintarCh_();
+}
+
+/* Panel de gerencia: quien tiene turno HOY (gerentes incluidos), plan contra
+   checadas. Solo lectura: aquí no se corrige nada. */
+async function renderPanelCh_(forzar) {
+  renderPanelQr_();
+  const cont = document.getElementById('panel-ch');
+  if (!cont) return;
+  const h = avisosSincronizables_() ? hoyEnHorario_() : null;
+  const quienes = h ? PERSONAS.filter(p => !EQUIPO[p].vacante && planChHoy_(p)) : [];
+  if (!quienes.length) { cont.style.display = 'none'; return; }
+
+  if (forzar || !_ch.equipo || Date.now() - _ch.equipoHora > 30000) {
+    try {
+      const { data, error } = await _sb.rpc('checadas_equipo', {
+        p_store: _tienda.store_id, p_token: tokenTienda_(), p_desde: h.fecha, p_hasta: h.fecha });
+      if (error) throw error;
+      if (!data || data.ok !== true) throw new Error((data && data.error) || 'sin respuesta');
+      _ch.equipo = data.checadas || [];
+      _ch.rechazos = data.rechazos || [];
+      _ch.equipoError = '';
+    } catch (e) {
+      _ch.equipo = _ch.equipo || [];
+      _ch.equipoError = (e && e.message) || String(e);
+    }
+    _ch.equipoHora = Date.now();
+  }
+  let html = `<div class="tar-panel"><div class="tar-head">🕘 Checadas de hoy
+    <small>Plan publicado contra la hora en que checó cada quien · tolerancia ${CH_TOLERANCIA} min · no se corrigen</small></div>`;
+  if (_ch.equipoError) html += `<div class="tar-nota">⚠ No se pudieron leer las checadas: ${escH_(_ch.equipoError)}</div>`;
+  quienes.forEach(p => {
+    const emp = String(EQUIPO[p].emp || '').trim();
+    const plan = planChHoy_(p);
+    html += `<div class="ls-fila"><div class="ls-nom">${escH_(EQUIPO[p].nombre)}</div>`;
+    if (!emp) { html += `<div class="ls-per">Sin número de empleado en Admin → Equipo: no puede checar.</div></div>`; return; }
+    const m = chMarcasDe_(_ch.equipo, h.fecha, emp);
+    const s = evaluarCh_(plan, m, h.fecha);
+    html += `<div class="ls-per"><span>${s.c}</span><span class="ls-txt">${escH_(textoCh_(plan, m))}<br><b>${escH_(s.t)}</b></span></div></div>`;
+  });
+  if (_ch.rechazos.length) {
+    html += `<div class="tar-nota">⚠ <strong>Intentos con un QR que ya se cambió</strong> (alguien tiene una foto del QR viejo):<br>`
+      + _ch.rechazos.map(x => escH_(`${nombreDeEmp_(x.empno)} · ${queCh_(x.que)} · ${hhmm_(x.hora)} · QR v${x.qr}`)).join('<br>') + '</div>';
+  }
+  cont.innerHTML = html + '</div>';
+  cont.style.display = '';
+}
+// nombreDeEmp_ ya existe (encargos): se reusa la misma.
+function queCh_(que) {
+  if (CH_TIPOS[que]) return CH_TIPOS[que].hecho;
+  const m = /^ley_silla_(\d)_(salgo|regreso)$/.exec(que || '');
+  return m ? `Ley Silla ${m[1]} · ${m[2] === 'salgo' ? 'salida' : 'regreso'}` : String(que || '');
+}
+
+/* ── QR del checador (gerencia) ──
+   Generar uno nuevo retira el pegado EN ESE MOMENTO. El código se ve una sola
+   vez, en la hoja para imprimir; el servidor solo guarda su huella. */
+const _qr = { info: null, infoHora: 0, error: '', armado: false };
+async function renderPanelQr_(forzar) {
+  const cont = document.getElementById('panel-qr');
+  if (!cont) return;
+  if (!avisosSincronizables_()) { cont.style.display = 'none'; return; }
+  if (forzar || !_qr.info || Date.now() - _qr.infoHora > 5 * 60000) {
+    _qr.infoHora = Date.now();
+    try {
+      const { data, error } = await _sb.rpc('checador_qr_info', { p_store: _tienda.store_id, p_token: tokenTienda_() });
+      if (error) throw error;
+      if (!data || data.ok !== true) throw new Error((data && data.error) || 'sin respuesta');
+      _qr.info = data;
+      _qr.error = '';
+    } catch (e) {
+      _qr.error = (e && e.message) || String(e);
+    }
+  }
+  const i = _qr.info;
+  const vig = i && i.version
+    ? `Vigente: <b>QR v${i.version}</b> · desde ${escH_(new Date(i.creado).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}`
+    : 'Todavía no hay QR: genera uno, imprímelo y pégalo bajo el reloj checador.';
+  cont.innerHTML = `<div class="tar-panel"><div class="tar-head">🔳 QR del checador
+      <small>Va pegado bajo el reloj checador. Un QR impreso se puede fotografiar: cámbialo seguido.</small></div>
+    <div class="qr-acc"><div class="ls-nota">${vig}</div>
+      ${_qr.error ? `<div class="ls-err">${escH_(_qr.error)}</div>` : ''}
+      <button class="ls-btn${_qr.armado ? ' armado' : ''}" onclick="qrGenerarTocar()">${_qr.armado
+        ? 'Toca otra vez: el QR pegado dejará de servir'
+        : (i && i.version ? '🔄 Generar QR nuevo' : '🔳 Generar QR')}</button></div></div>`;
+  cont.style.display = '';
+}
+function qrGenerarTocar() {
+  clearTimeout(qrGenerarTocar._t);
+  // Si todavía no hay ninguno pegado, no hay nada que se pueda romper: un toque.
+  if (!_qr.armado && _qr.info && _qr.info.version) {
+    _qr.armado = true;
+    qrGenerarTocar._t = setTimeout(() => { _qr.armado = false; renderPanelQr_(); }, 5000);
+    renderPanelQr_();
+    return;
+  }
+  _qr.armado = false;
+  qrGenerar_();
+}
+function cargarQrLib_() {
+  if (window.qrcode) return Promise.resolve();
+  return new Promise((ok, mal) => {
+    const s = document.createElement('script');
+    s.src = 'qrcode.js';   // copia local (MIT), nunca de un CDN
+    s.onload = () => ok(); s.onerror = () => mal(new Error('no cargó el generador de QR'));
+    document.head.appendChild(s);
+  });
+}
+async function qrGenerar_() {
+  _qr.error = '';
+  try {
+    await cargarQrLib_();
+    const { data, error } = await _sb.rpc('checador_qr_generar', { p_store: _tienda.store_id, p_token: tokenTienda_() });
+    if (error) throw error;
+    if (!data || data.ok !== true) throw new Error((data && data.error) || 'sin respuesta');
+    mostrarHojaQr_(data.codigo, data.version);
+  } catch (e) {
+    _qr.error = 'No se generó el QR: ' + ((e && e.message) || e);
+  }
+  renderPanelQr_(true);
+}
+function urlQr_(codigo) {
+  // La misma carpeta de esta página (en el tablero publicado: …/tablero-hes1217/horarios.html).
+  return location.origin + location.pathname.replace(/[^/]*$/, '') + 'horarios.html#qr=' + codigo;
+}
+function mostrarHojaQr_(codigo, version) {
+  const q = window.qrcode(0, 'M');
+  q.addData(urlQr_(codigo));
+  q.make();
+  let h = document.getElementById('qr-hoja');
+  if (!h) { h = document.createElement('div'); h.id = 'qr-hoja'; document.body.appendChild(h); }
+  h.innerHTML = `<img class="qr-logo" src="logo_odemas.png" alt="Odemás">
+    <h2>Checador · HES ${escH_(_tienda.store_id)}</h2>
+    <div class="qr-svg">${q.createSvgTag(8, 4)}</div>
+    <ol><li>Checa en el reloj.</li><li>Escanea este QR con la cámara de tu teléfono.</li>
+      <li>Registra en tu horario (entrada, comida, Ley Silla, salida).</li></ol>
+    <div class="qr-pie">QR v${version} · generado ${escH_(new Date().toLocaleString('es-MX'))} · el anterior ya no sirve</div>
+    <div class="qr-botones"><button onclick="imprimirQr_()">🖨 Imprimir</button>
+      <button class="gris" onclick="cerrarHojaQr_()">Cerrar</button></div>`;
+  h.style.display = '';
+}
+function imprimirQr_() {
+  document.body.classList.add('imprimiendo-qr');
+  window.print();
+  document.body.classList.remove('imprimiendo-qr');
+}
+// Al cerrar, el código desaparece de la pantalla: ya no se puede volver a ver.
+function cerrarHojaQr_() {
+  const h = document.getElementById('qr-hoja');
+  if (h) h.remove();
+}
+function chMarcasDe_(lista, fecha, emp) {
+  const m = {};
+  (lista || []).forEach(x => { if (x.fecha === fecha && String(x.empno).trim() === emp) m[x.tipo] = x.hora; });
+  return m;
+}
+setInterval(() => {
+  const cont = document.getElementById('panel-ch');
+  if (document.visibilityState === 'visible' && cont && cont.style.display !== 'none') renderPanelCh_(true);
+}, 60000);
+
+/* Para el Excel: hoja «Checadas» con plan y real de la semana. Si no se pueden
+   leer, el Excel sale igual y la hoja lo dice. */
+async function hojaChecadas_(wb, dom) {
+  if (!avisosSincronizables_() || !_diasActuales) return;
+  const fin = new Date(dom); fin.setDate(fin.getDate() + 6);
+  const ws = wb.addWorksheet('Checadas');
+  ws.columns = [{ width: 12 }, { width: 11 }, { width: 24 }, { width: 10 }, { width: 10 }, { width: 10 },
+                { width: 10 }, { width: 9 }, { width: 10 }, { width: 10 }, { width: 40 }];
+  ws.addRow(['Fecha', 'Día', 'Nombre', 'Entrada plan', 'Entrada a tienda', 'Sale a comer', 'Regresó', 'Min comida',
+             'Salida plan', 'Salida de tienda', 'Estado']).font = { bold: true };
+  let lista = [];
+  try {
+    const { data, error } = await _sb.rpc('checadas_equipo', {
+      p_store: _tienda.store_id, p_token: tokenTienda_(), p_desde: fechaLocal_(dom), p_hasta: fechaLocal_(fin) });
+    if (error) throw error;
+    if (!data || data.ok !== true) throw new Error((data && data.error) || 'sin respuesta');
+    lista = data.checadas || [];
+    var rechazos = data.rechazos || [];
+  } catch (e) {
+    ws.addRow(['⚠ No se pudieron leer las checadas: ' + ((e && e.message) || e)]);
+    return;
+  }
+  const comidas = calcularComidas(_diasActuales);
+  const h = x => (x ? hhmm_(x) : '');
+  for (let d = 0; d < 7; d++) {
+    const f = new Date(dom); f.setDate(f.getDate() + d);
+    const iso = fechaLocal_(f);
+    PERSONAS.forEach(p => {
+      if (EQUIPO[p].vacante || !_diasActuales[d][p]) return;
+      const plan = planCh_(infoTurno(p, _diasActuales[d][p], d), comidas[d][p]);
+      if (!plan) return;
+      const m = chMarcasDe_(lista, iso, String(EQUIPO[p].emp || '').trim());
+      const s = evaluarCh_(plan, m, iso);
+      ws.addRow([iso, DIAS_NOMBRES[d], EQUIPO[p].nombre, plan.entrada, h(m.entrada), h(m.sale_comida),
+                 h(m.regresa_comida), m.sale_comida && m.regresa_comida ? minutos_(m.sale_comida, m.regresa_comida) : '',
+                 plan.salida, h(m.salida), s.c + ' ' + s.t]);
+    });
+  }
+  if (rechazos.length) {
+    ws.addRow([]);
+    ws.addRow(['Intentos con un QR que ya se cambió']).font = { bold: true };
+    rechazos.forEach(x => ws.addRow([x.fecha, '', nombreDeEmp_(x.empno), queCh_(x.que), hhmm_(x.hora), 'QR v' + x.qr]));
   }
 }
 
@@ -3771,12 +4319,15 @@ function mvDias(persona, dias, comidas, domingo, hoyISO) {
     encargosDe_(persona, d).forEach(e =>
       extras.push(`<span>📌 ${escH_(e.texto)}${e.hecha ? ' ✓' : ''}</span>`));
     // Los botones de Ley Silla: solo en la tarjeta PROPIA y solo HOY.
-    const ls = (esHoy && persona === quienSoy() && leySillaPosible_() && (inf.ls1 || inf.ls2)) ? lsBloque_(inf) : '';
+    const ls = (esHoy && persona === quienSoy() && leySillaPosible_() && (inf.ls1 || inf.ls2)) ? lsBloqueQr_(inf) : '';
+    // Las checadas: igual, solo la tarjeta PROPIA y solo HOY (11-dic-2026).
+    const ch = (esHoy && persona === quienSoy() && checadaPosible_()) ? chBloque_(persona) : '';
     out += `<div class="mv-dia${esHoy ? ' mv-hoy' : ''}">
       <div class="mv-fecha">${DIAS_CORTOS[d]}<b>${String(f.getDate()).padStart(2,'0')}</b></div>
       <div>
         <div class="mv-turno ${inf.cls || ''}${puedeTocar_(persona) ? ' editable' : ''}"${puedeTocar_(persona) ? ` onclick="abrirCambioDia('${persona}',${d})"` : ''}>${inf.label || '—'}${marcaCambio_(persona, d)}</div>
         ${extras.length ? `<div class="mv-extra">${extras.join('')}</div>` : ''}
+        ${ch}
         ${ls}
       </div>
     </div>`;
@@ -3996,7 +4547,10 @@ function renderMovil(dias, comidas, domingo) {
   if (cp) {
     const g = !yo ? yoCalendario_() : null;
     const b = g ? calBloque_(g, dias, comidas, domingo) : '';
-    cp.innerHTML = b ? `<div class="mv-card cal-propio">${b}</div>` : '';
+    // Sus checadas de hoy, del horario publicado (no de la semana que esté viendo).
+    const c = g && checadaPosible_() ? chBloque_(g) : '';
+    cp.innerHTML = (c ? `<div class="mv-card cal-propio">${c}</div>` : '')
+                 + (b ? `<div class="mv-card cal-propio">${b}</div>` : '');
   }
 }
 
@@ -4226,6 +4780,7 @@ function renderSemana() {
        aquí se esconden la tabla y el pie. */
     _reparto = []; _tareasCtx = null; renderTareas();
     renderPanelLs_();   // el de HOY no depende de la semana que se esté viendo
+    renderPanelCh_();
     const fi = new Date(_domingo); fi.setDate(fi.getDate() + 1);
     const ff = new Date(_domingo); ff.setDate(ff.getDate() + 6);
     document.getElementById('badge-semana').textContent =
@@ -4240,6 +4795,7 @@ function renderSemana() {
   const comidas = calcularComidas(dias);
   renderTabla(_semana, _domingo, dias, comidas);
   renderPanelLs_();
+  renderPanelCh_();
 }
 
 /* Guarda `dias` como el horario publicado de la semana `_semana`: el Sáb/Dom
@@ -4461,6 +5017,8 @@ async function exportarExcel() {
 
   // Hoja aparte con la Ley Silla real (la oficial queda tal cual).
   await hojaLeySilla_(wb, dom);
+  // Y otra con las checadas (11-dic-2026).
+  await hojaChecadas_(wb, dom);
 
   // Descargar
   const buf  = await wb.xlsx.writeBuffer();

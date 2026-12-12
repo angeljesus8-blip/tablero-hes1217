@@ -1227,6 +1227,8 @@ NO_SON_NOMBRES = (
     # nombres de producto ya traducidos a lenguaje de cliente (nombres.js):
     # escritos en Título, tres palabras parecen un nombre de pila y apellidos
     'huawei watch kids',
+    # bloques del formato GIF en qrcode.js (librería MIT del QR del checador, 11-dic-2026)
+    'global color map', 'local color map',
 )
 
 # Un nombre nunca lleva una de éstas. Sirven para separar un nombre de una
@@ -1534,6 +1536,7 @@ SESION_NO_SE_PRUEBA = {
     'venta_eliminar': 'sin una venta real no se distingue «sin permiso» de «0 borradas»; la cubre pruebas/sql_quien_por_sesion.mjs',
     'horario_config_guardar': 'si el permiso fallara ESCRIBIRÍA de verdad; misma puerta (es_gerencia_) que horario_config_leer, que sí se prueba',
     'tarea_hecha_gerencia': 'si el permiso fallara ESCRIBIRÍA de verdad; misma puerta (es_gerencia_) que tareas_hechas_gerencia_lista, que sí se prueba',
+    'checador_qr_generar': 'si el permiso fallara RETIRARÍA el QR pegado en la tienda; misma puerta (es_gerencia_) que checador_qr_info y checadas_equipo, que sí se prueban',
 }
 
 def r_auditoria_sesion():
@@ -2090,7 +2093,8 @@ def r_pruebas():
                'equipo_bajas.js', 'horario_publicado.js', 'recarga_en_su_sitio.js',
                'cea_precio_lista.js', 'cea_varias_vigencias.js', 'cea_revision.js', 'cea_muestras_verdes.js', 'cea_varias_promos.js', 'captura_fecha.js', 'eol_cache.js',
                'captura_promos_vacias.js', 'trf_solicitud.js', 'menu_arqueo.js', 'menu_ventas.js', 'login_pin.js', 'admin_pines.js', 'admin_equipo_sesion.js', 'horario_gerencia_pin.js',
-               'horario_cierre_dia.js', 'horario_calendario.js', 'captura_foto_serie.js')
+               'horario_cierre_dia.js', 'horario_calendario.js', 'captura_foto_serie.js',
+               'horario_checadas.js')
 
     # La lista de arriba es explícita a propósito —así falta un archivo y se
     # nota—, pero eso deja el hueco contrario: una prueba escrita y no añadida

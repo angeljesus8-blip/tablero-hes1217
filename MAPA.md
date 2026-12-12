@@ -3954,6 +3954,54 @@ arrancar()
   `HES-ANGELOPOLIS-1217/migrar_horarios.html`, **fuera de los repos** a propósito:
   es lo único que sigue hablando con el proyecto viejo. Se puede borrar después.
 
+### Checadas con el QR del checador *(11-dic-2026)*
+
+Bajo el **reloj checador de la empresa** (gerencia no tiene acceso a ese sistema)
+va un **QR impreso**. Se checa en el reloj, se escanea el QR con la cámara del
+teléfono y se registra aquí lo mismo: **🟢 Entrada a tienda · 🍽 Salgo a comer ·
+✅ Regresé de comer · 🚪 Salida de tienda**, y la **Ley Silla** de los asesores.
+Así gerencia ve a diario lo que el reloj sabe. Solo la 1217, solo con PIN.
+
+- **Regla de gerencia: «las checadas no se corrigen, son a la hora que las
+  registran y listo».** `supabase_checadas.sql`: tabla `checadas` (una fila por
+  persona, día y tipo, con `qr_version`) con disparadores que rechazan UPDATE,
+  DELETE y TRUNCATE para todos. Sin captura de gerencia ni bitácora: lo que falta,
+  falta. **No agregar un «capturar a mano» como el de Ley Silla.**
+- Hora = `now()` del servidor; número = el de la sesión (`sesion_empno_`). La
+  pantalla NO manda número. `checada_marcar(p_store, p_token, p_tipo, p_codigo)`
+  exige el QR vigente y el orden (la salida se permite con la comida abierta).
+- **El QR:** `checador_qr` guarda solo la huella (sha256) del código; uno vigente
+  por tienda. `checador_qr_generar` (gerencia) retira el pegado EN ESE MOMENTO y
+  devuelve el código UNA vez, para la hoja de impresión (logo Odemás, `qrcode.js`
+  local, MIT — nunca de un CDN). Lleva `…/horarios.html#qr=<código>`.
+- **El escaneo** (script al inicio del `<head>`): guarda `hes1217_qr` = {código,
+  hora} y borra el código de la dirección con `replaceState`. Vale **10 min y UNA
+  checada o marca** (`qrConsumir_`): no se escanea en la mañana para checar todo el
+  día. Antes de pintar botones se pregunta `checador_qr_valido`. Sin escaneo
+  vigente no hay botones (ni de Ley Silla). Si la sesión venció: entrar con el PIN
+  y abrir Horario; el escaneo sigue guardado. (El horario NO carga
+  continuidad.js: el código nunca llega a `hes_donde`.)
+- **QR retirado = posible foto vieja:** el intento queda en `checadas_rechazos`
+  (solo se agregan) y sale en el panel y en el Excel. Límite aceptado: un QR
+  impreso se puede fotografiar; contra eso, cambiarlo seguido.
+- **Ley Silla:** la pantalla marca con `ley_silla_marcar_qr` (valida el QR y llama
+  a la de siempre). `supabase_checadas_paso2.sql` le quita a anon la directa
+  `ley_silla_marcar` — pegarlo DESPUÉS de publicar. ⚠️ Repegar
+  `supabase_ley_silla.sql` le devuelve el GRANT: repegar el paso 2 después.
+  La captura de gerencia de Ley Silla sigue igual (otra regla, a propósito).
+- Un toque **arma** el botón 5 s; el segundo lo checa (`chTocar`).
+- Se compara contra el horario **publicado** (`planChHoy_`): entrada y salida de la
+  etiqueta del turno, comida de `calcularComidas`. `CH_TOLERANCIA` = 10 min
+  (propuesta, por confirmar). Semáforo en `evaluarCh_`.
+- Gerencia: `#panel-qr` (QR vigente + generar, dos toques si ya hay uno),
+  `#panel-ch` «🕘 Checadas de hoy» (solo lectura, con los intentos de QR viejo) y
+  hoja «Checadas» en el Excel (`hojaChecadas_`).
+- El aviso del QR va en `_ch.qrError`, no en `_ch.error`: leer las checadas limpia
+  `error` y esa lectura puede llegar después de revisar el QR (lo encontró la
+  prueba).
+- Pruebas: `pruebas/sql_checadas.mjs` (65, PGlite, a mano antes de pegar) y
+  `pruebas/horario_checadas.js` (en cada commit; 5 cebos atrapados). `dom.js` corre
+  los `setTimeout` en el acto: la prueba lo cambia para el botón armado.
 ---
 
 ## Los datos del equipo llevan meses publicados *(28-ago-2026)*
