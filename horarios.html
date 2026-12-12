@@ -244,6 +244,39 @@ body.solo-mi-horario .leyenda { display: none; }
 #panel-qr { display: none; }
 .ch-escanear { margin-top: 6px; }
 .ch-ir-equipo { margin-top: 8px; background: var(--azul); }
+/* Panel del equipo por casillas (12-dic-2026). Colores: los de estilo.css. */
+.chq-res { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 10px 12px; background: var(--fondo); }
+.chq-n { background: var(--superficie); border-radius: 10px; padding: 8px 4px; text-align: center; border-top: 3px solid var(--linea); }
+.chq-n b { display: block; font-size: 20px; font-weight: 800; line-height: 1.1; color: var(--tinta); }
+.chq-n b small { font-size: 12px; font-weight: 600; color: var(--tinta-3); }
+.chq-n span { font-size: 10.5px; color: var(--tinta-2); font-weight: 600; }
+.chq-n.k-ok { border-top-color: var(--ok); }   .chq-n.k-tarde { border-top-color: var(--atencion); }
+.chq-n.k-falta { border-top-color: var(--alerta); }   .chq-n.k-curso { border-top-color: var(--info); }
+.chq-lista { padding: 4px 10px 10px; }
+.chq-card { border: 1px solid var(--linea); border-left: 4px solid var(--tinta-3); border-radius: 10px;
+  padding: 10px; margin-top: 8px; background: var(--superficie); }
+.chq-card.k-ok { border-left-color: var(--ok); }   .chq-card.k-tarde { border-left-color: var(--atencion); }
+.chq-card.k-falta { border-left-color: var(--alerta); }   .chq-card.k-curso { border-left-color: var(--info); }
+.chq-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.chq-nom { font-size: 14px; font-weight: 800; color: var(--tinta); }
+.chq-turno { font-size: 11px; color: var(--tinta-2); margin-top: 1px; }
+.chq-pill { font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; text-align: right;
+  max-width: 58%; line-height: 1.3; background: var(--fondo); color: var(--tinta-2); }
+.chq-pill.k-ok { background: var(--ok-bg); color: var(--ok); }
+.chq-pill.k-tarde { background: var(--atencion-bg); color: var(--atencion); }
+.chq-pill.k-falta { background: var(--alerta-bg); color: var(--alerta); }
+.chq-pill.k-curso { background: var(--info-bg); color: var(--info); }
+.chq-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(68px, 1fr)); gap: 5px; margin-top: 9px; }
+.chq-c { border-radius: 8px; padding: 6px 4px; text-align: center; background: var(--fondo); border: 1px dashed var(--linea); }
+.chq-c b { display: block; font-size: 15px; font-weight: 800; color: var(--tinta-3); }
+.chq-l { display: block; font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; color: var(--tinta-2); }
+.chq-p { display: block; font-size: 9.5px; color: var(--tinta-2); margin-top: 1px; }
+.chq-d { display: block; font-size: 10px; font-weight: 700; margin-top: 1px; color: var(--tinta-2); }
+.chq-c.k-tarde .chq-d { color: var(--atencion); }
+.chq-c.k-ok { background: var(--ok-bg); border: 1px solid transparent; }   .chq-c.k-ok b { color: var(--ok); }
+.chq-c.k-tarde { background: var(--atencion-bg); border: 1px solid transparent; }   .chq-c.k-tarde b { color: var(--atencion); }
+.chq-c.k-falta { background: var(--alerta-bg); border: 1px solid transparent; }   .chq-c.k-falta b { color: var(--alerta); }
+.chq-c.k-curso { background: var(--info-bg); border: 1px solid transparent; }   .chq-c.k-curso b { color: var(--info); font-size: 13px; }
 #qr-lector { display: none; position: fixed; inset: 0; z-index: 9999; background: var(--superficie);
   flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; }
 #qr-lector video { width: min(92vw, 420px); max-height: 62vh; object-fit: contain; border-radius: 14px;
@@ -1828,6 +1861,63 @@ function textoCh_(plan, m) {
   return s + ` · Salida ${plan.salida} → ${h(m.salida)}`;
 }
 
+/* ── El panel del equipo, por casillas (12-dic-2026) ─────────────────────────
+   Ángel: «no me gustó, hazlo más estético y fácil de entender». Antes era una
+   línea de texto por persona. Ahora: cuatro casillas (Entrada · Sale a comer ·
+   Regresa · Salida) con la hora real grande, la planeada chica y su color.
+   (12-dic: «Sale a comer» → «Comida», cabe en un renglón; la diferencia va en `d`.)
+   Las reglas son LAS MISMAS de evaluarCh_ (misma tolerancia, mismos cortes):
+   aquí solo se reparten por casilla, para que el color de una casilla y la
+   etiqueta de la tarjeta no puedan contradecirse. */
+function casillasCh_(plan, m, fechaISO, ahora = new Date()) {
+  m = m || {};
+  const hoy = fechaLocal_(ahora);
+  const now = fechaISO < hoy ? 24 * 60 : fechaISO > hoy ? -1 : ahora.getHours() * 60 + ahora.getMinutes();
+  const T = CH_TOLERANCIA, E = hmAMin_(plan.entrada), S = hmAMin_(plan.salida);
+  const cas = [];
+  // Entrada
+  if (m.entrada) {
+    const tarde = minDelDia_(m.entrada) - E;
+    cas.push({ l: 'Entrada', v: hhmm_(m.entrada), p: `plan ${plan.entrada}`, d: tarde > T ? `+${tarde} min` : '', k: tarde > T ? 'tarde' : 'ok' });
+  } else cas.push({ l: 'Entrada', v: '—', p: `plan ${plan.entrada}`, k: now > E + T ? 'falta' : 'pend' });
+  // Comida
+  if (plan.comida) {
+    const C = hmAMin_(plan.comida), CF = plan.comidaFin ? hmAMin_(plan.comidaFin) : C + 60, dur = CF - C;
+    if (m.sale_comida) cas.push({ l: 'Comida', v: hhmm_(m.sale_comida), p: `plan ${plan.comida}`, k: 'ok' });
+    else cas.push({ l: 'Comida', v: '—', p: `plan ${plan.comida}`,
+                    k: m.entrada && (m.salida || now > CF + T) ? 'falta' : 'pend' });
+    if (m.regresa_comida) {
+      const real = m.sale_comida ? minutos_(m.sale_comida, m.regresa_comida) : 0;
+      cas.push({ l: 'Regresa', v: hhmm_(m.regresa_comida), p: `plan ${plan.comidaFin || '—'}`, d: `${real} min`, k: real > dur + T ? 'tarde' : 'ok' });
+    } else if (m.sale_comida && !m.salida && now < 24 * 60) {
+      const va = Math.max(0, Math.round((ahora - new Date(m.sale_comida)) / 60000));
+      cas.push({ l: 'Regresa', v: 'comiendo', p: `lleva ${va} min`, k: va > dur + T ? 'tarde' : 'curso' });
+    } else cas.push({ l: 'Regresa', v: '—', p: `plan ${plan.comidaFin || '—'}`, k: m.sale_comida ? 'falta' : 'pend' });
+  }
+  // Salida
+  if (m.salida) {
+    const antes = S - minDelDia_(m.salida);
+    cas.push({ l: 'Salida', v: hhmm_(m.salida), p: `plan ${plan.salida}`, d: antes > T ? `−${antes} min` : '', k: antes > T ? 'tarde' : 'ok' });
+  } else cas.push({ l: 'Salida', v: '—', p: `plan ${plan.salida}`, k: m.entrada && now > S + 60 ? 'falta' : 'pend' });
+  return cas;
+}
+// «CARO ASESORA LÓPEZ» → «Caro Asesora»: dos palabras bastan para reconocerse.
+function nombrePanelCh_(n) {
+  return String(n || '').trim().split(/\s+/).slice(0, 2)
+    .map(w => w.charAt(0).toLocaleUpperCase('es-MX') + w.slice(1).toLocaleLowerCase('es-MX')).join(' ');
+}
+const CH_ORDEN = { '🔴': 0, '🟡': 1, '⏳': 2, '🟢': 3, '⚪': 4 };   // lo que pide atención, arriba
+const CH_CLASE = { '🔴': 'falta', '🟡': 'tarde', '⏳': 'curso', '🟢': 'ok', '⚪': 'pend' };
+function tarjetaCh_(nombre, plan, m, s) {
+  const k = CH_CLASE[s.c] || 'pend';
+  const txt = s.t.charAt(0).toLocaleUpperCase('es-MX') + s.t.slice(1);
+  const cas = casillasCh_(plan, m, fechaLocal_(new Date())).map(c =>
+    `<div class="chq-c k-${c.k}"><span class="chq-l">${escH_(c.l)}</span><b>${escH_(c.v)}</b><span class="chq-p">${escH_(c.p)}</span>${c.d ? `<span class="chq-d">${escH_(c.d)}</span>` : ''}</div>`).join('');
+  return `<div class="chq-card k-${k}"><div class="chq-top"><div><div class="chq-nom">${escH_(nombre)}</div>`
+    + `<div class="chq-turno">Turno ${escH_(plan.entrada)}–${escH_(plan.salida)}</div></div>`
+    + `<span class="chq-pill k-${k}">${s.c} ${escH_(txt)}</span></div><div class="chq-row">${cas}</div></div>`;
+}
+
 async function cargarChMias_() {
   if (!checadaPosible_() || _ch.cargando) return;
   _ch.cargando = true;
@@ -1989,22 +2079,39 @@ async function renderPanelCh_(forzar) {
     }
     _ch.equipoHora = Date.now();
   }
-  let html = `<div class="tar-panel"><div class="tar-head">${CH_TIT_EQUIPO}
-    <small>Plan publicado contra la hora en que checó cada quien · tolerancia ${CH_TOLERANCIA} min · no se corrigen</small></div>`;
-  if (_ch.equipoError) html += `<div class="tar-nota">⚠ No se pudieron leer las checadas: ${escH_(_ch.equipoError)}</div>`;
+  const filas = [], cuenta = { entraron: 0, tarde: 0, falta: 0, comiendo: 0 };
   quienes.forEach(p => {
     const emp = String(EQUIPO[p].emp || '').trim();
-    const plan = planChHoy_(p);
-    html += `<div class="ls-fila"><div class="ls-nom">${escH_(EQUIPO[p].nombre)}</div>`;
-    if (!emp) { html += `<div class="ls-per">Sin número de empleado en Admin → Equipo: no puede checar.</div></div>`; return; }
+    const plan = planChHoy_(p), nom = nombrePanelCh_(EQUIPO[p].nombre);
+    if (!emp) {
+      filas.push({ o: 9, h: `<div class="chq-card k-pend"><div class="chq-top"><div><div class="chq-nom">${escH_(nom)}</div>`
+        + `<div class="chq-turno">Sin número de empleado en Admin → Equipo: no puede checar.</div></div></div></div>` });
+      return;
+    }
     try {
       const m = chMarcasDe_(_ch.equipo, h.fecha, emp);
       const s = evaluarCh_(plan, m, h.fecha);
-      html += `<div class="ls-per"><span>${s.c}</span><span class="ls-txt">${escH_(textoCh_(plan, m))}<br><b>${escH_(s.t)}</b></span></div></div>`;
-    } catch (e) {   // una fila rara no tumba el panel entero: se dice en su renglón
-      html += `<div class="ls-per">⚠ No se pudo leer: ${escH_((e && e.message) || e)}</div></div>`;
+      if (m.entrada) cuenta.entraron++;
+      if (s.c === '🟡') cuenta.tarde++;
+      if (s.c === '🔴') cuenta.falta++;
+      if (m.sale_comida && !m.regresa_comida && !m.salida) cuenta.comiendo++;
+      filas.push({ o: CH_ORDEN[s.c] ?? 5, h: tarjetaCh_(nom, plan, m, s) });
+    } catch (e) {   // una tarjeta rara no tumba el panel entero: se dice en ella
+      filas.push({ o: 8, h: `<div class="chq-card k-falta"><div class="chq-nom">${escH_(nom)}</div>`
+        + `<div class="chq-turno">⚠ No se pudo leer: ${escH_((e && e.message) || e)}</div></div>` });
     }
   });
+  filas.sort((a, b) => a.o - b.o);
+  const fechaTxt = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
+  let html = `<div class="tar-panel chq"><div class="tar-head">${CH_TIT_EQUIPO}
+    <small>${escH_(fechaTxt)} · contra el horario publicado · tolerancia ${CH_TOLERANCIA} min · no se corrigen</small></div>`;
+  html += `<div class="chq-res">
+    <div class="chq-n k-ok"><b>${cuenta.entraron}<small>/${quienes.length}</small></b><span>entraron</span></div>
+    <div class="chq-n k-tarde"><b>${cuenta.tarde}</b><span>con retraso</span></div>
+    <div class="chq-n k-falta"><b>${cuenta.falta}</b><span>sin checar</span></div>
+    <div class="chq-n k-curso"><b>${cuenta.comiendo}</b><span>en comida</span></div></div>`;
+  if (_ch.equipoError) html += `<div class="tar-nota">⚠ No se pudieron leer las checadas: ${escH_(_ch.equipoError)}</div>`;
+  html += `<div class="chq-lista">${filas.map(f => f.h).join('')}</div>`;
   if (_ch.rechazos.length) {
     html += `<div class="tar-nota">⚠ <strong>Intentos con un QR que ya se cambió</strong> (alguien tiene una foto del QR viejo):<br>`
       + _ch.rechazos.map(x => escH_(`${nombreDeEmp_(x.empno)} · ${queCh_(x.que)} · ${hhmm_(x.hora)} · QR v${x.qr}`)).join('<br>') + '</div>';

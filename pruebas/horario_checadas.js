@@ -247,9 +247,10 @@ const escanear = (ent, hace = 0) => ent.LS.hes1217_qr = JSON.stringify({ c: QR, 
     ent.el('panel-ch').innerHTML = ''; ent.el('panel-ch').style.display = '';
     ent.correr('_ch.equipo = null; renderSemana()'); await espera(8);
     const panel = ent.htmlDe('panel-ch');
-    ok('el panel de gerencia sale con el equipo de hoy (vía renderSemana)', /Checadas del equipo · hoy/.test(panel) && /CARO ASESORA/.test(panel) && /DANI ASESOR/.test(panel), panel.slice(0, 200));
+    ok('el panel de gerencia sale con el equipo de hoy (vía renderSemana)', /Checadas del equipo · hoy/.test(panel) && /Caro Asesora/.test(panel) && /Dani Asesor/.test(panel), panel.slice(0, 200));
     ok('arriba, en su tarjeta, un botón lleva al panel del equipo', /onclick="irAChecadasEquipo\(\)"[^>]*>👥 Ver checadas del equipo/.test(ent.htmlDe('cal-propio')));
-    ok('el panel trae la checada de Caro', /Entrada \d{2}:\d{2} → \d{2}:\d{2}/.test(panel));
+    ok('el panel trae la checada de Caro en su casilla', /<span class="chq-l">Entrada<\/span><b>\d{2}:\d{2}<\/b>/.test(panel));
+    ok('arriba, el resumen: 1 de 3 entraron', /<b>1<small>\/3<\/small><\/b><span>entraron/.test(panel), panel.slice(0, 900));
     ok('el panel enseña el intento con el QR retirado', /QR que ya se cambió/.test(panel) && /· Salida a comer · \d{2}:\d{2} · QR v1/.test(panel), panel.slice(-400));
     ok('el panel NO trae botones ni campos (no se corrige)', !/<button|<input/.test(panel));
     ok('el panel de checadas queda VISIBLE (block, no \'\': el CSS lo oculta por id)', ent.el('panel-ch').style.display === 'block', ent.el('panel-ch').style.display);
@@ -286,6 +287,34 @@ const escanear = (ent, hace = 0) => ent.LS.hes1217_qr = JSON.stringify({ c: QR, 
     ok('y avisa que el pegado dejará de servir', /el QR pegado dejará de servir/.test(ent.htmlDe('panel-qr')));
     ent.correr('qrGenerarTocar()'); await espera(5);
     ok('el segundo toque genera', rpcs.some(r => r.fn === 'checador_qr_generar'));
+  }
+
+  /* ── 8b · Las casillas del panel del equipo (12-dic-2026) ──
+     Mismas reglas que evaluarCh_: el color de cada casilla no puede contradecir la etiqueta. */
+  {
+    const { ent } = entorno({});
+    const plan = { entrada:'11:00', salida:'20:00', comida:'15:00', comidaFin:'16:00' };
+    const iso = (h, m) => new Date(2026, 11, 1, h, m).toISOString();
+    const cas = (m, h, mi) => ent.correr(`JSON.stringify(casillasCh_(${JSON.stringify(plan)}, ${JSON.stringify(m)}, '2026-12-01', new Date(2026, 11, 1, ${h}, ${mi})))`);
+    const k = (m, h, mi) => JSON.parse(cas(m, h, mi)).map(c => c.k).join(',');
+    ok('antes de su hora: todo pendiente', k({}, 10, 0) === 'pend,pend,pend,pend', k({}, 10, 0));
+    ok('pasada su hora sin entrada: Entrada en rojo', k({}, 11, 20) === 'falta,pend,pend,pend', k({}, 11, 20));
+    ok('5 min tarde (tolerancia): verde', k({ entrada: iso(11, 5) }, 12, 0).startsWith('ok,'));
+    const t = JSON.parse(cas({ entrada: iso(11, 25) }, 12, 0))[0];
+    ok('25 min tarde: ámbar y dice +25 min', t.k === 'tarde' && t.d === '+25 min', JSON.stringify(t));
+    const c = JSON.parse(cas({ entrada: iso(11, 0), sale_comida: iso(15, 0) }, 15, 30))[2];
+    ok('en comida: «comiendo · lleva 30 min» en azul', c.k === 'curso' && c.v === 'comiendo' && /lleva 30 min/.test(c.p), JSON.stringify(c));
+    const r = JSON.parse(cas({ entrada: iso(11, 0), sale_comida: iso(15, 0), regresa_comida: iso(16, 25) }, 17, 0))[2];
+    ok('comida de 85 min: Regresa en ámbar con los minutos', r.k === 'tarde' && /85 min/.test(r.d), JSON.stringify(r));
+    const sal = JSON.parse(cas({ entrada: iso(11, 0), sale_comida: iso(15, 0), regresa_comida: iso(16, 0), salida: iso(19, 30) }, 21, 0))[3];
+    ok('salió 30 min antes: Salida en ámbar con −30 min', sal.k === 'tarde' && sal.d === '−30 min', JSON.stringify(sal));
+    ok('día completo a tiempo: cuatro verdes', k({ entrada: iso(11, 0), sale_comida: iso(15, 0), regresa_comida: iso(16, 0), salida: iso(20, 0) }, 21, 0) === 'ok,ok,ok,ok');
+    ok('sin comida planeada: solo Entrada y Salida',
+      JSON.parse(ent.correr(`JSON.stringify(casillasCh_({ entrada:'11:00', salida:'15:00', comida:'', comidaFin:'' }, {}, '2026-12-01', new Date(2026, 11, 1, 10, 0)))`)).length === 2);
+    ok('nombre a dos palabras con mayúscula inicial', ent.correr(`nombrePanelCh_('ÁNGEL JESÚS PÉREZ')`) === 'Ángel Jesús');
+    // Orden: lo que pide atención, arriba
+    const html = ent.correr(`[['Bien', '🟢'], ['Falta', '🔴'], ['Tarde', '🟡']].map(([n, c]) => ({ o: CH_ORDEN[c], h: n })).sort((a, b) => a.o - b.o).map(x => x.h).join(',')`);
+    ok('orden: rojo, ámbar, luego bien', html === 'Falta,Tarde,Bien', html);
   }
 
   /* ── 9 · Escanear DENTRO de la app (12-dic-2026) ── */
