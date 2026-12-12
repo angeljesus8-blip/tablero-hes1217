@@ -2645,6 +2645,46 @@ desde el 15-oct. Dos fallas a la vez:
 
 Muestra real en `pruebas/cea/cea283_items.json`.
 
+### Varias promos por SKU: el CEA más nuevo manda en lo encimado *(11-dic-2026, v348)*
+
+Antes `promos` guardaba **una promo por SKU** (llave `store_id, sku`): un CEA
+pisaba al anterior aunque sus fechas no se tocaran, y un mismo SKU con dos
+vigencias en un CEA ($15,499 del 3 al 15 y $12,999 del 20 al 27) se quedaba
+con una sola. Decisión del gerente: **en días encimados, el CEA más nuevo
+sustituye al anterior.**
+
+**Base** (`supabase_promos_historial.sql`, APLICADO el 11-dic-2026; reversa en
+`_reversa.sql`, diagnóstico en `_diagnostico.sql`; prueba
+`pruebas/sql_promos_historial.mjs`, a mano, PGlite):
+- llave `id`; columnas `cea` (texto, '' = cargado sin CEA), `cea_num`, `cea_fecha`.
+- `carga_promos(p_store,p_token,p_filas,p_by)`: un CEA que se vuelve a subir se
+  **reemplaza completo**; filas sin `cea` (Admin viejo) reemplazan por SKU como antes.
+  Un archivo sin ninguna fila buena no borra nada.
+- `promos_vigentes_filas_` (la leen `promos_vigentes`, `tablero_todo`, Captura y
+  promo-tracker) sigue dando **una fila por SKU**, mismas columnas. Orden:
+  `cea_fecha DESC NULLS LAST, cea_num DESC NULLS LAST, vigente_desde DESC,
+  updated_at DESC`. Lo cargado sin CEA pierde siempre contra un CEA con fecha.
+- `promos_cargadas(p_store,p_token)`: solo gerencia, todo lo no vencido; está en
+  la auditoría con sesión.
+- ⚠️ El SQL Editor de Supabase **no respeta BEGIN/COMMIT** entre sentencias: lo
+  atómico va en UN solo `DO` (la reversa ya es así).
+- `supabase_cargas_admin.sql` ya no trae `carga_promos`: la suya hacía
+  `ON CONFLICT (store_id, sku)` y repegarla rompía cada subida.
+
+**Admin** (`pruebas/cea_varias_promos.js`):
+- el lector PDF lee un SKU **una vez por vigencia** (antes, una por documento);
+  el Excel, una por SKU+fechas.
+- cada renglón viaja con `cea` («CEA 318» o «archivo: nombre.xlsx»), `cea_num` y
+  `cea_fecha` (la fecha del documento; vacía → la base pone hoy).
+- señal 9 de la revisión: el mismo SKU con dos vigencias que se enciman en un
+  mismo CEA (en esos días se cobra la que empieza después).
+- caja `#encPromos` (`encPromosRevisar` → `_promosEncimes`): antes de subir
+  cuenta cada encime con lo ya cargado y qué precio se cobrará; **informa, no
+  bloquea**. Usa la misma regla que la base: si se cambia allá, se cambia aquí.
+
+**Gobernanza:** las muestras `pruebas/cea/*.json` se publican; solo llevan
+tabla, encabezados, fecha y vigencias. `pruebas/cea_muestras_verdes.js` lo vigila.
+
 ### El lector avisa cuando un CEA no viene como lo conoce *(11-dic-2026, v346)*
 
 `_ceaRevision` no lee mejor: dice **dónde dudó**, con el SKU. Ocho señales:

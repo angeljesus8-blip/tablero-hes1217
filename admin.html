@@ -366,6 +366,7 @@ body { font-family:'Montserrat',sans-serif; background:var(--fondo); color:var(-
       <!-- Revisión del lector: dónde dudó, con el SKU. Con dudas, subir pide
            marcar «Ya lo comparé con el PDF». Lo llena _revPromosPintar(). -->
       <div id="revPromos" style="display:none;margin-top:12px"></div>
+      <div id="encPromos" style="display:none;margin-top:12px;padding:10px 12px;border-left:4px solid var(--info);background:var(--info-bg);border-radius:8px;font-size:13px;line-height:1.45"></div>
       <!-- Vigencia: se precarga con la del PDF y se puede corregir. Un CEA de
            lanzamiento no trae fecha de fin, y sin fecha de fin la base no
            guarda NADA — antes se subían las filas y se perdían en silencio. -->
@@ -2744,8 +2745,20 @@ async function _ceaTablaPDF(file){
   bloques.forEach(b=>{ const a=_ceaCorrigeAnio(b,fechaDoc); if(a&&avisos.indexOf(a)<0) avisos.push(a); });
   const variasVig=new Set(bloques.map(b=>b.d1+'|'+b.d2)).size>1;
 
-  const seen={},crudas=[];
-  filas.forEach((f,i)=>{ const r=_ceaFila(f,etiqueta); if(r&&!seen[r.sku]){ seen[r.sku]=1; r.i=i; crudas.push(r); } });
+  /* Un SKU se lee UNA vez POR VIGENCIA (11-dic-2026). Con varias, el mismo
+     SKU puede venir en dos bloques con dos precios —$15,499 del 3 al 15 y
+     $12,999 del 20 al 27— y los dos son reales: la base ya guarda varias
+     promos por SKU (supabase_promos_historial.sql). Dentro de una misma
+     vigencia, el repetido se sigue descartando como siempre. `seen` sigue
+     siendo por SKU: lo usan la red de abajo y la revisión. */
+  const bloqueDe=i=>{ let b=null; bloques.forEach(x=>{ if(x.i<i) b=x; }); return b; };
+  const llaveVig=(sku,i)=>{ if(!variasVig) return sku; const b=bloqueDe(i); return sku+'|'+(b?b.d1+'|'+b.d2:''); };
+  const seen={},seenVig={},crudas=[];
+  filas.forEach((f,i)=>{
+    const r=_ceaFila(f,etiqueta); if(!r) return;
+    const k=llaveVig(r.sku,i); if(seenVig[k]) return;
+    seenVig[k]=1; seen[r.sku]=1; r.i=i; crudas.push(r);
+  });
 
   /* Red por si el agrupado por coordenada falla en algún PDF: cada tramo de
      texto plano que va de un SKU al siguiente se intenta leer igual, pero sin
@@ -2773,11 +2786,17 @@ async function _ceaTablaPDF(file){
      inventada: el 1 de octubre la app volvía a cobrar el precio viejo. No es
      una promo: es el precio normal que cambió, y Sonar tarda en traerlo. */
   const esLista=_ceaEsCambioLista(cols,nom+' '+flat.slice(0,1500));
+  /* Qué CEA es (11-dic-2026). Con esto la base sabe cuál es el más nuevo
+     cuando dos se enciman (manda el de fecha de documento más reciente; el
+     mismo día, el número más alto) y reemplaza un CEA completo si se vuelve
+     a subir. Sin número legible, el nombre del archivo hace de nombre. */
+  const mCea=flat.match(/CEA\s+HUAWEI\s+(\d{2,4})/i)||flat.match(/Comunicaci[oó]n en Acci[oó]n\s*-\s*(\d{2,4})/i);
+  const ceaInfo={cea:mCea?'CEA '+mCea[1]:'archivo: '+String(file.name||'sin nombre'),
+                 cea_num:mCea?+mCea[1]:null, cea_fecha:fechaDoc||''};
   const revision=_ceaRevision({flat:flat,seen:seen,cols:cols,crudas:crudas,msiCols:msiCols,
                                filas:filas,bloques:bloques,avisos:avisos,esLista:esLista});
   if(esLista){
     const d1=_ceaDesdeLista(flat);
-    const mCea=flat.match(/CEA\s+HUAWEI\s+(\d{2,4})/i)||flat.match(/Comunicaci[oó]n en Acci[oó]n\s*-\s*(\d{2,4})/i);
     const filasLista=crudas.map(r=>{
       const px=r.px||[];
       const conEt=re=>px.find(q=>re.test(etiqueta(q.c)||''));
@@ -2824,7 +2843,24 @@ async function _ceaTablaPDF(file){
     return {sku:r.sku,desc:r.desc,pr:r.pr,pp:r.pp,est:est,msi:msi,
             d1:d1e, d2:d2b, vigTxt:b?b.vig:v.vig};
   });
-  if(!variasVig) return {rows:rows,vig:v.vig,avisos:avisos,revision:revision};
+  /* 9 · El mismo SKU en dos vigencias que se ENCIMAN dentro de este CEA.
+     La base cobra en esos días la que empieza después (y si empiezan igual,
+     la última que se guardó): casi seguro es un error del papel, o un precio
+     que baja a media promo. Que lo vea el gerente. */
+  const porSku={};
+  rows.forEach(r=>{ if(r.d2) (porSku[r.sku]=porSku[r.sku]||[]).push(r); });
+  Object.keys(porSku).forEach(s=>{
+    const g=porSku[s];
+    for(let a=0;a<g.length;a++) for(let c=a+1;c<g.length;c++){
+      const x=g[a], y=g[c];
+      if((x.d1||'')<=y.d2 && (y.d1||'')<=x.d2){
+        const txt='viene dos veces con vigencias que se enciman ('+(x.d1||'¿?')+' al '+x.d2+' y '+(y.d1||'¿?')+' al '+y.d2+
+                  '): en los días encimados se cobra la que empieza después — compara con el papel';
+        if(!revision.some(q=>q.sku===s&&q.txt===txt)) revision.push({sku:s,txt:txt});
+      }
+    }
+  });
+  if(!variasVig) return {rows:rows,vig:v.vig,avisos:avisos,revision:revision,cea:ceaInfo};
   /* Para la pantalla: cada vigencia con cuántos SKU le tocaron. */
   const vigencias=[];
   rows.forEach(r=>{
@@ -2832,7 +2868,7 @@ async function _ceaTablaPDF(file){
     if(!g){ g={d1:r.d1,d2:r.d2,vig:r.vigTxt,n:0}; vigencias.push(g); }
     g.n++;
   });
-  return {rows:rows,vig:vigencias.length+' vigencias',vigencias:vigencias,avisos:avisos,revision:revision};
+  return {rows:rows,vig:vigencias.length+' vigencias',vigencias:vigencias,avisos:avisos,revision:revision,cea:ceaInfo};
 }
 
 async function parsePromosPDF(file){ return await _ceaTablaPDF(file); }
@@ -2892,10 +2928,12 @@ async function parsePromosXLSX(file){
     const row=aoa[r];
     const sku=String(row[iSku]||'').trim().replace(/\.0+$/,'');
     if(!sku||!/^\d{6,12}$/.test(sku)) continue;
-    if(seen[sku]) continue; seen[sku]=1;
 
     const d1=iD1>=0?_fmtDateXlsx(row[iD1]):d1G;
     const d2=iD2>=0?_fmtDateXlsx(row[iD2]):d2G;
+    /* Un SKU por vigencia, como en el PDF (11-dic-2026). */
+    const k=sku+'|'+(d1||d1G)+'|'+(d2||d2G);
+    if(seen[k]) continue; seen[k]=1;
     if(!d1G&&d1) d1G=d1;
     if(!d2G&&d2) d2G=d2;
 
@@ -2920,7 +2958,9 @@ async function parsePromosXLSX(file){
     const [,, day2]=d2G.split('-');
     vig=`${+day1} al ${+day2} de ${mesesN[+m1-1]}`;
   }
-  return {rows,vig};
+  /* Un Excel no trae número de CEA: se guarda con el nombre del archivo y la
+     fecha de hoy (la base la pone). Volver a subir el mismo archivo lo reemplaza. */
+  return {rows,vig,cea:{cea:'archivo: '+String(file.name||'sin nombre'),cea_num:null,cea_fecha:''}};
 }
 
 /* La vigencia que se va a guardar, ya con la mano del gerente encima.
@@ -3048,6 +3088,7 @@ document.getElementById('filePromos').onchange=async function(e){
   document.getElementById('detPromos').style.display='none';
   document.getElementById('vigPromos').style.display='none';
   document.getElementById('revPromos').style.display='none';
+  document.getElementById('encPromos').style.display='none';
   pvCeaOcultar();
   vigPromosTocada=false;
   try{
@@ -3107,6 +3148,7 @@ document.getElementById('filePromos').onchange=async function(e){
     document.getElementById('vigPromos').style.display='block';
     _revPromosPintar();
     _vigPromosPintar();
+    encPromosRevisar();
     await pvCeaPreparar(parsedPromos.rows);
   }catch(err){
     parsedPromos=null; document.getElementById('btnPromos').disabled=true;
@@ -3116,6 +3158,71 @@ document.getElementById('filePromos').onchange=async function(e){
     showResult('resPromos',false,'No pude leer el archivo: '+err.message);
   }
 };
+
+/* ── Encimes con lo ya cargado (11-dic-2026) ────────────────────────────────
+   La base guarda varias promos por SKU, y en los días que dos CEA se enciman
+   cobra el MÁS NUEVO (decisión del gerente): fecha del documento más reciente;
+   el mismo día, el número de CEA más alto. Lo cargado sin número de CEA (antes
+   de esto) pierde siempre. Esto sólo lo CUENTA antes de subir —no bloquea—:
+   que un CEA nuevo pise a otro es lo normal; lo que no puede pasar es que el
+   gerente se entere en piso. Usa la MISMA regla que promos_vigentes_filas_. */
+function _hoyMx(){ return new Date().toLocaleDateString('en-CA',{timeZone:'America/Mexico_City'}); }
+function _promosEncimes(p, cargadas){
+  const ci=(p&&p.cea)||{}, out=[];
+  const fN=ci.cea_fecha||_hoyMx(), nN=ci.cea_num==null||ci.cea_num===''?null:+ci.cea_num;
+  /* ¿El nuevo le gana al otro? Mismo orden que el ORDER BY de la base. */
+  const cmp=(a,b)=>a===b?0:(a==null?-1:(b==null?1:(a>b?1:-1)));
+  (p&&p.rows||[]).forEach(r=>{
+    if(!r.d2) return;
+    (cargadas||[]).forEach(o=>{
+      if(String(o.sku)!==String(r.sku)) return;
+      if(o.cea&&o.cea===ci.cea) return;                     // el mismo CEA: se reemplaza
+      const d1=(r.d1||'')>(o.vigente_desde||'')?(r.d1||''):(o.vigente_desde||'');
+      const d2=r.d2<o.vigente_hasta?r.d2:o.vigente_hasta;
+      if(!d1||d1>d2) return;                                // no se tocan
+      let c=cmp(fN, o.cea?o.cea_fecha||null:null);
+      if(!c) c=cmp(nN, o.cea_num==null?null:+o.cea_num);
+      if(!c) c=cmp(r.d1||null, o.vigente_desde||null);
+      out.push({sku:String(r.sku),desc:r.desc||o.producto||'',d1:d1,d2:d2,
+                nuevo:{pp:r.pp||r.pr||'',d1:r.d1,d2:r.d2},
+                otro:{cea:o.cea||'',fecha:o.cea_fecha||'',pp:o.precio_pro,d1:o.vigente_desde,d2:o.vigente_hasta},
+                ganaNuevo:c>=0});                           // empate total: gana lo último subido
+    });
+  });
+  return out;
+}
+function _fechaCorta(iso){
+  const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/); if(!m) return iso||'';
+  return (+m[3])+'-'+['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+m[2]-1];
+}
+function _pesos(v){ const n=_ceaNum(v); return n==null?'—':'$'+n.toLocaleString('es-MX'); }
+async function encPromosRevisar(){
+  const caja=document.getElementById('encPromos'); if(!caja) return;
+  caja.style.display='none'; caja.innerHTML='';
+  const p=parsedPromos; if(!p||p.tipo==='lista'||!p.rows||!p.rows.length) return;
+  let r;
+  try{ r=await sb.rpc('promos_cargadas',{p_store:(_cfg&&_cfg.store_id)||'',p_token:GAS_TOKEN}); }
+  catch(e){ r={error:e}; }
+  if(p!==parsedPromos) return;                              // ya eligió otro archivo
+  if(r.error){
+    caja.innerHTML='ℹ️ No pude revisar si este CEA se encima con otro ya cargado ('+_escRev((r.error&&r.error.message)||'sin conexión')+
+      '). Se puede subir igual: en los días encimados la app cobra el CEA más nuevo.';
+    caja.style.display='block'; return;
+  }
+  const enc=_promosEncimes(p, r.data||[]);
+  if(!enc.length) return;
+  const nom=o=>o.cea?_escRev(o.cea)+(o.fecha?' (del '+_fechaCorta(o.fecha)+')':''):'una carga anterior sin número de CEA';
+  caja.innerHTML='<b>ℹ️ '+enc.length+(enc.length===1?' promo se encima':' promos se enciman')+' con lo que ya está cargado.</b> '+
+    'En los días encimados la app cobra el CEA más nuevo:'+
+    enc.map(e=>{
+      const cobra=e.ganaNuevo?_pesos(e.nuevo.pp)+' (este CEA)':_pesos(e.otro.pp)+' ('+nom(e.otro)+', que es más nuevo)';
+      return '<div style="margin-top:8px"><b>SKU '+_escRev(e.sku)+'</b> '+_escRev(e.desc)+'<br>'+
+        'Ya cargado: '+_pesos(e.otro.pp)+' del '+_fechaCorta(e.otro.d1)+' al '+_fechaCorta(e.otro.d2)+' — '+nom(e.otro)+'<br>'+
+        'Este CEA: '+_pesos(e.nuevo.pp)+' del '+_fechaCorta(e.nuevo.d1)+' al '+_fechaCorta(e.nuevo.d2)+'<br>'+
+        '→ del '+_fechaCorta(e.d1)+' al '+_fechaCorta(e.d2)+' se cobra <b>'+cobra+'</b></div>';
+    }).join('');
+  caja.style.display='block';
+}
 
 async function subirPromos(){
   if(!parsedPromos||!parsedPromos.rows.length) return;
@@ -3137,6 +3244,10 @@ async function subirPromos(){
         d2: manda ? mD2 : (r.d2||mD2)
       });
       delete o.vigTxt;
+      /* Qué CEA es: la base decide con esto cuál manda en días encimados y
+         reemplaza el CEA completo si se vuelve a subir. */
+      const ci=parsedPromos.cea||{};
+      o.cea=ci.cea||''; o.cea_num=ci.cea_num||''; o.cea_fecha=ci.cea_fecha||'';
       return o;
     });
     const vigTxt = vigs ? vigs.map(g=>g.d1+' al '+g.d2+' ('+g.n+')').join(' · ')
@@ -3166,8 +3277,10 @@ async function subirPromos(){
     } else {
       showResult('resPromos',true,
         `✅ <b>${guardadas}</b> promos actualizadas · vigencia ${vigTxt}.<br>`+
-        `${eolCount} productos EOL guardados en la nube automáticamente.`);
+        `${eolCount} productos EOL guardados en la nube automáticamente.`+
+        (parsedPromos.cea&&parsedPromos.cea.cea ? `<br>Guardado como <b>${_escRev(parsedPromos.cea.cea)}</b>: si lo vuelves a subir, se reemplaza completo.` : ''));
     }
+    encPromosRevisar();
   }catch(err){ showResult('resPromos',false,'Error al subir: '+err.message); }
   btn.textContent='Subir promociones';
   /* No se re-habilita a ciegas: si la vigencia quedó incompleta, el botón
