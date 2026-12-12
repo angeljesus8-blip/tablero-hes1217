@@ -285,8 +285,10 @@ const escanear = (ent, hace = 0) => ent.LS.hes1217_qr = JSON.stringify({ c: QR, 
     const movil = () => ent.htmlDe('vista-movil');
     reset(ent); pintar(ent); await espera();
     ok('navegador sin cámara: no se ofrece el lector (solo la cámara del teléfono)', !/escanearQr\(\)/.test(movil()));
-    const parado = [];
-    ent.caja.navigator.mediaDevices = { getUserMedia: async () => ({ getTracks: () => [{ stop: () => parado.push(1) }] }) };
+    const parado = [], pedido = [], zoom = [];
+    const pista = { stop: () => parado.push(1), getCapabilities: () => ({ zoom: { min: 1, max: 8 } }),
+                    applyConstraints: async (c) => { zoom.push(c); } };
+    ent.caja.navigator.mediaDevices = { getUserMedia: async (c) => { pedido.push(c); return { getTracks: () => [pista], getVideoTracks: () => [pista] }; } };
     reset(ent); pintar(ent); await espera();
     ok('con cámara: botón «Escanear QR del checador»', /onclick="escanearQr\(\)"[^>]*>📷 Escanear QR del checador/.test(movil()), movil().slice(0, 600));
 
@@ -299,6 +301,10 @@ const escanear = (ent, hace = 0) => ent.LS.hes1217_qr = JSON.stringify({ c: QR, 
     const g = JSON.parse(ent.LS.hes1217_qr || 'null');
     ok('el lector guarda el escaneo (el código, en minúsculas)', g && g.c === QR && Math.abs(Date.now() - g.t) < 5000, ent.LS.hes1217_qr);
     ok('un QR ajeno no se toma: sigue buscando hasta el del checador', lecturas.length === 0);
+    ok('pide la cámara trasera en resolución grande (sin recorte que parezca zoom)',
+      pedido[0] && pedido[0].video.width.ideal >= 1280 && pedido[0].video.facingMode.ideal === 'environment', JSON.stringify(pedido[0]));
+    ok('pone el zoom al mínimo cuando el teléfono lo permite', zoom.length === 1 && zoom[0].advanced[0].zoom === 1, JSON.stringify(zoom));
+    ok('el video se ve completo (contain, no cover)', /#qr-lector video \{[^}]*object-fit: contain/.test(html));
     ok('al leerlo apaga la cámara y cierra el lector',
       parado.length === 1 && ent.el('qr-lector').style.display === 'none' && ent.correr('_lector.activo') === false);
     ok('con lo leído, se pregunta al servidor y salen los botones',

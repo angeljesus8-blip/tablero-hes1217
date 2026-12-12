@@ -245,7 +245,7 @@ body.solo-mi-horario .leyenda { display: none; }
 .ch-escanear { margin-top: 6px; }
 #qr-lector { display: none; position: fixed; inset: 0; z-index: 9999; background: var(--superficie);
   flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; }
-#qr-lector video { width: min(92vw, 420px); aspect-ratio: 1; object-fit: cover; border-radius: 14px;
+#qr-lector video { width: min(92vw, 420px); max-height: 62vh; object-fit: contain; border-radius: 14px;
   border: 3px solid var(--azul); background: var(--fondo); }
 .ql-tit { font-weight: 800; font-size: 1.05rem; text-align: center; }
 .ql-txt { min-height: 2.6em; text-align: center; max-width: 420px; }
@@ -1640,7 +1640,11 @@ async function escanearQr() {
   txt.textContent = 'Abriendo la cámara…';
   _lector.activo = true;
   try {
-    _lector.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    /* 12-dic-2026, Ángel: «abre la cámara con mucho aumento». Sin pedir
+       resolución, varios Android dan una imagen chica recortada del centro del
+       sensor (se ve como zoom): se pide la grande, y el zoom al mínimo abajo. */
+    _lector.stream = await navigator.mediaDevices.getUserMedia({ audio: false,
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
   } catch (e) {
     _lector.activo = false;
     txt.textContent = (e && e.name === 'NotAllowedError')
@@ -1649,6 +1653,7 @@ async function escanearQr() {
     return;
   }
   if (!_lector.activo) { detenerCamara_(); return; }   // canceló mientras pedía permiso
+  zoomMinimo_(_lector.stream);
   const v = document.getElementById('ql-video');
   v.srcObject = _lector.stream;
   try { await v.play(); } catch (e) { console.warn('video.play:', e); }   // con `muted` casi nunca falla; el ciclo espera a que haya imagen
@@ -1691,6 +1696,15 @@ async function leerCuadro_() {
     document.getElementById('ql-txt').textContent = 'Ese QR no es el del checador. Apunta al que está bajo el reloj.';
   }
   setTimeout(leerCuadro_, 250);
+}
+// Si el teléfono deja controlar el zoom, al mínimo (el más abierto). Si no, se queda como venga.
+function zoomMinimo_(stream) {
+  try {
+    const t = stream.getVideoTracks && stream.getVideoTracks()[0];
+    const caps = t && t.getCapabilities ? t.getCapabilities() : null;
+    if (caps && caps.zoom && typeof caps.zoom.min === 'number')
+      t.applyConstraints({ advanced: [{ zoom: caps.zoom.min }] }).catch(e => console.warn('zoom:', e));
+  } catch (e) { console.warn('zoom:', e); }   // sin control de zoom no pasa nada: se lee igual
 }
 function detenerCamara_() {
   _lector.activo = false;
