@@ -5551,8 +5551,8 @@ window.addEventListener('pageshow', e => { if (e.persisted) refrescarHorarioEqui
    principio de la página». Recargaba a los 15 s de llegar la versión, aunque
    estuviera viendo la pantalla, y la página vuelve arriba porque se pinta
    después de cargar. Ahora: (1) solo recarga al volver a la app (o al irse)
-   o tras 3 min sin tocarla; (2) guarda dónde estaba y regresa ahí. */
-const RECARGA_QUIETO_MS = 3 * 60 * 1000;
+   o tras 20 s sin tocarla —no a media acción—; (2) guarda dónde estaba y regresa ahí. */
+const RECARGA_QUIETO_MS = 20 * 1000;   // Ángel: «tiene que recargarse» → 20 s, no 3 min
 const SCROLL_KEY = 'hor_scroll';
 let _ultimoToque = Date.now();
 ['pointerdown', 'touchstart', 'keydown', 'wheel', 'scroll'].forEach(ev =>

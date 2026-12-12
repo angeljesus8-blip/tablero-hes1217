@@ -428,7 +428,8 @@ const escanear = (ent, hace = 0) => ent.LS.hes1217_qr = JSON.stringify({ c: QR, 
     const ss = {};
     ent.caja.sessionStorage = { getItem: k => (k in ss ? ss[k] : null), setItem: (k, v) => { ss[k] = String(v); }, removeItem: k => { delete ss[k]; } };
     ok('recién tocada la pantalla: NO recarga', ent.correr('recargaPermitida_(false)') === false);
-    ok('3 min sin tocarla: sí recarga', ent.correr('recargaPermitida_(false, Date.now() + 3 * 60 * 1000 + 1)') === true);
+    ok('a los 10 s de tocarla: todavía no', ent.correr('recargaPermitida_(false, Date.now() + 10 * 1000)') === false);
+    ok('20 s sin tocarla: sí recarga', ent.correr('recargaPermitida_(false, Date.now() + 20 * 1000 + 1)') === true);
     ok('al salir o volver a la app: sí recarga', ent.correr('recargaPermitida_(true)') === true);
     ent.caja.scrollY = 900;
     ent.correr('guardarScroll_()');
