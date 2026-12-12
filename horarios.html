@@ -242,7 +242,8 @@ body.solo-mi-horario .leyenda { display: none; }
 .ls-btn.armado { background: var(--naranja); }
 .ch-qr-nota { font-size: 12px; font-weight: 600; color: var(--azul); text-align: center; line-height: 1.4; }
 #panel-qr { display: none; }
-.ch-escanear { margin-top: 6px; }
+.ch-escanear { margin-top: 6px; }
+.ch-ir-equipo { margin-top: 8px; background: var(--azul); }
 #qr-lector { display: none; position: fixed; inset: 0; z-index: 9999; background: var(--superficie);
   flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; }
 #qr-lector video { width: min(92vw, 420px); max-height: 62vh; object-fit: contain; border-radius: 14px;
@@ -1945,13 +1946,33 @@ async function chMarcar_(tipo) {
 
 /* Panel de gerencia: quien tiene turno HOY (gerentes incluidos), plan contra
    checadas. Solo lectura: aquí no se corrige nada. */
+function irAChecadasEquipo() {
+  renderPanelCh_(true);
+  const cont = document.getElementById('panel-ch');
+  if (cont) cont.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+/* 12-dic-2026: en modo gerente el panel ya no se esconde callado. Antes, si no
+   había a quién enseñar, desaparecía y Ángel no tenía cómo saber por qué; ahora
+   dice la razón (semana sin publicar, nadie con turno hoy, o el error). */
+const CH_TIT_EQUIPO = '👥 Checadas del equipo · hoy';
+function panelChNota_(cont, txt) {
+  cont.innerHTML = `<div class="tar-panel"><div class="tar-head">${CH_TIT_EQUIPO}</div><div class="tar-nota">${escH_(txt)}</div></div>`;
+  cont.style.display = 'block';   // '' no basta: el CSS lo oculta por id (regla r_ocultos)
+}
 async function renderPanelCh_(forzar) {
   renderPanelQr_();
   const cont = document.getElementById('panel-ch');
   if (!cont) return;
-  const h = avisosSincronizables_() ? hoyEnHorario_() : null;
-  const quienes = h ? PERSONAS.filter(p => !EQUIPO[p].vacante && planChHoy_(p)) : [];
-  if (!quienes.length) { cont.style.display = 'none'; return; }
+  if (!avisosSincronizables_()) { cont.style.display = 'none'; return; }
+  let h, quienes;
+  try {
+    h = hoyEnHorario_();
+    if (!h) return panelChNota_(cont, 'La semana de hoy no está publicada: las checadas se comparan contra el horario publicado.');
+    quienes = PERSONAS.filter(p => EQUIPO[p] && !EQUIPO[p].vacante && planChHoy_(p));
+  } catch (e) {
+    return panelChNota_(cont, 'No se pudo armar el panel: ' + ((e && e.message) || e));
+  }
+  if (!quienes.length) return panelChNota_(cont, 'Hoy nadie tiene turno con horas en el horario publicado.');
 
   if (forzar || !_ch.equipo || Date.now() - _ch.equipoHora > 30000) {
     try {
@@ -1968,7 +1989,7 @@ async function renderPanelCh_(forzar) {
     }
     _ch.equipoHora = Date.now();
   }
-  let html = `<div class="tar-panel"><div class="tar-head">🕘 Checadas de hoy
+  let html = `<div class="tar-panel"><div class="tar-head">${CH_TIT_EQUIPO}
     <small>Plan publicado contra la hora en que checó cada quien · tolerancia ${CH_TOLERANCIA} min · no se corrigen</small></div>`;
   if (_ch.equipoError) html += `<div class="tar-nota">⚠ No se pudieron leer las checadas: ${escH_(_ch.equipoError)}</div>`;
   quienes.forEach(p => {
@@ -1976,9 +1997,13 @@ async function renderPanelCh_(forzar) {
     const plan = planChHoy_(p);
     html += `<div class="ls-fila"><div class="ls-nom">${escH_(EQUIPO[p].nombre)}</div>`;
     if (!emp) { html += `<div class="ls-per">Sin número de empleado en Admin → Equipo: no puede checar.</div></div>`; return; }
-    const m = chMarcasDe_(_ch.equipo, h.fecha, emp);
-    const s = evaluarCh_(plan, m, h.fecha);
-    html += `<div class="ls-per"><span>${s.c}</span><span class="ls-txt">${escH_(textoCh_(plan, m))}<br><b>${escH_(s.t)}</b></span></div></div>`;
+    try {
+      const m = chMarcasDe_(_ch.equipo, h.fecha, emp);
+      const s = evaluarCh_(plan, m, h.fecha);
+      html += `<div class="ls-per"><span>${s.c}</span><span class="ls-txt">${escH_(textoCh_(plan, m))}<br><b>${escH_(s.t)}</b></span></div></div>`;
+    } catch (e) {   // una fila rara no tumba el panel entero: se dice en su renglón
+      html += `<div class="ls-per">⚠ No se pudo leer: ${escH_((e && e.message) || e)}</div></div>`;
+    }
   });
   if (_ch.rechazos.length) {
     html += `<div class="tar-nota">⚠ <strong>Intentos con un QR que ya se cambió</strong> (alguien tiene una foto del QR viejo):<br>`
@@ -4713,7 +4738,11 @@ function renderMovil(dias, comidas, domingo) {
     const b = g ? calBloque_(g, dias, comidas, domingo) : '';
     // Sus checadas de hoy, del horario publicado (no de la semana que esté viendo).
     const c = g && checadaPosible_() ? chBloque_(g) : '';
-    cp.innerHTML = (c ? `<div class="mv-card cal-propio">${c}</div>` : '')
+    /* 12-dic-2026, Ángel: «solo veo las mías, necesito las de todo el equipo».
+       El panel del equipo vive más abajo (después de tu semana): se llega de un toque. */
+    const ir = avisosSincronizables_()
+      ? `<button class="ls-btn ch-ir-equipo" onclick="irAChecadasEquipo()">👥 Ver checadas del equipo</button>` : '';
+    cp.innerHTML = (c || ir ? `<div class="mv-card cal-propio">${c}${ir}</div>` : '')
                  + (b ? `<div class="mv-card cal-propio">${b}</div>` : '');
   }
 }

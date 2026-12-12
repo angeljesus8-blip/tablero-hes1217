@@ -243,15 +243,26 @@ const escanear = (ent, hace = 0) => ent.LS.hes1217_qr = JSON.stringify({ c: QR, 
     escanear(ent);
     pintar(ent, { gerente:true }); await espera(5);
     ok('gerencia con PIN: su bloque de checadas sale arriba', /data-ch="entrada"/.test(ent.htmlDe('cal-propio')), ent.htmlDe('cal-propio').slice(0, 300));
-    ent.correr('renderPanelCh_(true)'); await espera();
+    // Por el camino real (renderSemana), no llamándolo a mano (12-dic-2026: a Ángel no le salía)
+    ent.el('panel-ch').innerHTML = ''; ent.el('panel-ch').style.display = '';
+    ent.correr('_ch.equipo = null; renderSemana()'); await espera(8);
     const panel = ent.htmlDe('panel-ch');
-    ok('el panel de gerencia sale con el equipo de hoy', /Checadas de hoy/.test(panel) && /CARO ASESORA/.test(panel), panel.slice(0, 200));
+    ok('el panel de gerencia sale con el equipo de hoy (vía renderSemana)', /Checadas del equipo · hoy/.test(panel) && /CARO ASESORA/.test(panel) && /DANI ASESOR/.test(panel), panel.slice(0, 200));
+    ok('arriba, en su tarjeta, un botón lleva al panel del equipo', /onclick="irAChecadasEquipo\(\)"[^>]*>👥 Ver checadas del equipo/.test(ent.htmlDe('cal-propio')));
     ok('el panel trae la checada de Caro', /Entrada \d{2}:\d{2} → \d{2}:\d{2}/.test(panel));
     ok('el panel enseña el intento con el QR retirado', /QR que ya se cambió/.test(panel) && /· Salida a comer · \d{2}:\d{2} · QR v1/.test(panel), panel.slice(-400));
     ok('el panel NO trae botones ni campos (no se corrige)', !/<button|<input/.test(panel));
     ok('el panel de checadas queda VISIBLE (block, no \'\': el CSS lo oculta por id)', ent.el('panel-ch').style.display === 'block', ent.el('panel-ch').style.display);
     const eq = rpcs.find(r => r.fn === 'checadas_equipo');
     ok('el panel pide con la llave de la sesión', eq && eq.args.p_token === TOKEN);
+    // Sin nadie a quién enseñar: lo dice, no se esconde
+    ent.correr(`_cache.semanas_guardadas = {}`); await ent.correr('renderPanelCh_(true)');
+    ok('semana sin publicar: el panel lo dice (no se esconde callado)',
+      ent.el('panel-ch').style.display === 'block' && /no está publicada/.test(ent.htmlDe('panel-ch')), ent.htmlDe('panel-ch'));
+    ent.correr(`_dPrueba[new Date().getDay()].A1 = 'descanso'; _dPrueba[new Date().getDay()].A2 = 'descanso'; _dPrueba[new Date().getDay()].G1 = 'descanso';
+      _cache.semanas_guardadas = { ["semana_" + _semana]: { dias: _dPrueba, cierre: {} } }`);
+    await ent.correr('renderPanelCh_(true)');
+    ok('nadie con turno hoy: el panel lo dice', ent.el('panel-ch').style.display === 'block' && /nadie tiene turno/.test(ent.htmlDe('panel-ch')), ent.htmlDe('panel-ch'));
 
     // QR: sin ninguno pegado, un toque genera
     await ent.correr('renderPanelQr_(true)'); await espera();
