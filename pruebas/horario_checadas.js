@@ -242,12 +242,14 @@ const escanear = (ent, hace = 0) => ent.LS.hes1217_qr = JSON.stringify({ c: QR, 
     ok('el panel trae la checada de Caro', /Entrada \d{2}:\d{2} → \d{2}:\d{2}/.test(panel));
     ok('el panel enseña el intento con el QR retirado', /QR que ya se cambió/.test(panel) && /· Salida a comer · \d{2}:\d{2} · QR v1/.test(panel), panel.slice(-400));
     ok('el panel NO trae botones ni campos (no se corrige)', !/<button|<input/.test(panel));
+    ok('el panel de checadas queda VISIBLE (block, no \'\': el CSS lo oculta por id)', ent.el('panel-ch').style.display === 'block', ent.el('panel-ch').style.display);
     const eq = rpcs.find(r => r.fn === 'checadas_equipo');
     ok('el panel pide con la llave de la sesión', eq && eq.args.p_token === TOKEN);
 
     // QR: sin ninguno pegado, un toque genera
     await ent.correr('renderPanelQr_(true)'); await espera();
     ok('sin QR todavía: lo dice y ofrece generarlo', /Todavía no hay QR/.test(ent.htmlDe('panel-qr')));
+    ok('el panel del QR queda VISIBLE (block)', ent.el('panel-qr').style.display === 'block', ent.el('panel-qr').style.display);
     rpcs.length = 0;
     ent.correr('qrGenerarTocar()'); await espera(5);
     ok('sin QR pegado, un toque genera', rpcs.some(r => r.fn === 'checador_qr_generar'));

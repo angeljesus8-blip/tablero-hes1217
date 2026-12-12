@@ -1427,7 +1427,7 @@ async function renderPanelLs_(forzar) {
     html += `</div>`;
   });
   cont.innerHTML = html + '</div>';
-  cont.style.display = '';
+  cont.style.display = 'block';   // '' no basta: el CSS lo oculta por id (regla r_ocultos)
 }
 
 function lsAbrirCaptura(clave) { _ls.abierto = clave; renderPanelLs_(); }
@@ -1821,7 +1821,7 @@ async function renderPanelCh_(forzar) {
       + _ch.rechazos.map(x => escH_(`${nombreDeEmp_(x.empno)} · ${queCh_(x.que)} · ${hhmm_(x.hora)} · QR v${x.qr}`)).join('<br>') + '</div>';
   }
   cont.innerHTML = html + '</div>';
-  cont.style.display = '';
+  cont.style.display = 'block';   // '' no basta: el CSS lo oculta por id (regla r_ocultos)
 }
 // nombreDeEmp_ ya existe (encargos): se reusa la misma.
 function queCh_(que) {
@@ -1861,7 +1861,7 @@ async function renderPanelQr_(forzar) {
       <button class="ls-btn${_qr.armado ? ' armado' : ''}" onclick="qrGenerarTocar()">${_qr.armado
         ? 'Toca otra vez: el QR pegado dejará de servir'
         : (i && i.version ? '🔄 Generar QR nuevo' : '🔳 Generar QR')}</button></div></div>`;
-  cont.style.display = '';
+  cont.style.display = 'block';   // '' no basta: el CSS lo oculta por id (regla r_ocultos)
 }
 function qrGenerarTocar() {
   clearTimeout(qrGenerarTocar._t);

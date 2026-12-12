@@ -1687,6 +1687,33 @@ def r_documentos():
 # ── 6 · Errores que se tragan en silencio ───────────────────
 # Todos los fallos de hoy tardaron horas en verse porque nadie los pintaba:
 # el catch asumía "sin conexión" y la app seguía como si nada.
+def r_ocultos():
+    """Un bloque que el CSS oculta por id no se muestra con `style.display = ''` (12-dic-2026).
+
+    `#panel-ls { display: none; }` en el CSS y `cont.style.display = ''` en el código:
+    quitar el estilo en línea deja mandar a la hoja de estilos, que lo vuelve a ocultar.
+    El panel se arma, se llena… y nunca se ve. Así estuvo «Ley Silla de hoy» desde el
+    24-nov y así nacieron «Checadas de hoy» y «QR del checador» el 11-dic: Ángel no
+    encontraba el botón para generar el QR. Las pruebas no lo veían porque leen el
+    contenido, no si se ve. Se muestra con 'block' (o lo que toque), como #panel-tareas.
+    Se exceptúa el id que otra regla del CSS sí muestra (p. ej. dentro de un @media)."""
+    for ruta in sorted(glob.glob(os.path.join(BASE, '*.html'))):
+        arch = os.path.basename(ruta)
+        s = leer(arch) or ''
+        ocultos = set(re.findall(r'#([\w-]+)\s*\{\s*display:\s*none;?\s*\}', s))
+        for i in sorted(ocultos):
+            if re.search(r'#' + re.escape(i) + r'\s*\{[^}]*display:\s*(block|flex|grid|inline)', s):
+                continue   # otra regla del CSS lo muestra
+            for m in re.finditer(r"getElementById\('" + re.escape(i) + r"'\)", s):
+                trozo = s[m.start(): m.start() + 6000]
+                fin = re.search(r'\n(async\s+)?function ', trozo)
+                trozo = trozo[: fin.start() if fin else 6000]
+                if re.search(r"\.style\.display\s*=\s*''", trozo) and \
+                        not re.search(r"\.style\.display\s*=\s*'(block|flex|grid|inline)", trozo):
+                    falla('ocultos', "%s:%d: #%s está oculto en el CSS (display: none) y el código lo «muestra» con "
+                          "style.display = '' — así nunca se ve. Usa 'block'." % (arch, s[:m.start()].count('\n') + 1, i))
+                    break
+
 def r_silencios():
     """Un catch vacío solo se acepta con el motivo escrito.
 
@@ -2741,7 +2768,7 @@ def main():
     r_preventa_sb(); r_preventa_stock(); r_cargas_sb(); r_lectura_con_escritura()
     r_porteros(); r_contrato_sql(); r_join_sql()
     r_sql_volatilidad(); r_galeria(); r_reparaciones_fuera(); r_alias_variable(); r_returns_table_drop(); r_funcion_repetida(); r_candado_anon()
-    r_personales(); r_nombres_forma(); r_secretos(); r_llave_en_llamadas(); r_auditoria_fuera(); r_auditoria_sesion(); r_documentos(); r_silencios(); r_cadenas(); r_precache(); r_paleta(); r_scripts_locales(); r_ejemplos_no_datos(); r_tablas_que_existen(); r_pruebas()
+    r_personales(); r_nombres_forma(); r_secretos(); r_llave_en_llamadas(); r_auditoria_fuera(); r_auditoria_sesion(); r_documentos(); r_silencios(); r_ocultos(); r_cadenas(); r_precache(); r_paleta(); r_scripts_locales(); r_ejemplos_no_datos(); r_tablas_que_existen(); r_pruebas()
 
     for regla, msg in avisos:
         print('  aviso  [%s] %s' % (regla, msg))
