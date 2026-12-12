@@ -23,6 +23,13 @@
         lectura y enseña los intentos con un QR retirado.
      8. Gerencia genera el QR: si ya hay uno pegado pide dos toques; la hoja
         trae el QR, el logo y la dirección del horario con el código.
+     9. (12-dic-2026) La cámara del teléfono abre el NAVEGADOR, no la app
+        instalada. Por eso funcionan los dos caminos:
+          · lector DENTRO de la app: lee el QR, ignora uno ajeno, guarda el
+            escaneo y apaga la cámara; con BarcodeDetector o con jsqr.js;
+          · el navegador sin sesión manda al PIN (una vez por escaneo) y el
+            menú, ya dentro, regresa a checar (una vez por escaneo).
+        Y jsqr.js lee de verdad el QR que dibuja qrcode.js.
    Datos de mentira: este repo es público.
    ============================================================ */
 'use strict';
@@ -149,7 +156,7 @@ const escanear = (ent, hace = 0) => ent.LS.hes1217_qr = JSON.stringify({ c: QR, 
     delete ent.LS.hes1217_qr;
     reset(ent); pintar(ent); await espera();
     ok('sin escanear: no hay botones de checada', /Checadas de hoy/.test(movil()) && !/data-ch=/.test(movil()));
-    ok('sin escanear: se dice que hay que escanear el QR del checador', /escanea con la cámara de tu teléfono el QR/.test(movil()));
+    ok('sin escanear: se dice que hay que escanear el QR del checador', /escanea el QR pegado bajo el reloj checador/.test(movil()));
     ok('sin escanear: tampoco hay botones de Ley Silla', !/lsMarcar\(/.test(movil()) && /escanea el QR del checador para marcarla/.test(movil()));
 
     escanear(ent, 11 * 60000);
@@ -182,7 +189,7 @@ const escanear = (ent, hace = 0) => ent.LS.hes1217_qr = JSON.stringify({ c: QR, 
     ok('va con la llave de la sesión', llamada && llamada.args.p_token === TOKEN);
     ok('un escaneo, una checada: el escaneo se gasta', !ent.LS.hes1217_qr);
     ok('tras entrar: se ve la hora y para lo siguiente hay que volver a escanear',
-      /Entrada a tienda \d{2}:\d{2}/.test(movil()) && !/data-ch=/.test(movil()) && /escanea con la cámara/.test(movil()));
+      /Entrada a tienda \d{2}:\d{2}/.test(movil()) && !/data-ch=/.test(movil()) && /escanea el QR pegado bajo el reloj checador/.test(movil()));
 
     escanear(ent); ent.correr('_ch.qrRevisado = null'); ent.correr('repintarCh_()'); await espera();
     ok('con otro escaneo: ofrece comida y salida', /data-ch="sale_comida"/.test(movil()) && /data-ch="salida"/.test(movil()));
@@ -270,10 +277,107 @@ const escanear = (ent, hace = 0) => ent.LS.hes1217_qr = JSON.stringify({ c: QR, 
     ok('el segundo toque genera', rpcs.some(r => r.fn === 'checador_qr_generar'));
   }
 
+  /* ── 9 · Escanear DENTRO de la app (12-dic-2026) ── */
+  {
+    const { ent, rpcs } = entorno({ checadas_mias: () => ({ data:{ ok:true, checadas:[] }, error:null }),
+      checador_qr_valido: () => ({ data:{ ok:true, vigente:true, retirado:false }, error:null }),
+      ley_silla_mias: () => ({ data:{ ok:true, marcas:[] }, error:null }) });
+    const movil = () => ent.htmlDe('vista-movil');
+    reset(ent); pintar(ent); await espera();
+    ok('navegador sin cámara: no se ofrece el lector (solo la cámara del teléfono)', !/escanearQr\(\)/.test(movil()));
+    const parado = [];
+    ent.caja.navigator.mediaDevices = { getUserMedia: async () => ({ getTracks: () => [{ stop: () => parado.push(1) }] }) };
+    reset(ent); pintar(ent); await espera();
+    ok('con cámara: botón «Escanear QR del checador»', /onclick="escanearQr\(\)"[^>]*>📷 Escanear QR del checador/.test(movil()), movil().slice(0, 600));
+
+    const v = ent.el('ql-video'); v.readyState = 4; v.videoWidth = 640; v.videoHeight = 480; v.play = async () => {};
+    const lecturas = ['https://otra.cosa/promo', 'https://x.test/tablero-hes1217/horarios.html#qr=' + QR.toUpperCase()];
+    ent.caja.BarcodeDetector = class { static async getSupportedFormats(){ return ['qr_code']; }
+                                       async detect(){ const t = lecturas.shift(); return t ? [{ rawValue:t }] : []; } };
+    rpcs.length = 0;
+    await ent.correr('escanearQr()'); await espera(10);
+    const g = JSON.parse(ent.LS.hes1217_qr || 'null');
+    ok('el lector guarda el escaneo (el código, en minúsculas)', g && g.c === QR && Math.abs(Date.now() - g.t) < 5000, ent.LS.hes1217_qr);
+    ok('un QR ajeno no se toma: sigue buscando hasta el del checador', lecturas.length === 0);
+    ok('al leerlo apaga la cámara y cierra el lector',
+      parado.length === 1 && ent.el('qr-lector').style.display === 'none' && ent.correr('_lector.activo') === false);
+    ok('con lo leído, se pregunta al servidor y salen los botones',
+      rpcs.some(r => r.fn === 'checador_qr_valido' && r.args.p_codigo === QR) && /data-ch="entrada"/.test(movil()));
+
+    // Sin BarcodeDetector: jsqr.js
+    delete ent.LS.hes1217_qr; delete ent.caja.BarcodeDetector;
+    ent.caja.jsQR = () => ({ data: 'https://x.test/tablero-hes1217/horarios.html#qr=' + 'c3'.repeat(16) });
+    ent.correr(`_lector.canvas = { getContext: () => ({ drawImage(){}, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) }) }`);
+    await ent.correr('escanearQr()'); await espera(10);
+    ok('sin BarcodeDetector lee con jsqr.js', (JSON.parse(ent.LS.hes1217_qr || 'null') || {}).c === 'c3'.repeat(16), ent.LS.hes1217_qr);
+
+    // Sin permiso
+    ent.caja.navigator.mediaDevices = { getUserMedia: async () => { const e = new Error('denied'); e.name = 'NotAllowedError'; throw e; } };
+    await ent.correr('escanearQr()'); await espera();
+    ok('sin permiso de cámara: se dice cómo darlo', /No diste permiso a la cámara/.test(ent.el('ql-txt').textContent));
+    ok('y el lector no se queda «activo»', ent.correr('_lector.activo') === false);
+  }
+
+  /* ── 9b · jsqr.js lee el QR que dibuja qrcode.js ── */
+  {
+    const jsQR = require(path.join(__dirname, '..', 'jsqr.js'));
+    const url = 'https://x.test/tablero-hes1217/horarios.html#qr=' + QR;
+    const q = qrcodeLib(0, 'M'); q.addData(url); q.make();
+    const n = q.getModuleCount(), cel = 6, borde = 4, lado = (n + 2 * borde) * cel;
+    const px = new Uint8ClampedArray(lado * lado * 4).fill(255);
+    for (let y = 0; y < lado; y++) for (let x = 0; x < lado; x++) {
+      const my = Math.floor(y / cel) - borde, mx = Math.floor(x / cel) - borde;
+      if (my >= 0 && mx >= 0 && my < n && mx < n && q.isDark(my, mx)) { const i = (y * lado + x) * 4; px[i] = px[i + 1] = px[i + 2] = 0; }
+    }
+    const r = jsQR(px, lado, lado);
+    ok('jsqr.js lee el QR de la hoja (mismo nivel M que qrGenerar_)', r && r.data === url, r && r.data);
+    ok('la hoja usa el nivel M', /window\.qrcode\(0, 'M'\)/.test(html));
+  }
+
+  /* ── 10 · La cámara del teléfono abrió el navegador sin sesión ── */
+  {
+    const { ent } = entorno({});
+    const ss = {}, fueA = [];
+    ent.caja.sessionStorage = { getItem: k => (k in ss ? ss[k] : null), setItem: (k, v) => { ss[k] = String(v); }, removeItem: k => { delete ss[k]; } };
+    ent.caja.location.replace = (u) => fueA.push(u);
+    escanear(ent);
+    ok('con escaneo y sin quién entró: se manda al PIN', ent.correr('irAlPinPorQr_(sesionDelTablero())') === true && fueA[0] === 'index.html', JSON.stringify(fueA));
+    ok('una sola vez por escaneo (no da vueltas)', ent.correr('irAlPinPorQr_(sesionDelTablero())') === false && fueA.length === 1);
+    const emp = JSON.stringify({ empno:'900003', nombre:'CARO ASESORA', puesto:'Asesor' });
+    ent.LS.hes1217_empleado = emp; escanear(ent, 1000);
+    ok('con sesión vigente: se queda a checar', ent.correr('irAlPinPorQr_(sesionDelTablero())') === false && fueA.length === 1);
+    ent.LS.hes1217_store = JSON.stringify(Object.assign(JSON.parse(STORE), { vence: new Date(Date.now() - 60000).toISOString() }));
+    ok('con la sesión vencida (23:00): se manda al PIN', ent.correr('irAlPinPorQr_(sesionDelTablero())') === true && fueA.length === 2);
+    delete ent.LS.hes1217_qr; ent.LS.hes1217_store = STORE; delete ent.LS.hes1217_empleado;
+    ok('sin escaneo no se manda a ningún lado', ent.correr('irAlPinPorQr_(sesionDelTablero())') === false && fueA.length === 2);
+    ok('el arranque lo revisa antes que nada', /async function arrancar\(\) \{\s*const heredada = sesionDelTablero\(\);\s*if \(irAlPinPorQr_\(heredada\)\) return;/.test(html));
+
+    // El menú: ya dentro, regresa a checar
+    const vm = require('vm');
+    const idx = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const f1 = idx.match(/function qrDelChecador\(\) \{[\s\S]*?\n\}/), f2 = idx.match(/function volverAChecar\(\) \{[\s\S]*?\n\}/);
+    ok('index.html tiene qrDelChecador y volverAChecar', f1 && f2);
+    if (f1 && f2) {
+      const LS = {}, SS = {}, cx = { Date, JSON, location:{ href:'index.html' },
+        localStorage:{ getItem: k => (k in LS ? LS[k] : null) },
+        sessionStorage:{ getItem: k => (k in SS ? SS[k] : null), setItem: (k, v) => { SS[k] = String(v); } } };
+      vm.createContext(cx); vm.runInContext(f1[0] + '\n' + f2[0], cx);
+      ok('menú sin escaneo: se queda en el menú', cx.volverAChecar() === false && cx.location.href === 'index.html');
+      LS.hes1217_qr = JSON.stringify({ c: QR, t: Date.now() - 11 * 60000 });
+      ok('menú con escaneo de hace 11 min: se queda', cx.volverAChecar() === false && cx.location.href === 'index.html');
+      LS.hes1217_qr = JSON.stringify({ c: QR, t: Date.now() });
+      ok('menú con escaneo vigente: regresa a checar', cx.volverAChecar() === true && cx.location.href === 'horarios.html');
+      cx.location.href = 'index.html';
+      ok('y solo una vez por escaneo', cx.volverAChecar() === false && cx.location.href === 'index.html');
+    }
+    ok('las tres entradas al menú regresan a checar', (idx.match(/sc\('menu'\);\n  volverAChecar\(\);/g) || []).length === 3);
+    ok('la pantalla del PIN dice por qué se pide', /Escaneaste el QR del checador: escribe tu PIN para checar/.test(idx));
+  }
+
   if (fallos.length) {
     console.log('horario checadas: FALLA');
     fallos.forEach(f => console.log('  - ' + f));
     process.exit(1);
   }
-  console.log('horario checadas: ok (QR: escaneo de 10 min y una checada, código fuera de la dirección, sin escaneo no hay botones; Ley Silla por QR; doble toque; sin número al servidor; panel de solo lectura con intentos de QR viejo; generar QR)');
+  console.log('horario checadas: ok (QR: escaneo de 10 min y una checada, código fuera de la dirección, sin escaneo no hay botones; Ley Silla por QR; doble toque; sin número al servidor; panel de solo lectura con intentos de QR viejo; generar QR; lector dentro de la app; navegador sin sesión -> PIN -> checar)');
 })().catch(e => { console.log('horario checadas: se cayó -> ' + ((e && e.stack) || e)); process.exit(1); });

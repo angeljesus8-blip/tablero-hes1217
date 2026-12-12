@@ -242,6 +242,13 @@ body.solo-mi-horario .leyenda { display: none; }
 .ls-btn.armado { background: var(--naranja); }
 .ch-qr-nota { font-size: 12px; font-weight: 600; color: var(--azul); text-align: center; line-height: 1.4; }
 #panel-qr { display: none; }
+.ch-escanear { margin-top: 6px; }
+#qr-lector { display: none; position: fixed; inset: 0; z-index: 9999; background: var(--superficie);
+  flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; }
+#qr-lector video { width: min(92vw, 420px); aspect-ratio: 1; object-fit: cover; border-radius: 14px;
+  border: 3px solid var(--azul); background: var(--fondo); }
+.ql-tit { font-weight: 800; font-size: 1.05rem; text-align: center; }
+.ql-txt { min-height: 2.6em; text-align: center; max-width: 420px; }
 .qr-acc { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 #qr-hoja { position: fixed; inset: 0; background: #FFF; z-index: 9999; overflow: auto;
            display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 28px 16px;
@@ -1576,7 +1583,150 @@ function notaQr_() {
     const quedan = Math.max(1, Math.ceil((q.t + CH_QR_MIN * 60000 - Date.now()) / 60000));
     return `<div class="ls-nota">📷 QR escaneado · registra en los próximos ${quedan} min.</div>`;
   }
-  return '<div class="ch-qr-nota">📷 Para registrar, escanea con la cámara de tu teléfono el QR pegado bajo el reloj checador.</div>';
+  return '<div class="ch-qr-nota">📷 Para registrar, escanea el QR pegado bajo el reloj checador'
+    + (lectorPosible_() ? ': con este botón o con la cámara de tu teléfono.</div>'
+        + '<button class="ls-btn ch-escanear" onclick="escanearQr()">📷 Escanear QR del checador</button>'
+      : ' con la cámara de tu teléfono.</div>');
+}
+
+/* ── Escanear DENTRO de la app (12-dic-2026) ──────────────────────────────
+   Ángel: la cámara del teléfono abre el NAVEGADOR, no la app instalada, y ahí
+   puede no haber sesión. Este lector lee el mismo QR impreso sin salir de la
+   app donde ya se entró, y guarda el escaneo igual que el script del <head>
+   (10 min, una checada). La imagen se procesa en el teléfono: no se guarda ni
+   se sube nada.
+   Lector: el del navegador (BarcodeDetector) si lo trae; si no, `jsqr.js`
+   (Apache-2.0, copia local, se carga solo aquí). No es el escáner de Captura de
+   Series: ese carga de un CDN y busca códigos de barras de serie, no QR. */
+const _lector = { activo: false, stream: null, det: null, canvas: null };
+function lectorPosible_() {
+  return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+}
+// El código del checador dentro de lo que diga el QR (la dirección de horarios.html#qr=…).
+function codigoDeQr_(texto) {
+  const m = /[#&]qr=([0-9a-f]{20,64})/i.exec(String(texto || ''));
+  return m ? m[1].toLowerCase() : null;
+}
+function qrGuardarEscaneo_(c) {
+  try { localStorage.setItem(CH_QR_KEY, JSON.stringify({ c, t: Date.now() })); }
+  catch (e) { _ch.qrError = 'Este navegador no deja guardar el escaneo: usa la cámara del teléfono.'; }
+  _ch.qrRevisado = null; _ch.qrVigente = null;
+  repintarCh_();
+}
+function cargarJsQr_() {
+  if (window.jsQR) return Promise.resolve();
+  return new Promise((ok, mal) => {
+    const s = document.createElement('script');
+    s.src = 'jsqr.js';   // copia local (Apache-2.0), nunca de un CDN
+    s.onload = () => window.jsQR ? ok() : mal(new Error('jsqr.js no trajo el lector'));
+    s.onerror = () => mal(new Error('no cargó el lector de QR'));
+    document.head.appendChild(s);
+  });
+}
+async function escanearQr() {
+  if (_lector.activo) return;
+  let caja = document.getElementById('qr-lector');
+  if (!caja) {
+    caja = document.createElement('div');
+    caja.id = 'qr-lector';
+    caja.innerHTML = '<div class="ql-tit">📷 Apunta al QR del reloj checador</div>'
+      + '<video id="ql-video" playsinline muted></video>'
+      + '<div class="ql-txt" id="ql-txt"></div>'
+      + '<button class="ls-btn" onclick="cerrarLector_()">Cancelar</button>';
+    document.body.appendChild(caja);
+  }
+  caja.style.display = 'flex';
+  const txt = document.getElementById('ql-txt');
+  txt.textContent = 'Abriendo la cámara…';
+  _lector.activo = true;
+  try {
+    _lector.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+  } catch (e) {
+    _lector.activo = false;
+    txt.textContent = (e && e.name === 'NotAllowedError')
+      ? 'No diste permiso a la cámara. Candado junto a la dirección → Permisos → Cámara → Permitir, y vuelve a tocar 📷.'
+      : 'No se pudo abrir la cámara (' + ((e && e.message) || e) + '). Usa la cámara del teléfono sobre el QR.';
+    return;
+  }
+  if (!_lector.activo) { detenerCamara_(); return; }   // canceló mientras pedía permiso
+  const v = document.getElementById('ql-video');
+  v.srcObject = _lector.stream;
+  try { await v.play(); } catch (e) { console.warn('video.play:', e); }   // con `muted` casi nunca falla; el ciclo espera a que haya imagen
+  _lector.det = null;
+  try {
+    if ('BarcodeDetector' in window && (await BarcodeDetector.getSupportedFormats()).includes('qr_code'))
+      _lector.det = new BarcodeDetector({ formats: ['qr_code'] });
+  } catch (e) { _lector.det = null; }   // el del navegador falló: se usa jsqr.js, que lee lo mismo
+  if (!_lector.det) {
+    try { await cargarJsQr_(); }
+    catch (e) { txt.textContent = 'No se pudo cargar el lector (' + e.message + '). Usa la cámara del teléfono sobre el QR.'; detenerCamara_(); return; }
+  }
+  txt.textContent = 'Buscando el QR…';
+  leerCuadro_();
+}
+async function leerCuadro_() {
+  if (!_lector.activo) return;
+  const v = document.getElementById('ql-video');
+  let texto = null;
+  try {
+    if (v && v.readyState >= 2 && v.videoWidth) {
+      if (_lector.det) {
+        const r = await _lector.det.detect(v);
+        if (r && r[0]) texto = r[0].rawValue;
+      } else {
+        const c = _lector.canvas || (_lector.canvas = document.createElement('canvas'));
+        const w = Math.min(v.videoWidth, 800), h = Math.round(v.videoHeight * w / v.videoWidth);
+        c.width = w; c.height = h;
+        const x = c.getContext('2d', { willReadFrequently: true });
+        x.drawImage(v, 0, 0, w, h);
+        const r = window.jsQR(x.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
+        if (r) texto = r.data;
+      }
+    }
+  } catch (e) { console.warn('lector QR:', e); }   // un cuadro que falla no detiene nada: se lee el siguiente
+  if (!_lector.activo) return;
+  if (texto) {
+    const c = codigoDeQr_(texto);
+    if (c) { cerrarLector_(); qrGuardarEscaneo_(c); return; }
+    document.getElementById('ql-txt').textContent = 'Ese QR no es el del checador. Apunta al que está bajo el reloj.';
+  }
+  setTimeout(leerCuadro_, 250);
+}
+function detenerCamara_() {
+  _lector.activo = false;
+  if (_lector.stream) _lector.stream.getTracks().forEach(t => t.stop());
+  _lector.stream = null;
+  const v = document.getElementById('ql-video');
+  if (v) v.srcObject = null;
+}
+function cerrarLector_() {
+  detenerCamara_();
+  const caja = document.getElementById('qr-lector');
+  if (caja) caja.style.display = 'none';
+}
+// Si se sale de la app con el lector abierto, la cámara se apaga.
+document.addEventListener('visibilitychange', () => { if (document.hidden && _lector.activo) cerrarLector_(); });
+
+/* ── La cámara del teléfono abrió el navegador sin sesión (12-dic-2026) ──
+   El escaneo ya quedó guardado (script del <head>). Sin sesión vigente del
+   tablero aquí no se puede checar y antes solo decía «No encontré tu horario»:
+   se manda al menú a escribir el PIN, y el menú regresa aquí (volverAChecar en
+   index.html). Una vez por escaneo: si el menú acepta una sesión que este
+   horario no, las dos páginas no se mandan una a la otra sin fin. */
+function irAlPinPorQr_(h) {
+  if (!/\/horarios\.html$/.test(location.pathname)) return false;
+  const q = qrPendiente_();
+  if (!q) return false;
+  const conSesion = h && h.cfg && h.cfg.gas_token && h.emp && h.emp.empno
+    && Date.parse(h.cfg.vence || '') > Date.now();
+  if (conSesion) return false;
+  const marca = 'qr_al_pin_' + q.t;
+  try {
+    if (sessionStorage.getItem(marca)) return false;
+    sessionStorage.setItem(marca, '1');
+  } catch (e) { return false; }   // sin sessionStorage no hay cómo evitar la vuelta: se queda aquí
+  location.replace('index.html');
+  return true;
 }
 const _ch = { cargado: false, cargando: false, fecha: '', mias: {}, error: '', armado: null, enviando: false,
               equipo: null, rechazos: [], equipoHora: 0, equipoError: '',
@@ -5111,6 +5261,7 @@ function pedirLogin() {
 
 async function arrancar() {
   const heredada = sesionDelTablero();
+  if (irAlPinPorQr_(heredada)) return;
 
   // 1 · Gerente o subgerente: su sesión de Supabase ya lo autoriza a editar.
   const { data: { session } } = await _sb.auth.getSession();

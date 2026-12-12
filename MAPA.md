@@ -3999,7 +3999,18 @@ Así gerencia ve a diario lo que el reloj sabe. Solo la 1217, solo con PIN.
 - El aviso del QR va en `_ch.qrError`, no en `_ch.error`: leer las checadas limpia
   `error` y esa lectura puede llegar después de revisar el QR (lo encontró la
   prueba).
-- Pruebas: `pruebas/sql_checadas.mjs` (65, PGlite, a mano antes de pegar) y
+- **Dos caminos para escanear (12-dic-2026).** La cámara del teléfono abre el
+  NAVEGADOR, no la app instalada (lo vio Ángel al probarlo), y ahí puede no haber
+  sesión. (1) Lector DENTRO de la app: botón «📷 Escanear QR del checador» en la
+  nota del QR (`escanearQr`, `leerCuadro_`); usa BarcodeDetector y, si no está,
+  `jsqr.js` (Apache-2.0, copia local, se carga solo ahí). No es el escáner de
+  Captura de Series: ese carga html5-qrcode de un CDN y lee códigos de barras de
+  serie. La imagen no sale del teléfono. (2) Navegador sin sesión vigente:
+  `irAlPinPorQr_` (al inicio de `arrancar`) manda a `index.html`, que lo dice en la
+  pantalla del PIN y, ya dentro, `volverAChecar` regresa a `horarios.html`. Cada
+  salto una sola vez por escaneo (marca en `sessionStorage` con la hora del
+  escaneo): si el menú acepta una sesión que el horario no, no dan vueltas.
+- Pruebas: `pruebas/sql_checadas.mjs` (65, PGlite, a mano antes de pegar) y
   `pruebas/horario_checadas.js` (en cada commit; 5 cebos atrapados). `dom.js` corre
   los `setTimeout` en el acto: la prueba lo cambia para el botón armado.
 ---

@@ -430,7 +430,31 @@ function ponerModo(m, msg) {
   if (err) { err.style.color = ''; err.textContent = msg || ''; }
 }
 /* La pantalla de entrada: si el teléfono ya sabe quién eres, directo al PIN. */
+/* ── Volver a checar (12-dic-2026) ──
+   Quien escaneó el QR del checador con la cámara del teléfono y no tenía sesión
+   llega aquí desde horarios.html a escribir su PIN; ya dentro, se le regresa a
+   checar. Una vez por escaneo: la marca evita que las dos páginas se manden una
+   a la otra sin fin. El escaneo lo guarda horarios.html (vale 10 min). */
+function qrDelChecador() {
+  try {
+    const q = JSON.parse(localStorage.getItem('hes1217_qr') || 'null');
+    return (q && q.c && Date.now() - q.t < 10 * 60000) ? q : null;
+  } catch(e) { return null; }   // ilegible: como si no hubiera escaneo
+}
+function volverAChecar() {
+  const q = qrDelChecador();
+  if (!q) return false;
+  const marca = 'qr_a_checar_' + q.t;
+  try {
+    if (sessionStorage.getItem(marca)) return false;
+    sessionStorage.setItem(marca, '1');
+  } catch(e) { return false; }   // sin sessionStorage no hay cómo evitar la vuelta: se queda en el menú
+  location.href = 'horarios.html';
+  return true;
+}
+
 function pantallaEntrada(msg) {
+  if (!msg && qrDelChecador()) msg = '📷 Escaneaste el QR del checador: escribe tu PIN para checar.';
   let n = null;
   try { n = localStorage.getItem(NUM_KEY); } catch(e) {}   // sin almacenamiento: se pide el número, que es lo seguro
   if (n) { _num = n; ponerModo('pin', msg); } else { _num = ''; ponerModo('numero', msg); }
@@ -513,6 +537,7 @@ function entrarConFila(data) {
   _codigo = ''; _nuevo = ''; pinLimpiar();
   applyStoreConfig(cfg, 'asesor');
   sc('menu');
+  volverAChecar();
 }
 
 /* La sesión del día: vence a las 23:00 de México (lo exige el servidor; aquí es para pedir el PIN con un aviso claro).
@@ -616,6 +641,7 @@ async function doLogin() {
   else localStorage.removeItem('hes1217_empleado');
   applyStoreConfig(cfg, rol);
   sc('menu');
+  volverAChecar();
   const d = document.getElementById('diagSesion');
   if (d && avisoCorreo) { d.style.display = ''; d.textContent = avisoCorreo; }
 }
@@ -745,6 +771,7 @@ async function init() {
 
     applyStoreConfig(cfg, role);
     sc('menu');
+  volverAChecar();
   } catch(e) {
     console.error('init error:', e);
     pantallaEntrada();
