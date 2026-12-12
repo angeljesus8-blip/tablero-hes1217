@@ -86,7 +86,10 @@ const BLOQUE3 = ['100259491', '100283319', '100259466', '100074509', '100074525'
   const z = vig('Vigencia: 9 al 3 0 de septiembre de 202 6 .');
   ok('una vigencia partida por pdf.js sigue leyéndose', z.d1 === '2026-09-09' && z.d2 === '2026-09-30', [z.d1, z.d2]);
   const fd = ent.correr('_ceaFechaDoc("Docusign Envelope ID: 00000000-0000-0000-0000-000000005F23 2 de diciembre de 2026 Comunicación")');
-  ok('fecha del documento · el ID del Docusign no se le pega al día', fd === '2026-12-02', fd);
+  ok('fecha del documento · con el ID del Docusign delante (texto real del 318)', fd === '2026-12-02', fd);
+  /* Lo que sí cuida la guarda: un día PEGADO a otra cifra («…5F232 de») no se lee como día 32. */
+  const pegado = ent.correr('_ceaFechaDoc("ID 00000000-0000-0000-0000-000000005F232 de diciembre de 2026")');
+  ok('fecha del documento · un día pegado a otra cifra no se lee (sería día 32)', pegado === '', pegado);
   const nada = ent.correr('JSON.stringify(_ceaCorrigeAnio({d1:"2026-09-07",d2:"2026-09-30",vig:"7 al 30 de septiembre 2026"},"2026-09-05"))');
   ok('un año correcto no se toca', nada === 'null', nada);
 

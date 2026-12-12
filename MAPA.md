@@ -2742,8 +2742,10 @@ guardaba fecha por renglón):
   2026. `_ceaCorrigeAnio` lo pasa al año del documento (`_ceaFechaDoc`) solo si
   el fin cae antes de la fecha del comunicado y con el año corregido ya no, y
   **lo dice en ámbar** con el texto original. No se arregla callado.
-- `_ceaFechaDoc` exige que el día no venga pegado a otra cifra: el 318 abre con
-  «Docusign Envelope ID: …5F23 2 de diciembre» y se leía día 32.
+- `_ceaFechaDoc` exige que el día no venga pegado a otra cifra («…5F232 de
+  diciembre» sería día 32). *Corrección 11-dic-2026:* aquí decía que eso era lo
+  que arreglaba el 318; no es así — su texto real («…5F23 2 de diciembre») se
+  lee bien con o sin la guarda. La prueba cubre los dos casos.
 - De paso: «28 de noviembre al 5 de diciembre» salía del **28-dic** al 5-dic
   (el mes de inicio se tragaba sin guardarlo). Ahora se captura, y dic→ene pasa
   al año anterior.
