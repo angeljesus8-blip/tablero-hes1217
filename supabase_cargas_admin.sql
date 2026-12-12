@@ -355,71 +355,11 @@ END $fn$;
 -- una fila de 117. Así que se APARTAN y se CUENTAN: las buenas entran, y la
 -- respuesta dice cuántas se quedaron fuera y por qué. Descartarlas en silencio
 -- sería peor — una promo que no aparece es un precio que el asesor no cobra.
-CREATE OR REPLACE FUNCTION public.carga_promos(
-  p_store text,
-  p_token text,
-  p_filas jsonb,
-  p_by    text DEFAULT NULL
-) RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
-AS $fn$
-DECLARE n int; sin_fecha int; precio_malo int;
-BEGIN
-  IF NOT public.escritura_ok_(p_store, p_token) THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'no_autorizado');
-  END IF;
-  IF p_filas IS NULL OR jsonb_typeof(p_filas) <> 'array' THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'sin filas');
-  END IF;
-
-  CREATE TEMP TABLE _pro ON COMMIT DROP AS
-  SELECT DISTINCT ON (sku) * FROM (
-    SELECT trim(x->>'sku') AS sku,
-           coalesce(x->>'desc','') AS producto,
-           nullif(regexp_replace(coalesce(x->>'pr',''),'[^0-9.]','','g'),'')::numeric AS precio_reg,
-           nullif(regexp_replace(coalesce(x->>'pp',''),'[^0-9.]','','g'),'')::numeric AS precio_pro,
-           nullif(trim(coalesce(x->>'est','')),'') AS estatus,
-           nullif(trim(coalesce(x->>'msi','')),'') AS msi,
-           nullif(trim(coalesce(x->>'d1','')),'')::date AS vigente_desde,
-           nullif(trim(coalesce(x->>'d2','')),'')::date AS vigente_hasta
-    FROM jsonb_array_elements(p_filas) x
-    WHERE trim(coalesce(x->>'sku','')) <> ''
-  ) p ORDER BY sku, vigente_hasta DESC NULLS LAST;
-
-  SELECT count(*) INTO sin_fecha   FROM _pro WHERE vigente_hasta IS NULL;
-  SELECT count(*) INTO precio_malo FROM _pro
-   WHERE vigente_hasta IS NOT NULL
-     AND precio_pro IS NOT NULL AND precio_reg IS NOT NULL
-     AND precio_pro >= precio_reg;
-
-  INSERT INTO public.promos (store_id, sku, producto, precio_reg, precio_pro,
-                             estatus, msi, vigente_desde, vigente_hasta, subido_por)
-  SELECT p_store, sku, producto, precio_reg, precio_pro,
-         estatus, msi, vigente_desde, vigente_hasta,
-         nullif(trim(coalesce(p_by,'')),'')
-  FROM _pro
-  WHERE vigente_hasta IS NOT NULL
-    AND (precio_pro IS NULL OR precio_reg IS NULL OR precio_pro < precio_reg)
-    -- la vigencia al revés también tiene CHECK
-    AND (vigente_desde IS NULL OR vigente_desde <= vigente_hasta)
-  ON CONFLICT (store_id, sku) DO UPDATE
-    SET producto      = excluded.producto,
-        precio_reg    = excluded.precio_reg,
-        precio_pro    = excluded.precio_pro,
-        estatus       = excluded.estatus,
-        msi           = excluded.msi,
-        vigente_desde = excluded.vigente_desde,
-        vigente_hasta = excluded.vigente_hasta,
-        subido_por    = coalesce(excluded.subido_por, public.promos.subido_por),
-        updated_at    = now();
-  GET DIAGNOSTICS n = ROW_COUNT;
-
-  RETURN jsonb_build_object('ok', true, 'promos', n,
-                            'sin_fecha', sin_fecha, 'precio_invalido', precio_malo);
-EXCEPTION
-  WHEN OTHERS THEN
-    RETURN jsonb_build_object('ok', false, 'error', SQLSTATE || ': ' || left(SQLERRM, 140));
-END $fn$;
+-- ⚠️ carga_promos YA NO VIVE AQUÍ (11-dic-2026). La versión buena está en
+-- supabase_promos_historial.sql (varias promos por SKU; la llave de `promos` es
+-- `id`). La de este archivo hacía ON CONFLICT (store_id, sku): repegada sobre la
+-- base de hoy, CADA subida de CEA fallaría. Se quitó para que repegar este
+-- archivo no la regrese.
 
 
 -- ── 5 · Comisiones  ←  tipo:'comisiones' ────────────────────
