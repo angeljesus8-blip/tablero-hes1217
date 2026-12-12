@@ -508,6 +508,9 @@ lado lo que se escribe en el otro.
 
 Reintentar es seguro: `venta_guardar` responde `ok+duplicada` ante una serie
 repetida el mismo día, así que nunca duplica una venta.
+Desde el 11-dic-2026 (v347) la app distingue ese reintento de una segunda
+captura de la misma serie, que antes se perdía con «Agregada ✓»: ver «Foto,
+serie y venta del mismo equipo».
 
 ### Vender la pieza de exhibición de un EOL *(17-ago-2026, v174)*
 
@@ -5353,6 +5356,49 @@ caracteres; con un número inventado no manda a nada, porque parece que ya está
 Porque no se comprueban igual. Si salió del código de barras, «Serie y producto
 leídos ✓». Si salió del texto, **«compárala con la etiqueta»**: ahí es donde cabe
 una S leída como 5.
+
+## Foto, serie y venta del mismo equipo *(11-dic-2026, v347 · odemás v47)*
+
+**El caso (9-dic-2026, 1217).** Se tomó la foto de unos FreeBuds y, en la misma
+ficha, se tecleó la serie de una MatePad. Se guardó la MatePad con producto,
+precio y foto de FreeBuds: el inventario descontó unos audífonos que seguían en
+la tienda y dejó la tablet en existencia. Nada avisó, porque la serie escrita a
+mano manda sobre la leída (`processImage` no pisa lo tecleado) y el producto lo
+sigue poniendo el código de barras de la foto. Se reconstruyó con
+`venta_fotos` (huella `md5(imagen)` por venta), `capturado_por` y el ticket del
+POS: no fue una foto pegada de otra venta, fue una captura mezclada.
+
+Revisando ese caso salieron tres huecos más. Los cuatro, arreglados en las dos
+copias de `captura_series.html` y vigilados por `pruebas/captura_foto_serie.js`
+(el mismo archivo en los dos repos; contra la versión anterior da 20 fallos):
+
+1. **Serie cambiada a mano.** `_lecturaFoto` guarda la serie que leyó la foto.
+   Si al guardar la serie es otra (`serieDistinta_`: más de 2 caracteres de
+   diferencia; hasta 2 es corregir al OCR), sale «¿Es el mismo producto?» antes
+   del seguro. «No · empezar con otra foto» vacía la ficha entera: dejar la
+   serie haría que la foto nueva no la reemplazara.
+2. **Foto pendiente.** `lastPhoto` es ahora la PROMESA de la foto, puesta en el
+   instante en que se elige; antes, un «Agregar» tocado mientras se comprimía
+   dejaba la foto esperando a la captura siguiente. `soltarFoto_()` la suelta
+   en «‹», «Escribir a mano», «Agregar» y cada foto nueva, y `_fotoGen` impide
+   que una lectura que llega tarde rellene la ficha de otra venta.
+3. **Serie repetida.** `venta_guardar` responde `ok+duplicada` ante una serie ya
+   vendida ese día —es lo que hace seguro reintentar— y la app lo tomaba por
+   guardada: «Agregada ✓» de una venta que no existía. Ahora la cola marca
+   `_nueva` y cuenta `_envios` (los dos se quitan antes de llamar a la RPC);
+   `duplicada` en el PRIMER envío de una captura nueva es otra captura con la
+   misma serie: se avisa, sale de la lista de hoy y de la venta abierta, y su
+   foto no se sube. En un reintento sigue callando. Desde el mismo teléfono se
+   caza antes de guardar, mirando `items`.
+   *Límite:* si el primer envío falla por red, el reintento ya no distingue y
+   calla; la comprobación local de `items` sí lo ve si fue el mismo teléfono.
+4. **La lupa.** `verFoto` buscaba `fotoCuerpo` por id al llegar la respuesta, y
+   el id es el mismo en todas las ventanas: abrir dos seguidas podía pintar la
+   foto de una venta bajo la serie de otra. `_fotoVista` descarta la respuesta
+   de una ventana que ya no está.
+
+Los avisos usan `#modalAviso` (mismas clases que el del seguro). Sin botón por
+defecto ni Enter, por lo mismo que el seguro: tienen que leerse.
 
 ## Captura de Series: una cosa a la vez *(21-sep-2026, v266)*
 
