@@ -108,6 +108,8 @@ tr.sep-naranja td { background: var(--linea); height: 3px; padding: 0; border: n
 .cierre       { background: var(--info-bg);     font-weight: 700; color: var(--info); }
 .doble        { background: var(--atencion-bg); font-weight: 800; color: var(--atencion); }
 .comp         { background: var(--mosaico);     font-weight: 600; color: var(--tinta-2); }
+/* Jornada corta de la tienda (17-dic-2026): todos con el mismo turno. */
+.especial     { background: var(--azul);       font-weight: 800; color: #fff; }
 .permiso      { background: var(--linea);       font-weight: 600; color: var(--tinta-2); }
 .capacitacion { background: var(--fondo);       font-weight: 600; color: var(--tinta); }
 .comida       { background: var(--fondo);       color: var(--tinta-2); font-size: 10px; }
@@ -416,6 +418,7 @@ body.solo-mi-horario .leyenda { display: none; }
 /* Cambio de un día: celda tocable, marca ✎ y la ventanita */
 td.editable, .mv-turno.editable { cursor:pointer; outline:2px dashed var(--azul); outline-offset:-3px; }
 td.editable:hover, .mv-turno.editable:hover { outline-style:solid; }
+td.especial.editable, .mv-turno.especial.editable { outline-color:var(--naranja); }
 #barra-cambios { position:fixed; left:12px; right:12px; bottom:12px; z-index:9000; display:flex; align-items:center; justify-content:space-between; gap:10px; background:var(--azul); color:#fff; border-radius:var(--r-md); box-shadow:var(--sombra-alta); padding:10px 12px; font:600 var(--t-sm) 'Montserrat',sans-serif; }
 #barra-cambios button { border:0; background:#fff; color:var(--azul); font:800 var(--t-sm) 'Montserrat',sans-serif; border-radius:var(--r-sm); padding:9px 14px; min-height:40px; cursor:pointer; white-space:nowrap; }
 body.modo-cambios { padding-bottom:76px; }
@@ -528,7 +531,26 @@ body.modo-cambios { padding-bottom:76px; }
 .esp-day-wrap select.sel-ap { background:var(--ok-bg); }
 .esp-day-wrap select.sel-ci { background:var(--alerta-bg); }
 .prox-cierre { margin-bottom:12px; }
-.prox-cierre .esp-grid { grid-template-columns:repeat(7,1fr); max-width:520px; margin-top:6px; }
+/* Horario especial de la tienda: una tarjeta por día. En el celular, una debajo
+   de otra y con letra de 16 px en los selectores (menos hace zoom en iPhone). */
+.hesp-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:8px; margin-top:8px; }
+.hesp-dia { border:1px solid var(--linea); border-radius:8px; padding:8px 10px; background:#fff; }
+.hesp-dia.activo { border-color:var(--azul); background:var(--info-bg); }
+.hesp-dia.error  { border-color:var(--rojo); background:var(--alerta-bg); }
+.hesp-cab { display:flex; align-items:center; justify-content:space-between; min-height:30px; font-size:12px; font-weight:700; color:var(--tinta); }
+.hesp-normal { display:none; border:1px solid var(--azul); background:#fff; color:var(--azul); border-radius:6px; padding:5px 9px; font-family:inherit; font-size:11px; font-weight:700; cursor:pointer; }
+.hesp-dia.activo .hesp-normal, .hesp-dia.error .hesp-normal { display:block; }
+.hesp-horas { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.hesp-horas label { font-size:10px; font-weight:600; color:var(--tinta-2); }
+.hesp-horas select { display:block; width:100%; margin-top:2px; padding:6px; border:1px solid var(--linea); border-radius:6px; background:#fff; font-family:inherit; font-size:13px; color:var(--tinta); cursor:pointer; }
+.hesp-nota { font-size:11px; color:var(--info); margin-top:6px; }
+.hesp-nota:empty { display:none; }
+.hesp-dia.error .hesp-nota { color:var(--alerta); font-weight:700; }
+@media (max-width: 700px) {
+  .hesp-grid { grid-template-columns:1fr; }
+  .hesp-horas select { font-size:16px; padding:9px 8px; }
+  .hesp-normal { padding:8px 12px; font-size:12px; }
+}
 .esp-day-wrap select.sel-pm { background:var(--turno-aus-bg); color:var(--turno-aus); }
 .esp-day-wrap select.sel-cap { background:var(--atencion-bg); }
 .esp-day-wrap select.sel-dob { background:var(--info-bg); color:var(--info); font-weight:700; }
@@ -792,6 +814,7 @@ body.modo-cambios { padding-bottom:76px; }
   <div class="ley-item"><div class="ley-color cierre"></div>Cierre</div>
   <div class="ley-item"><div class="ley-color doble"></div>Turno Doble</div>
   <div class="ley-item"><div class="ley-color comp"></div>Compensación</div>
+  <div class="ley-item" id="ley-especial" style="display:none"><div class="ley-color especial"></div>Horario especial</div>
   <div class="ley-item"><div class="ley-color comida"></div>Comida</div>
   <div class="ley-item"><div class="ley-color ley-silla"></div>Ley Silla</div>
   <div class="ley-item"><div class="ley-color ausente"></div>Vacaciones / Ausente</div>
@@ -887,17 +910,70 @@ function buildTurnoInfo(hOpen, hClose) {
    se congela dentro de la semana publicada (`semanas_guardadas.semana_N
    .cierre`): el equipo ve la hora con la que se publicó, igual que los
    turnos. Sin dato, el día cierra a la hora de Admin → Equipo. */
+/* ── Horario especial por día (17-dic-2026) ──────────────────────────────
+   Además del cierre, gerencia puede cambiar la apertura (`apertura_dia`, en las
+   excepciones; `apertura`, en la semana publicada). `cierres` sigue siendo el
+   mapa día → hora de cierre de siempre; el día que ADEMÁS abre distinto lleva
+   { abre, cierra } en vez de la hora suelta (lo arma `horasSemana_`).
+
+   Si la jornada especial dura 9 h o menos no caben dos turnos: todos los que
+   trabajan ese día van de la apertura al cierre (`esJornadaCorta_`). El turno
+   de fondo (apertura, cierre, doble…) se conserva en los datos: de él salen la
+   rotación y el historial. */
+const JORNADA_CORTA = 9;    // horas: hasta aquí, un solo turno para todos
+const JORNADA_MINIMA = 4;   // menos no deja lugar para comer por turnos
 let _turnosPorCierre = {};
-function turnosDelDia_(cierres, d) {
-  const h = Number(cierres?.[String(d)] ?? cierres?.[d]);
-  if (!h || h === _H_CLOSE) return TURNO_INFO;
-  return _turnosPorCierre[h] || (_turnosPorCierre[h] = turnosCon_(_H_OPEN, h, h - _H_CLOSE));
+function horasSemana_(cierre, apertura) {
+  const out = { ...(cierre || {}) };
+  Object.keys(apertura || {}).forEach(d => {
+    out[d] = { abre: Number(apertura[d]), cierra: Number(cierre?.[d]) || _H_CLOSE };
+  });
+  return out;
 }
-// Cierres de una semana: los congelados si ya se publicó; si no, los de la configuración.
+function horasDia_(cierres, d) {
+  const v = cierres?.[String(d)] ?? cierres?.[d];
+  const h = (v && typeof v === 'object') ? v : { abre: _H_OPEN, cierra: Number(v) || _H_CLOSE };
+  // Un dato imposible (cierra antes de abrir) no puede tumbar el horario: día normal.
+  return h.cierra > h.abre ? h : { abre: _H_OPEN, cierra: _H_CLOSE };
+}
+function esDiaEspecial_(cierres, d) {
+  const h = horasDia_(cierres, d);
+  return h.abre !== _H_OPEN || h.cierra !== _H_CLOSE;
+}
+function esJornadaCorta_(cierres, d) {
+  const h = horasDia_(cierres, d);
+  return esDiaEspecial_(cierres, d) && h.cierra - h.abre <= JORNADA_CORTA;
+}
+function turnosDelDia_(cierres, d) {
+  if (!esDiaEspecial_(cierres, d)) return TURNO_INFO;
+  const { abre, cierra } = horasDia_(cierres, d), k = abre + '-' + cierra;
+  return _turnosPorCierre[k] || (_turnosPorCierre[k] = esJornadaCorta_(cierres, d)
+    ? turnosJornadaCorta_(abre, cierra)
+    : turnosCon_(abre, cierra, (cierra - _H_CLOSE) - (abre - _H_OPEN)));
+}
+// Todos los turnos del día, con la jornada completa de la tienda.
+function turnosJornadaCorta_(abre, cierra) {
+  const t = { label: `HORARIO ESPECIAL ${fmtH(abre)}–${fmtH(cierra)}`, cls: 'especial', entrada: abre, salida: cierra, ls1: '', ls2: '' };
+  const todos = { ger: {}, as: {} };
+  Object.keys(TURNO_INFO.ger).forEach(k => { todos.ger[k] = t; });
+  Object.keys(TURNO_INFO.as).forEach(k => { todos.as[k] = t; });
+  return todos;
+}
+/* Ley Silla de la jornada corta. Como todos entran a la misma hora, los asesores
+   se sientan uno tras otro (cada 10 min) y no a la vez. El primer descanso va a
+   la 1.5 h de abrir, antes de las comidas; el segundo en la última hora, cuando
+   ya nadie está comiendo. En jornadas de menos de 6 h solo cabe el segundo. */
+function leySillaCorta_(persona, { abre, cierra }) {
+  const i = Math.max(0, ASESORES.indexOf(persona)) % 3;
+  const r = h => `${fmtH(h + i / 6)} a ${fmtH(h + (i + 1) / 6)}`;
+  return { ls1: cierra - abre >= 6 ? r(abre + 1.5) : '', ls2: r(cierra - 1) };
+}
+// Horas de una semana: las congeladas si ya se publicó; si no, las de la configuración.
 function cierresDe_(semN) {
   const g = _cache.semanas_guardadas?.[`semana_${semN}`];
-  if (g) return g.cierre || {};
-  return _cache.excepciones?.[`semana_${semN}`]?.cierre_dia || {};
+  if (g) return horasSemana_(g.cierre, g.apertura);
+  const e = _cache.excepciones?.[`semana_${semN}`];
+  return horasSemana_(e?.cierre_dia, e?.apertura_dia);
 }
 let _cierreActual = {};
 
@@ -911,6 +987,8 @@ function turnosCon_(hOpen, hClose, desfase) {
   const gAp = hOpen, gCi = hClose - 8.5, gCo = gCi + 2;
   const aAp = hOpen + 1, aA10 = hOpen, aCi = hClose - 8.5;
   const lsC = hOpen + desfase;   // la Ley Silla del cierre se recorre con el cierre
+  // Con 3 h de desfase (p. ej. 09:00–23:00) el 2º descanso de apertura caería junto con el 1º de cierre: va media hora antes.
+  const lsA2 = hOpen + (desfase === 3 ? 6.5 : 7);
   return {
     ger: {
       apertura:      { label: `APERTURA ${fmtH(gAp)}–${fmtH(gAp+9)}`,      cls: 'apertura', entrada: gAp  },
@@ -920,8 +998,8 @@ function turnosCon_(hOpen, hClose, desfase) {
       comp_cierre:   { label: `CIERRE ${fmtH(gCo)}–${fmtH(hClose)}`,       cls: 'comp',     entrada: gCo  },
     },
     as: {
-      apertura:    { label: `APERTURA ${fmtH(aAp)}–${fmtH(aAp+9)}`,   cls: 'apertura', entrada: aAp,  ls1: `${fmtH(hOpen+2)} a ${fmtH(hOpen+2+1/6)}`,  ls2: `${fmtH(hOpen+7)} a ${fmtH(hOpen+7+1/6)}`  },
-      apertura_10: { label: `APERTURA ${fmtH(aA10)}–${fmtH(aA10+9)}`, cls: 'apertura', entrada: aA10, ls1: `${fmtH(hOpen+2)} a ${fmtH(hOpen+2+1/6)}`,  ls2: `${fmtH(hOpen+7)} a ${fmtH(hOpen+7+1/6)}`  },
+      apertura:    { label: `APERTURA ${fmtH(aAp)}–${fmtH(aAp+9)}`,   cls: 'apertura', entrada: aAp,  ls1: `${fmtH(hOpen+2)} a ${fmtH(hOpen+2+1/6)}`,  ls2: `${fmtH(lsA2)} a ${fmtH(lsA2+1/6)}`  },
+      apertura_10: { label: `APERTURA ${fmtH(aA10)}–${fmtH(aA10+9)}`, cls: 'apertura', entrada: aA10, ls1: `${fmtH(hOpen+2)} a ${fmtH(hOpen+2+1/6)}`,  ls2: `${fmtH(lsA2)} a ${fmtH(lsA2+1/6)}`  },
       cierre:      { label: `CIERRE ${fmtH(aCi)}–${fmtH(hClose)}`,    cls: 'cierre',   entrada: aCi,  ls1: `${fmtH(lsC+4)} a ${fmtH(lsC+4+1/6)}`,  ls2: `${fmtH(lsC+8.5)} a ${fmtH(lsC+8.5+1/6)}` },
     }
   };
@@ -1230,7 +1308,7 @@ async function sincronizarAvisos_(semN) {
   const dom = domingoDeNumero_(semN);
   if (!dom) return;   // semana lejana: ni ha empezado a importar ni ya importa
   const g = _cache.semanas_guardadas?.[`semana_${semN}`];
-  const { filas, sinNumero } = g ? filasAvisosSemana_(g.dias, dom, g.cierre || {}) : { filas: [], sinNumero: [] };
+  const { filas, sinNumero } = g ? filasAvisosSemana_(g.dias, dom, horasSemana_(g.cierre, g.apertura)) : { filas: [], sinNumero: [] };
   const fin = new Date(dom); fin.setDate(fin.getDate() + 6);
   try {
     const { data, error } = await _sb.rpc('avisos_semana_guardar', {
@@ -1417,7 +1495,7 @@ function hoyEnHorario_() {
   const hoy = new Date();
   const sem = semanaISO(new Date(domingoDeSemanaDe(hoy).getTime() + 86400000));
   const g = _cache.semanas_guardadas?.[`semana_${sem}`];
-  return g ? { dias: g.dias, cierre: g.cierre || {}, d: hoy.getDay(), fecha: fechaLocal_(hoy) } : null;
+  return g ? { dias: g.dias, cierre: horasSemana_(g.cierre, g.apertura), d: hoy.getDay(), fecha: fechaLocal_(hoy) } : null;
 }
 
 async function renderPanelLs_(forzar) {
@@ -2842,18 +2920,30 @@ function renderFormProxima() {
       })()}</td>
       ${espCell}</tr>`;
   }).join('');
-  /* Cierre por día (9-dic-2026): solo más tarde que el normal. Quien cierra se
-     recorre con la tienda; ver `turnosDelDia_`. */
-  const hBase = eq.horaCierre ?? 21;
+  /* Horario especial de la tienda (17-dic-2026): apertura y cierre de cada día.
+     Con 9 h o menos todos van de apertura a cierre; ver `turnosDelDia_`. */
+  const aBase = eq.horaApertura ?? 10, hBase = eq.horaCierre ?? 21;
+  const opcHoras = (de, a, v) => {
+    const hs = [];
+    for (let h = de; h <= a; h++) hs.push(h);
+    if (!hs.includes(v)) { hs.push(v); hs.sort((x, y) => x - y); }   // lo ya guardado siempre se puede ver
+    return hs.map(h => `<option value="${h}"${h === v ? ' selected' : ''}>${fmtH(h)}</option>`).join('');
+  };
   const cierreHtml = `<div class="prox-cierre">
-    <div class="t-12b">🌙 Cierre de la tienda <span class="nota">— quien cierra entra y sale más tarde ese día</span></div>
-    <div class="esp-grid">${[0,1,2,3,4,5,6].map(d => {
-      const v = Number(excSem.cierre_dia?.[String(d)]) || hBase;
-      return `<div class="esp-day-wrap"><span class="esp-lbl">${DIAS_NOMBRES[d].slice(0,3)}</span>
-        <select class="cierre-dia-sel${v !== hBase ? ' sel-ci' : ''}" data-dia="${d}"
-          onchange="this.classList.toggle('sel-ci', Number(this.value) !== ${hBase})">
-          ${[hBase, hBase + 1, hBase + 2].map(h => `<option value="${h}"${h === v ? ' selected' : ''}>${fmtH(h)}</option>`).join('')}
-        </select></div>`;
+    <div class="t-12b">🕒 Horario especial de la tienda <span class="nota">— cambia la hora solo del día que abra o cierre distinto</span></div>
+    <div class="hesp-grid">${[0,1,2,3,4,5,6].map(d => {
+      const abre   = Number(excSem.apertura_dia?.[String(d)]) || aBase;
+      const cierra = Number(excSem.cierre_dia?.[String(d)])   || hBase;
+      const est = estadoHoras_(abre, cierra, aBase, hBase);
+      return `<div class="hesp-dia ${est.cls}">
+        <div class="hesp-cab"><span>${fechaDiaProx_(d)}</span>
+          <button type="button" class="hesp-normal" onclick="horaDiaNormal(this)">↩ Normal</button></div>
+        <div class="hesp-horas">
+          <label>Abre <select class="apertura-dia-sel" data-dia="${d}" data-base="${aBase}" onchange="onHoraDia(this)">${opcHoras(Math.min(8, aBase), 18, abre)}</select></label>
+          <label>Cierra <select class="cierre-dia-sel" data-dia="${d}" data-base="${hBase}" onchange="onHoraDia(this)">${opcHoras(10, Math.max(23, hBase + 2), cierra)}</select></label>
+        </div>
+        <div class="hesp-nota">${est.txt}</div>
+      </div>`;
     }).join('')}</div></div>`;
   const esFuturaProx  = semTarget > _base.semana;
   const tieneConfig   = !!_datosAdmin.excepciones?.[`semana_${semTarget}`] || !!_cache.semanas_guardadas?.[`semana_${semTarget}`];
@@ -2872,6 +2962,42 @@ function renderFormProxima() {
       <th>Integrante</th><th>Vacaciones</th><th>Descanso</th><th>Solicitud especial — por día</th>
     </tr></thead><tbody>${rows}</tbody></table>`;
   actualizarBotonGuardar();
+}
+// «Jue 24 dic»: la fecha del día `d` en la semana que se está configurando.
+function fechaDiaProx_(d) {
+  const f = new Date(_domingo);
+  f.setDate(f.getDate() + _semProxOffset * 7 + d);
+  const MES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  return `${DIAS_NOMBRES[d].slice(0,3)} ${f.getDate()} ${MES[f.getMonth()]}`;
+}
+/* Un solo lugar decide qué dice la tarjeta del día y si se puede guardar:
+   `cls` = '' normal · 'activo' especial · 'error' no se guarda. */
+function estadoHoras_(abre, cierra, aBase, hBase) {
+  if (abre === aBase && cierra === hBase) return { cls: '', txt: '' };
+  if (cierra <= abre) return { cls: 'error', txt: 'El cierre debe ser después de la apertura.' };
+  if (cierra - abre < JORNADA_MINIMA) return { cls: 'error', txt: `Deben ser al menos ${JORNADA_MINIMA} horas entre apertura y cierre.` };
+  if (cierra - abre <= JORNADA_CORTA) return { cls: 'activo', txt: `Todos los que trabajen van de ${fmtH(abre)} a ${fmtH(cierra)}.` };
+  return { cls: 'activo', txt: 'Sigue habiendo turno de apertura y de cierre, con estas horas.' };
+}
+function onHoraDia(sel) {
+  const caja = sel.closest('.hesp-dia');
+  const a = caja.querySelector('.apertura-dia-sel'), c = caja.querySelector('.cierre-dia-sel');
+  const est = estadoHoras_(Number(a.value), Number(c.value), Number(a.dataset.base), Number(c.dataset.base));
+  caja.className = `hesp-dia ${est.cls}`;
+  caja.querySelector('.hesp-nota').textContent = est.txt;
+}
+function horaDiaNormal(btn) {
+  const caja = btn.closest('.hesp-dia');
+  caja.querySelectorAll('select').forEach(s => { s.value = s.dataset.base; });
+  onHoraDia(caja.querySelector('select'));
+}
+// Días con horas imposibles, para no guardar (ni publicar) nada hasta corregirlos.
+function erroresHoras_(data) {
+  const eq = _equipoData || EQUIPO_DEFAULT, aBase = eq.horaApertura ?? 10, hBase = eq.horaCierre ?? 21;
+  return [0,1,2,3,4,5,6].map(d => {
+    const est = estadoHoras_(data.apertura_dia?.[d] ?? aBase, data.cierre_dia?.[d] ?? hBase, aBase, hBase);
+    return est.cls === 'error' ? `${fechaDiaProx_(d)}: ${est.txt}` : '';
+  }).filter(Boolean);
 }
 function cambiarSemProx(delta) { _semProxOffset += delta; renderFormProxima(); }
 // 2º descanso: un toque lo pone, otro toque lo quita. Solo un día a la vez.
@@ -2951,7 +3077,7 @@ function leerFormProxima() {
   });
   const data = { vacaciones, descanso_override, turno_especial };
   if (Object.keys(descanso_extra).length) data.descanso_extra = descanso_extra;
-  // Solo los días que cierran distinto: sin dato = la hora de Admin → Equipo.
+  // Solo los días que abren o cierran distinto: sin dato = la hora de Admin → Equipo.
   const hBase = (_equipoData || EQUIPO_DEFAULT).horaCierre ?? 21;
   const cierre_dia = {};
   document.querySelectorAll('.cierre-dia-sel').forEach(sel => {
@@ -2959,6 +3085,13 @@ function leerFormProxima() {
     if (h && h !== hBase) cierre_dia[sel.dataset.dia] = h;
   });
   if (Object.keys(cierre_dia).length) data.cierre_dia = cierre_dia;
+  const aBase = (_equipoData || EQUIPO_DEFAULT).horaApertura ?? 10;
+  const apertura_dia = {};
+  document.querySelectorAll('.apertura-dia-sel').forEach(sel => {
+    const h = Number(sel.value);
+    if (h && h !== aBase) apertura_dia[sel.dataset.dia] = h;
+  });
+  if (Object.keys(apertura_dia).length) data.apertura_dia = apertura_dia;
   return { semana: semTarget, data };
 }
 
@@ -3025,6 +3158,11 @@ async function guardarAdmin() {
         msg.style.color = 'var(--alerta)'; return;
       }
       const { semana: sem, data } = leerFormProxima();
+      const malas = erroresHoras_(data);
+      if (malas.length) {
+        msg.textContent = '⚠ No se guardó. ' + malas.join(' ');
+        msg.style.color = 'var(--alerta)'; return;
+      }
       const exc = { ..._datosAdmin.excepciones, [`semana_${sem}`]: data };
       const { graves, avisos } = validarSemana(sem, exc);
       if (graves.length) {
@@ -3086,6 +3224,13 @@ async function mostrarApp(quienDice) {
 function calcularComidas(dias, cierres = _cierreActual) {
   const comidas = new Array(7).fill(null).map(() => ({}));
   for (let d = 0; d < 7; d++) {
+    /* Solo el cierre más tarde sigue la cuenta de siempre; si la tienda abre a
+       otra hora o cierra antes, la cuenta fija se saldría de la jornada. */
+    const hd = horasDia_(cierres, d);
+    if (hd.abre !== _H_OPEN || hd.cierra < _H_CLOSE) {
+      comidas[d] = comidasDiaEspecial_(dias[d], d, cierres);
+      continue;
+    }
     const trabajadores = [];
     PERSONAS.forEach(p => {
       const turno = dias[d][p];
@@ -3106,6 +3251,43 @@ function calcularComidas(dias, cierres = _cierreActual) {
     });
   }
   return comidas;
+}
+/* Comidas de un día con horario especial. Misma idea que siempre —una hora cada
+   quien, uno tras otro, por orden de entrada y a partir de la 3ª hora—, pero
+   cabiendo en la jornada: si no alcanza, se empieza antes. Cada hora se revisa
+   en tramos de 10 min: siempre queda alguien en piso que no está comiendo ni en
+   su Ley Silla, y nadie come encima de la suya. Si hay más gente que horas,
+   comen dos a la vez. */
+function comidasDiaEspecial_(dia, d, cierres) {
+  const { abre, cierra } = horasDia_(cierres, d);
+  const min = s => (String(s || '').match(/\d{1,2}:\d{2}/g) || []).map(hmAMin_);
+  const gente = PERSONAS.filter(p => turnosDelDia_(cierres, d)[EQUIPO[p].tipo]?.[dia[p]]).map(p => {
+    const inf = infoTurno(p, dia[p], d, cierres), [ent, sal] = min(inf.label);
+    return { p, tipo: EQUIPO[p].tipo, ent, sal, ls: [min(inf.ls1), min(inf.ls2)].filter(x => x.length === 2), come: null };
+  }).sort((a, b) => a.ent - b.ent || (a.tipo !== b.tipo ? (a.tipo === 'ger' ? -1 : 1) : a.p.localeCompare(b.p)));
+
+  const sentado = (g, t) => g.ls.some(([a, b]) => t >= a && t < b);
+  const comiendo = (g, t) => g.come !== null && t >= g.come && t < g.come + 60;
+  const tramos = h => [0, 10, 20, 30, 40, 50].map(m => h + m);
+  const enPiso = (yo, t) => gente.filter(g => g !== yo && t >= g.ent && t < g.sal && !comiendo(g, t) && !sentado(g, t)).length;
+  const base = Math.max(abre + 1, Math.min(abre + 3, cierra - 1 - gente.length)) * 60;
+
+  const out = {};
+  gente.forEach(g => {
+    let mejor = null;
+    for (let h = Math.ceil(g.ent / 60 + 1) * 60; h + 120 <= g.sal; h += 60) {
+      const t = tramos(h);
+      const costo = (t.some(x => !enPiso(g, x)) ? 10000 : 0)          // la tienda sola
+                  + (t.some(x => sentado(g, x)) ? 5000 : 0)            // encima de su Ley Silla
+                  + gente.filter(o => o.come === h).length * 1000      // otro ya come a esa hora
+                  + (h >= base ? h - base : 900 + base - h) / 10;      // lo más cerca de la hora de siempre
+      if (!mejor || costo < mejor.costo) mejor = { h, costo };
+    }
+    if (!mejor) return;                 // jornada sin lugar para comer
+    g.come = mejor.h;
+    out[g.p] = `Com. ${fmtH(g.come / 60)} a ${fmtH(g.come / 60 + 1)}`;
+  });
+  return out;
 }
 const INFO_DESCANSO = { label: 'DESCANSO', cls: 'descanso', comida: '', ls1: '', ls2: '' };
 const INFO_VACANTE  = { label: 'VACACIONES', cls: 'vacante', comida: '', ls1: '', ls2: '' };
@@ -3449,34 +3631,45 @@ function generarSemana(semana, historial, excepciones) {
   });
 
   // Compensación gerencia (solo si el partner existe y no es vacante)
+  const horasSem = horasSemana_(exc.cierre_dia, exc.apertura_dia);
+  const corta = d => esJornadaCorta_(horasSem, d);
   for (const ger of GERENTES) {
     const partner = GERENTES.find(g => g !== ger);
     if (!partner || EQUIPO[partner].vacante) continue;
+    // Paga las 2 h en el día anterior más cercano que trabaje sin doble ni compensación.
+    const pagarAntes = desde => {
+      for (let pd = desde; pd >= 0; pd--) {
+        const t = dias[pd][ger];
+        if (['descanso','vacante','doble','comp_apertura','comp_cierre'].includes(t) || corta(pd)) continue;
+        dias[pd][ger] = abre(t) ? 'comp_apertura' : 'comp_cierre';
+        break;
+      }
+    };
     for (let d = 0; d <= 5; d++) {
       if (dias[d][ger]!=='doble' || dias[d][partner]!=='descanso') continue;
+      // En jornada corta el «doble» es la misma jornada que la de todos: no se compensa.
+      if (corta(d)) continue;
       /* El doble que cubre el 2º descanso de la pareja NO se compensa
          (23-nov-2026, gerencia): solo se compensa el del descanso normal. */
       if (descExtra[partner] === d) continue;
+      let pagada = false, saltada = false;
       for (let nd = d+1; nd <= 6; nd++) {
         if (['descanso','vacante'].includes(dias[nd][ger])) continue;
         if (dias[nd][ger] === 'doble') continue;
+        // Ese día todos hacen la jornada completa: las 2 h se perderían. Se pasan al siguiente.
+        if (corta(nd)) { saltada = true; continue; }
         dias[nd][ger] = abre(dias[nd][ger]) ? 'comp_apertura' : 'comp_cierre';
+        pagada = true;
         break;
       }
+      if (!pagada && saltada) pagarAntes(d - 1);
     }
     /* Pareja descansa el SÁBADO (26-nov-2026, gerencia): el doble cae el último
        día de la semana y ya no queda un día después para pagar las 2 h, así
        que se pagan UN DÍA ANTES (o el anterior más cercano que trabaje sin
        doble ni compensación ya puesta). Solo en este caso se paga antes. */
     if (dias[6][ger] === 'doble' && dias[6][partner] === 'descanso'
-        && descExtra[partner] !== 6) {
-      for (let pd = 5; pd >= 0; pd--) {
-        const t = dias[pd][ger];
-        if (['descanso','vacante','doble','comp_apertura','comp_cierre'].includes(t)) continue;
-        dias[pd][ger] = abre(t) ? 'comp_apertura' : 'comp_cierre';
-        break;
-      }
-    }
+        && descExtra[partner] !== 6 && !corta(6)) pagarAntes(5);
   }
 
   if (_descMovidos.length) dias._descMovidos = _descMovidos;
@@ -3642,7 +3835,8 @@ function anioISOde_(domingo) {
 function repartirTareas(dias, semana) {
   if (!dias || !PERSONAS.length) return [];
   const presente = (p, d) => turnoPresente_(dias[d] && dias[d][p]);
-  const abre     = (p, d) => turnoAbre_(dias[d] && dias[d][p]);
+  // En jornada corta todos entran a la apertura, tenga el turno que tenga de fondo.
+  const abre     = (p, d) => turnoAbre_(dias[d] && dias[d][p]) || (esJornadaCorta_(_cierreActual, d) && presente(p, d));
   const out      = [];
   const meta     = id => CATALOGO_TAREAS.find(t => t.id === id);
   const push     = (id, dia, quienes, externos) =>
@@ -4385,7 +4579,9 @@ function infoTurno(persona, turno, dia, cierres = _cierreActual) {
     const ent = v?.entrada || '09:00', sal = v?.salida || '14:00';
     return { label: `CAPACITACIÓN ${ent}–${sal}`, cls: 'capacitacion', ls1: '', ls2: '' };
   }
-  return turnosDelDia_(cierres, dia)[EQUIPO[persona].tipo]?.[turno] ?? { label: turno, cls: '', ls1: '', ls2: '' };
+  const tipo = EQUIPO[persona].tipo, inf = turnosDelDia_(cierres, dia)[tipo]?.[turno];
+  if (inf && tipo === 'as' && esJornadaCorta_(cierres, dia)) return { ...inf, ...leySillaCorta_(persona, horasDia_(cierres, dia)) };
+  return inf ?? { label: turno, cls: '', ls1: '', ls2: '' };
 }
 
 function td(v, cls) {
@@ -4455,6 +4651,7 @@ function revisarDia_(dias, d) {
   const esta = p => !NO_ESTA.includes(dias[d][p]);
   const gers = GERENTES.filter(p => !EQUIPO[p].vacante && esta(p));
   if (!gers.length) av.push(`🔴 ${dia}: la tienda queda SIN gerente.`);
+  else if (esJornadaCorta_(_cierreActual, d)) return av;   // todos abren y cierran: no hay turnos que revisar
   else if (gers.length === 1 && dias[d][gers[0]] !== 'doble')
     av.push(`🟠 ${dia}: un solo gerente y no está en turno doble.`);
   if (!PERSONAS.some(p => esta(p) && TURNOS_QUE_ABREN.includes(dias[d][p]))) av.push(`🔴 ${dia}: nadie abre.`);
@@ -4478,7 +4675,10 @@ function abrirCambioDia(persona, d) {
   let html = '';
 
   // Turnos de su puesto, con su horario real
-  const turnos = OPC_TURNO_[tipo] || [];
+  // En jornada corta todos los turnos son el mismo: un solo botón.
+  const corta  = esJornadaCorta_(_cierreActual, d);
+  const deTipo = OPC_TURNO_[tipo] || [];
+  const turnos = corta ? [deTipo.includes(actual) ? actual : 'apertura'] : deTipo;
   html += `<div class="pop-sec">Turno</div><div class="pop-ops">` + turnos.map(t =>
     btn(escH_(nombreTurno_(persona, t, d)), js([{ d, p: persona, a: t }]), t === actual ? 'actual' : '')).join('') + `</div>`;
   html += `<div class="pop-ops">` +
@@ -4494,7 +4694,7 @@ function abrirCambioDia(persona, d) {
           js([{ d, p: persona, a: 'descanso' }, { d: y, p: persona, a: actual }]), 'ancho')).join('') + `</div>`;
   }
   // Atajo: intercambiar turno con alguien de su mismo puesto que ese día tiene otro
-  const pares = PERSONAS.filter(q => q !== persona && EQUIPO[q].tipo === tipo && !EQUIPO[q].vacante &&
+  const pares = corta ? [] : PERSONAS.filter(q => q !== persona && EQUIPO[q].tipo === tipo && !EQUIPO[q].vacante &&
     !NO_ESTA.includes(dias[d][q]) && dias[d][q] !== actual);
   if (trabajaHoy && pares.length) {
     html += `<div class="pop-sec">Intercambiar turno este día</div><div class="pop-ops">` + pares.map(q =>
@@ -4899,9 +5099,12 @@ function renderTabla(semana, domingo, dias, comidas) {
   for (let i = 0; i < 7; i++) {
     const f = new Date(domingo);
     f.setDate(f.getDate() + i);
-    const hC = Number(_cierreActual?.[String(i)]);
-    document.getElementById(`f${i}`).textContent = fmt(f) + (hC && hC !== _H_CLOSE ? ` · cierra ${fmtH(hC)}` : '');
+    const h = horasDia_(_cierreActual, i);
+    document.getElementById(`f${i}`).textContent = fmt(f)
+      + (h.abre !== _H_OPEN ? ` · abre ${fmtH(h.abre)}` : '') + (h.cierra !== _H_CLOSE ? ` · cierra ${fmtH(h.cierra)}` : '');
   }
+  document.getElementById('ley-especial').style.display =
+    [0,1,2,3,4,5,6].some(d => esJornadaCorta_(_cierreActual, d)) ? '' : 'none';
 
   let html = '';
 
@@ -5115,12 +5318,14 @@ async function guardarDiasSemana_(dias, cambios, semana) {
 
   const sem = { dias };
   if (cambios && cambios.length) sem.cambios = cambios;
-  /* El cierre por día se congela con la semana. Si ya estaba publicada (cambio
+  /* El cierre y la apertura por día se congelan con la semana. Si ya estaba publicada (cambio
      de un día, «Guardar semana» otra vez) se conserva el suyo; si es nueva, sale
      de la configuración de «📅 Próx. semana». */
   const prevSem = _cache.semanas_guardadas?.[`semana_${semN}`];
   const cierre = prevSem ? (prevSem.cierre || {}) : (_cache.excepciones?.[`semana_${semN}`]?.cierre_dia || {});
   if (Object.keys(cierre).length) sem.cierre = cierre;
+  const apertura = prevSem ? (prevSem.apertura || {}) : (_cache.excepciones?.[`semana_${semN}`]?.apertura_dia || {});
+  if (Object.keys(apertura).length) sem.apertura = apertura;
   const sg = { ..._cache.semanas_guardadas, [`semana_${semN}`]: sem };
   /* Se borran solo las PASADAS más viejas: se quedan las 7 anteriores a la
      actual (gerencia, 24-nov-2026), además de la actual y todas las futuras.
@@ -5273,7 +5478,7 @@ async function exportarExcel() {
   ws.getRow(6).height=24.8; ws.getRow(7).height=20.2;
 
   // Colores de turno (igual que la página) para las celdas de horas
-  const CLS_BG={ apertura:'FFE8D6C0', cierre:'FFFFF9C4', doble:'FFFFCCBC', comp:'FFE3F2FD', permiso:'FFE8F5E9', capacitacion:'FFFFF8E1' };
+  const CLS_BG={ apertura:'FFE8D6C0', cierre:'FFFFF9C4', doble:'FFFFCCBC', comp:'FFE3F2FD', permiso:'FFE8F5E9', capacitacion:'FFFFF8E1', especial:'FFBBD3EE' };
   let r=8;
   const barra=txt=>{ ws.mergeCells(`C${r}:R${r}`); const c=S(`C${r}`,txt); c.font={name:ARIAL,size:12,bold:true}; c.fill=solid(ORANGE); c.alignment=CEN; ws.getRow(r).height=20.2; r++; };
   const tCell=(addr,v,bg)=>{ const c=S(addr,v); c.font={name:ARIAL,size:10,bold:true}; c.alignment=CEN; if(bg) c.fill=solid(bg); };
