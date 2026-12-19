@@ -2717,6 +2717,14 @@ Descontinuado como activo).
 ⚠️ **No cubre:** un cambio de formato que ninguna de las ocho mire. Cada CEA que
 llegue mal se suma como muestra y, si hace falta, como señal.
 
+### Una vigencia con el año en las dos fechas salía sin fin *(18-dic-2026, v359)*
+
+El **CEA HUAWEI 326** dice «del 11 de diciembre **de 2026** al 6 de enero de
+2027». `_ceaVigencia` sólo aceptaba el año al final: las 38 promos salían sin
+fecha de fin y el botón no se armaba. Ahora el año de inicio es opcional
+(grupo `y1`) y, si viene escrito, manda. Lo cubre `pruebas/cea_anio_inicio.js`
+con la muestra `cea/cea326_items.json`.
+
 ### Un CEA con varias vigencias se guardaba con la primera *(11-dic-2026, v345)*
 
 El **CEA HUAWEI 318 PROMOCIONES DICIEMBRE 2026** (2-dic) trae tres tablas,
