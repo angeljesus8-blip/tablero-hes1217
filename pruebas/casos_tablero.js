@@ -110,6 +110,14 @@ ok('la promo que nunca ha llegado no sale en Resurtir pero sí en Promos',
      reng.length === AGOTADOS.length + RESURTIR.length && reng.every(r => /^• .+ \(SKU \d+\)$/.test(r)), msj);
   ok('el mensaje trae el agotado y el que conserva piso',
      reng.includes('• PRUEBA RELOJ 41MM AGOTADO (SKU 900098)') && reng.includes('• PRUEBA RELOJ 46MM CON PISO (SKU 900096)'), msj);
+  ok('el mensaje va en una sola lista por nombre',
+     reng.indexOf('• PRUEBA RELOJ 41MM AGOTADO (SKU 900098)') < reng.indexOf('• PRUEBA RELOJ 46MM CON PISO (SKU 900096)') &&
+     reng.join() === listaResurtir_().map(x => '• ' + x.producto + ' (SKU ' + x.sku + ')').join());
+  const _f = filtroActivo, _b = busqueda;
+  filtroActivo = 'resurtir'; busqueda = ''; render();
+  ok('Resurtir no se divide por pieza de piso',
+     !/pedir caja|pedir urgente/.test(app.innerHTML) && app.innerHTML.includes('900098') && app.innerHTML.includes('900096'));
+  filtroActivo = _f; busqueda = _b;
   compartirTexto = _comp;
   D.inventario = antes;
   calcDerivados();

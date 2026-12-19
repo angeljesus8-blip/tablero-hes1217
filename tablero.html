@@ -3111,10 +3111,14 @@ function rowResurtir(x){
   </div>`;
 }
 
-/* Solo los renglones, sin títulos ni firma (18-dic-2026, formato del gerente):
-   primero lo que no tiene nada, después lo que conserva la pieza de piso. */
+/* UNA lista por nombre, sin separar lo que conserva la pieza de piso
+   (19-dic-2026, lo pidió el gerente). La usan la pantalla y el mensaje. */
+function listaResurtir_(){
+  return [...AGOTADOS, ...RESURTIR].sort((a,b)=> a.producto.localeCompare(b.producto));
+}
+/* Solo los renglones, sin títulos ni firma (18-dic-2026, formato del gerente). */
 function resurtirWA(){
-  compartirTexto([...AGOTADOS, ...RESURTIR]
+  compartirTexto(listaResurtir_()
     .map(x => '• ' + x.producto + ' (SKU ' + x.sku + ')').join('\n'));
 }
 
@@ -3307,9 +3311,7 @@ function render(){
   const eolPend  = eolAll.filter(e=>e.estado==='pendiente');
   const eolAgot  = eolAll.filter(e=>e.estado==='agotado');
   const inv    = (D.inventario||[]).filter(x=>coincide(x.producto,x.sku)&&((x.stock||0)>0||(x.exhibe||0)>0));
-  const resurtir = RESURTIR.filter(x=>coincide(x.producto,x.sku));
-  const agotados = AGOTADOS.filter(x=>coincide(x.producto,x.sku));
-  const resurtirTodos = [...agotados, ...resurtir];
+  const resurtirTodos = listaResurtir_().filter(x=>coincide(x.producto,x.sku));
 
   if(f==='inicio'){
     const promoAct = PROMOS.filter(x=>tieneExistencia_(x.sku)).length;
@@ -3502,8 +3504,7 @@ function render(){
     }
   }
   if(f==='resurtir'){
-    if(agotados.length) html += seccion('📭 Sin existencia — pedir urgente', agotados, rowResurtir);
-    if(resurtir.length) html += seccion('🪟 Queda piso — pedir caja', resurtir, rowResurtir);
+    if(resurtirTodos.length) html += seccion('🔄 Hay que resurtir', resurtirTodos, rowResurtir);
     if(RESURTIR.length || AGOTADOS.length){
       html += `<button class="btn-wa" style="margin-top:14px" onclick="resurtirWA()">📲 Compartir lista completa por WhatsApp</button>`;
     }

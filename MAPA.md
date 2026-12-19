@@ -3144,7 +3144,7 @@ existencia", salían arriba en Precios y eran los únicos a los que el tablero
 entregar, y el cliente se iba con las manos vacías. Ahora la pastilla dice
 **«0 para vender · 1 en piso, no se vende»** y ofrece traerlo de otra tienda.
 
-*(La sección Resurtir sigue separándolos: «🪟 Queda piso — pedir caja» es la
+*(Hasta la v360 —desde la v361 es una sola lista— la sección Resurtir los separaba: «🪟 Queda piso — pedir caja» es la
 acción del gerente, distinta de la del asesor con el cliente enfrente.)*
 
 ### El Assurant del día era distinto en cada celular *(8-ago-2026, v151)*
@@ -3187,6 +3187,7 @@ Del 8-ago al 18-dic `calcDerivados()` los añadía a `AGOTADOS` desde `PROMOS`.
 lista lo que ya ha llegado alguna vez. Tampoco entra lo que solo está en el
 catálogo de referencia (sin precio). Las promos sin inventario se siguen viendo
 en Promos. El WhatsApp trae solo renglones `• PRODUCTO (SKU …)`, sin títulos.
+Desde la v361 es una sola lista por nombre (`listaResurtir_`), también en pantalla.
 
 ---
 
