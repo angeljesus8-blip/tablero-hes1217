@@ -3647,6 +3647,13 @@ se le dice «todavía no se publica».
 Lo cubre `pruebas/horario_publicado.js`, con reloj fijo; comprobada contra el
 código viejo y con cebos de cada regla.
 
+**El sábado después de las 5, HOY va aparte** (19-dic-2026). Al pasar a la semana
+siguiente se iba la tarjeta de hoy, y con ella Ley Silla, comida y salida.
+`hoyAparte_()` la pinta arriba hasta medianoche, del horario publicado de la
+semana en curso, aunque la siguiente no esté publicada. Para repintar se usa
+`repintarMovil_()`, no `renderMovil` directo. Lo cubre
+`pruebas/horario_sabado_tarde.js`.
+
 ### Cada quien ve su horario *(6-sep-2026, v230)*
 
 Pedido en piso: el equipo ve **solo su semana**; el gerente y el subgerente, la

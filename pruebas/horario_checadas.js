@@ -34,6 +34,16 @@
    ============================================================ */
 'use strict';
 process.env.TZ = 'America/Mexico_City';
+/* Estas pruebas usan la hora real. El sábado desde las 5 p. m. la app ya enseña
+   la semana siguiente (eso lo cubre horario_sabado_tarde.js) y aquí fallaba todo:
+   ese rato se corre con el reloj un día atrás, para no frenar una publicación. */
+if (new Date().getDay() === 6 && new Date().getHours() >= 17) {
+  const Real = Date;
+  global.Date = class extends Real {
+    constructor(...a) { a.length ? super(...a) : super(Real.now() - 864e5); }
+    static now() { return Real.now() - 864e5; }
+  };
+}
 const fs = require('fs'), path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'horarios.html'), 'utf8');
 const { crearEntorno } = require('./dom.js');

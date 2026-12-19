@@ -1382,7 +1382,7 @@ async function cargarLsMias_() {
     _ls.error = 'No se pudo leer tu Ley Silla de hoy (' + ((e && e.message) || e) + ').';
   }
   _ls.cargado = true;
-  if (_pintado) renderMovil(_pintado.dias, _pintado.comidas, _pintado.domingo);
+  repintarMovil_();
 }
 
 // `botones` = false: se ve lo marcado, sin botones (no hay escaneo del QR).
@@ -1423,7 +1423,7 @@ async function lsMarcar(periodo, accion, btn) {
   _ls.error = '';
   try {
     const q = qrPendiente_();
-    if (!q) { _ls.error = 'Tu escaneo ya venció: vuelve a escanear el QR del checador.'; if (_pintado) renderMovil(_pintado.dias, _pintado.comidas, _pintado.domingo); return; }
+    if (!q) { _ls.error = 'Tu escaneo ya venció: vuelve a escanear el QR del checador.'; repintarMovil_(); return; }
     const { data, error } = await _sb.rpc('ley_silla_marcar_qr', {
       p_store: _tienda.store_id, p_token: tokenTienda_(), p_codigo: q.c,
       p_periodo: periodo, p_accion: accion });
@@ -1435,7 +1435,7 @@ async function lsMarcar(periodo, accion, btn) {
       // El mensaje va DESPUÉS de releer: cargarLsMias_ lo limpia al leer bien.
       await cargarLsMias_();
       _ls.error = msg;
-      if (_pintado) renderMovil(_pintado.dias, _pintado.comidas, _pintado.domingo);
+      repintarMovil_();
       return;
     }
     _ls.mias[periodo] = { periodo, salida: data.salida, regreso: data.regreso, por: 'asesor' };
@@ -1444,7 +1444,7 @@ async function lsMarcar(periodo, accion, btn) {
     // Nunca una marca que solo existe en la pantalla (igual que las tareas).
     _ls.error = 'No se registró: revisa tu señal e inténtalo otra vez.';
   }
-  if (_pintado) renderMovil(_pintado.dias, _pintado.comidas, _pintado.domingo);
+  repintarMovil_();
 }
 
 // El contador «llevas N min» avanza solo mientras está fuera.
@@ -2015,7 +2015,7 @@ async function cargarChMias_() {
   repintarCh_();
 }
 function repintarCh_() {
-  if (_pintado) renderMovil(_pintado.dias, _pintado.comidas, _pintado.domingo);
+  repintarMovil_();
 }
 
 // El bloque de botones de HOY. `persona` es la clave del planeador de quien entró.
@@ -4106,7 +4106,7 @@ async function cargarEncargos() {
   }
   renderTareas();
   // Las tarjetas del celular también los enseñan, y ya se pintaron sin ellos.
-  if (_pintado) renderMovil(_pintado.dias, _pintado.comidas, _pintado.domingo);
+  repintarMovil_();
 }
 
 async function guardarEncargo_() {
@@ -4981,12 +4981,51 @@ function calBloque_(persona, dias, comidas, domingo) {
   </details>`;
 }
 
+/* El sábado desde las 5 p. m. el equipo ya ve la semana siguiente, pero su día
+   no ha terminado (19-dic-2026): con la tarjeta de HOY se iban los botones de
+   Ley Silla, comida y salida de tienda. Hasta medianoche, HOY va aparte, arriba,
+   con el horario PUBLICADO de la semana en curso. Fuera de ese rato es ''. */
+function hoyAparte_() {
+  if (_puedeEditar || semanaCorrida_(domingoDeSemanaDe(new Date())) >= _base.semana) return '';
+  const yo = quienSoy(), h = hoyEnHorario_();
+  if (!yo || !h || !h.dias[h.d] || !h.dias[h.d][yo]) return '';
+  // Las horas de una capacitación salen de `_espActual`, que ya es de la otra semana.
+  const esp = _espActual;
+  let inf, com, ch;
+  try {
+    _espActual = _cache.excepciones?.[`semana_${semanaCorrida_(domingoDeSemanaDe(new Date()))}`]?.turno_especial ?? {};
+    inf = infoTurno(yo, h.dias[h.d][yo], h.d, h.cierre);
+    com = calcularComidas(h.dias, h.cierre)[h.d][yo] || '';
+    ch  = checadaPosible_() ? chBloque_(yo) : '';
+  } finally { _espActual = esp; }
+  const ls = leySillaPosible_() && (inf.ls1 || inf.ls2) ? lsBloqueQr_(inf) : '';
+  const extras = [com && `🍽 ${com}`, inf.ls1 && `🪑 ${inf.ls1}`, inf.ls2 && `🪑 ${inf.ls2}`].filter(Boolean);
+  return `<div class="mv-card mv-yo">
+      <div class="mv-head">HOY<small>Tu día de hoy; abajo va la semana que sigue</small></div>
+      <div class="mv-dia mv-hoy">
+        <div class="mv-fecha">${DIAS_CORTOS[h.d]}<b>${h.fecha.slice(-2)}</b></div>
+        <div>
+          <div class="mv-turno ${inf.cls || ''}">${inf.label || '—'}</div>
+          ${extras.length ? `<div class="mv-extra">${extras.map(x => `<span>${x}</span>`).join('')}</div>` : ''}
+          ${ch}
+          ${ls}
+        </div>
+      </div>
+    </div>`;
+}
+// Repinta las tarjetas. Sin semana pintada (aún no se publica), solo la de hoy.
+function repintarMovil_() {
+  if (_pintado) return renderMovil(_pintado.dias, _pintado.comidas, _pintado.domingo);
+  const cont = document.getElementById('vista-movil');
+  if (cont && !_puedeEditar) cont.innerHTML = hoyAparte_();
+}
+
 function renderMovil(dias, comidas, domingo) {
   const cont = document.getElementById('vista-movil');
   if (!cont) return;
   const hoyISO = fechaLocal_(new Date());
   const yo = quienSoy();
-  let html = '';
+  let html = hoyAparte_();
 
   if (yo) {
     const eq = EQUIPO[yo];
@@ -5287,6 +5326,8 @@ function renderSemana() {
   if (sinAsignar && _modoCambios) { _modoCambios = false; pintarBarraCambios_(); }
   if (sinAsignar) {
     _diasActuales = null;
+    // Al equipo no se le queda la semana anterior debajo del aviso: solo su HOY.
+    if (!_puedeEditar) { _pintado = null; repintarMovil_(); }
     /* Sin horario no hay reparto: dejar el panel puesto enseñaría las tareas de
        la semana anterior bajo el rótulo de esta. Es el mismo motivo por el que
        aquí se esconden la tabla y el pie. */
