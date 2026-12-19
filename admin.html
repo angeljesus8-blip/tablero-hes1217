@@ -2298,6 +2298,17 @@ function isoP(y,m,d){ return y+'-'+String(m).padStart(2,'0')+'-'+String(d).padSt
    del comunicado y del nombre del archivo.
    ================================================================ */
 
+/* ¿Es un ADENDUM? (19-dic-2026) Dice el número del CEA que complementa, así
+   que el ADENDUM 60 del CEA 326 se guardaba como «CEA 326» y la base, que
+   reemplaza el CEA completo, borró las 38 promos del original. Con nombre
+   propio conviven los dos. Se busca pegado al primer «CEA HUAWEI N», en el
+   encabezado o en el nombre del archivo; citado más abajo no cuenta. */
+function _ceaAdendum(flat,nom){
+  const re=/AD+[EÉ]NDUM(?:\s+(\d{1,3})\b)?/i;
+  const t=flat.match(/(AD+[EÉ]NDUM\s+(?:\d{1,3}\s+)?(?:(?:AL|DEL)\s+)?)?CEA\s+HUAWEI\s+\d{2,4}/i);
+  const m=(t&&t[1]&&t[1].match(re))||flat.slice(0,120).match(re)||String(nom||'').match(re);
+  return m?' ADENDUM'+(m[1]?' '+m[1]:''):'';
+}
 /* Saca de PDF.js los fragmentos de texto tal como vienen, con su posición y
    su ancho. NO se parten en palabras aquí: PDF.js no garantiza que un
    fragmento sea una palabra. El CEA 257 llega partido glifo por glifo
@@ -2795,7 +2806,7 @@ async function _ceaTablaPDF(file){
      mismo día, el número más alto) y reemplaza un CEA completo si se vuelve
      a subir. Sin número legible, el nombre del archivo hace de nombre. */
   const mCea=flat.match(/CEA\s+HUAWEI\s+(\d{2,4})/i)||flat.match(/Comunicaci[oó]n en Acci[oó]n\s*-\s*(\d{2,4})/i);
-  const ceaInfo={cea:mCea?'CEA '+mCea[1]:'archivo: '+String(file.name||'sin nombre'),
+  const ceaInfo={cea:mCea?'CEA '+mCea[1]+_ceaAdendum(flat,nom):'archivo: '+String(file.name||'sin nombre'),
                  cea_num:mCea?+mCea[1]:null, cea_fecha:fechaDoc||''};
   const revision=_ceaRevision({flat:flat,seen:seen,cols:cols,crudas:crudas,msiCols:msiCols,
                                filas:filas,bloques:bloques,avisos:avisos,esLista:esLista});
@@ -2818,7 +2829,7 @@ async function _ceaTablaPDF(file){
       return {sku:r.sku,desc:r.desc,pa:pa&&pa!==pn?pa.v:'',pn:pn?pn.v:'',msi:msi,d1:d1.iso,
               activo:!!r.estTok&&/ACTIV/i.test(r.estTok)};
     }).filter(r=>r.pn);
-    return {tipo:'lista',rows:filasLista,vig:d1.txt,cea:mCea?'CEA '+mCea[1]:'',revision:revision};
+    return {tipo:'lista',rows:filasLista,vig:d1.txt,cea:mCea?ceaInfo.cea:'',revision:revision};
   }
 
   /* Si ningún renglón trajo estatus manda el documento: un CEA titulado

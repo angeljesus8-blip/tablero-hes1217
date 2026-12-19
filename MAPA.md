@@ -2717,6 +2717,15 @@ Descontinuado como activo).
 ⚠️ **No cubre:** un cambio de formato que ninguna de las ocho mire. Cada CEA que
 llegue mal se suma como muestra y, si hace falta, como señal.
 
+### Un adéndum borraba las promos de su CEA *(19-dic-2026)*
+
+El **ADENDUM 60 del CEA 326** trae 4 SKU. El lector lo nombraba «CEA 326», y
+`carga_promos` reemplaza completo el CEA que se vuelve a subir: borró las 38
+promos del original. Ahora `_ceaAdendum` le da nombre propio,
+`CEA 326 ADENDUM 60`, y conviven. Sale del título, del encabezado o del nombre
+del archivo. Número y fecha se conservan, porque deciden quién manda en días
+encimados. Lo cubre `pruebas/cea_adendum.js`.
+
 ### Una vigencia con el año en las dos fechas salía sin fin *(18-dic-2026, v359)*
 
 El **CEA HUAWEI 326** dice «del 11 de diciembre **de 2026** al 6 de enero de
