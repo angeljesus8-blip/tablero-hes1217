@@ -1902,25 +1902,13 @@ function calcDerivados(){
   eolMap = {}; EOL.forEach(e=>{ eolMap[e.sku]=e.estado; });
   RESURTIR = (D.inventario||[]).filter(x=>x.stock===0 && x.exhibe>0 && !eolSkuSet.has(x.sku))
               .sort((a,b)=> a.producto.localeCompare(b.producto));
-  AGOTADOS = (D.inventario||[]).filter(x=>(x.stock||0)===0 && (x.exhibe||0)===0 && !eolSkuSet.has(x.sku))
+  /* Solo lo que ya ha llegado alguna vez (18-dic-2026, lo pidió el gerente).
+     Hasta hoy se sumaban también las promos sin fila de inventario, marcadas
+     «nunca ha llegado». Ya no: esas se ven en Promos, no en esta lista.
+     Sin precio = solo está en el catálogo de referencia: el informe de la
+     tienda nunca lo trajo (`carga_catalogo_ref` es la única que no lo pone). */
+  AGOTADOS = (D.inventario||[]).filter(x=>(x.stock||0)===0 && (x.exhibe||0)===0 && (x.precio||0)>0 && !eolSkuSet.has(x.sku))
               .sort((a,b)=> a.producto.localeCompare(b.producto));
-
-  /* Y los que están en promoción pero NUNCA han tenido fila de inventario.
-     Detectado el 8-ago-2026 con el MatePad P-Max 13.2": sale en el folleto, en
-     Precios aparece con su botón de apartar... y en la lista de resurtir no
-     estaba, porque las dos listas de arriba se arman desde `D.inventario` y ese
-     SKU no tiene fila ahí. Nadie lo iba a pedir nunca.
-
-     Es el caso más urgente de los tres, no el más raro: producto en promoción
-     vigente del que la tienda no tiene ni la de exhibición. */
-  const _conFila = new Set((D.inventario||[]).map(x=>x.sku));
-  PROMOS.forEach(p=>{
-    if(!p.sku || _conFila.has(p.sku) || eolSkuSet.has(p.sku)) return;
-    _conFila.add(p.sku);   // una promo repetida no lo pide dos veces
-    AGOTADOS.push({ sku:p.sku, producto:p.producto||('SKU '+p.sku),
-                    stock:0, exhibe:0, precio:p.pr||p.pp||0, nuncaLlego:true });
-  });
-  AGOTADOS.sort((a,b)=> a.producto.localeCompare(b.producto));
 }
 calcDerivados();
 
@@ -3103,9 +3091,7 @@ function cardAviso(x){
 }
 function rowResurtir(x){
   const sinPiso = (x.exhibe||0) === 0;
-  const badge = x.nuncaLlego
-    ? `<span class="exh" style="background:var(--alerta-bg);color:var(--rojo);font-size:var(--t-xs);font-weight:700;padding:3px 8px;border-radius:6px;white-space:nowrap;">🆕 nunca ha llegado</span>`
-    : sinPiso
+  const badge = sinPiso
     ? `<span class="exh" style="background:var(--alerta-bg);color:var(--rojo);font-size:var(--t-xs);font-weight:700;padding:3px 8px;border-radius:6px;white-space:nowrap;">📭 sin piso</span>`
     : `<span class="exh" style="background:var(--atencion-bg);color:var(--atencion);font-size:var(--t-xs);font-weight:700;padding:3px 8px;border-radius:6px;white-space:nowrap;">🪟 ${x.exhibe} piso</span>`;
   /* Mismo criterio que la sección entera, no `ROLE==='gerente'`. Con el rol,
@@ -3125,19 +3111,11 @@ function rowResurtir(x){
   </div>`;
 }
 
+/* Solo los renglones, sin títulos ni firma (18-dic-2026, formato del gerente):
+   primero lo que no tiene nada, después lo que conserva la pieza de piso. */
 function resurtirWA(){
-  const lines = ['🔄 *Resurtir · HES ' + TIENDA_NOMBRE + '*'];
-  if(AGOTADOS.length){
-    lines.push('', '📭 *Sin existencia — pedir urgente (' + AGOTADOS.length + ')*');
-    AGOTADOS.forEach(x => lines.push('• ' + x.producto + ' (SKU ' + x.sku + ')'
-      + (x.nuncaLlego ? ' — en promoción, nunca ha llegado' : '')));
-  }
-  if(RESURTIR.length){
-    lines.push('', '🪟 *Queda piso — pedir caja (' + RESURTIR.length + ')*');
-    RESURTIR.forEach(x => lines.push('• ' + x.producto + ' (SKU ' + x.sku + ')'));
-  }
-  lines.push('', '_HES ' + TIENDA_NOMBRE + ' · Odemás Grupo Gigante_');
-  compartirTexto(lines.join('\n'));
+  compartirTexto([...AGOTADOS, ...RESURTIR]
+    .map(x => '• ' + x.producto + ' (SKU ' + x.sku + ')').join('\n'));
 }
 
 function marcarNoResurtir(sku, producto, btn){

@@ -89,10 +89,31 @@ ok('Resurtir = sin nada + con pieza de piso',
    cuenta('resurtir') === AGOTADOS.length + RESURTIR.length,
    cuenta('resurtir') + ' vs ' + (AGOTADOS.length + RESURTIR.length));
 
-/* Una promo sin fila de inventario tiene que entrar igual a la lista de
-   pedidos: si no, se anuncia en el folleto y nadie la pide nunca. */
-ok('la promo sin inventario entra a Resurtir',
-   AGOTADOS.some(x => x.sku === '900099' && x.nuncaLlego));
+/* Lo que jamás ha llegado NO se pide (18-dic-2026, decisión del gerente; antes
+   era al revés). Ni la promo sin fila de inventario ni lo que solo está en el
+   catálogo de referencia, que se reconoce por no traer precio. */
+ok('la promo que nunca ha llegado no sale en Resurtir pero sí en Promos',
+   ![...AGOTADOS, ...RESURTIR].some(x => x.sku === '900099') && PROMOS.some(x => x.sku === '900099'));
+{
+  const antes = D.inventario.slice(), _comp = compartirTexto;
+  D.inventario.push({ sku:'900097', producto:'PRUEBA SOLO REFERENCIA', precio:0,   _onhand:0, _vendido:0, _exhibeRaw:0, _ev:0 },
+                    { sku:'900098', producto:'PRUEBA RELOJ 41MM AGOTADO',     precio:999, _onhand:0, _vendido:0, _exhibeRaw:0, _ev:0 },
+                    { sku:'900096', producto:'PRUEBA RELOJ 46MM CON PISO',      precio:999, _onhand:0, _vendido:0, _exhibeRaw:1, _ev:0 });
+  calcDerivados();
+  ok('lo que solo es referencia no sale en Resurtir', ![...AGOTADOS, ...RESURTIR].some(x => x.sku === '900097'));
+  ok('lo que ya llegó y se acabó sí sale', AGOTADOS.some(x => x.sku === '900098'));
+  let msj = '';
+  compartirTexto = t => { msj = t; };
+  resurtirWA();
+  const reng = msj.split('\n');
+  ok('el mensaje de Resurtir trae un renglón por producto y nada más',
+     reng.length === AGOTADOS.length + RESURTIR.length && reng.every(r => /^• .+ \(SKU \d+\)$/.test(r)), msj);
+  ok('el mensaje trae el agotado y el que conserva piso',
+     reng.includes('• PRUEBA RELOJ 41MM AGOTADO (SKU 900098)') && reng.includes('• PRUEBA RELOJ 46MM CON PISO (SKU 900096)'), msj);
+  compartirTexto = _comp;
+  D.inventario = antes;
+  calcDerivados();
+}
 
 /* El total del Assurant y la suma de las filas del equipo salen de la misma
    fuente desde v151. Si se separan, el gerente ve dos números distintos del

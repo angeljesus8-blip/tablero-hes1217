@@ -3182,9 +3182,11 @@ entrado a la tienda no tiene fila ahí, así que **no aparecía en la lista de
 pedidos** aunque estuviera anunciado en el folleto — detectado con el MatePad
 P-Max 13.2" (SKU 100305952). Nadie lo iba a pedir jamás.
 
-`calcDerivados()` los añade a `AGOTADOS` desde `PROMOS`, marcados con
-`nuncaLlego` para que salgan con badge **🆕 nunca ha llegado** en la lista y en
-el WhatsApp al CD.
+Del 8-ago al 18-dic `calcDerivados()` los añadía a `AGOTADOS` desde `PROMOS`.
+⚠️ **Retirado el 18-dic-2026 (v360) por decisión del gerente:** Resurtir solo
+lista lo que ya ha llegado alguna vez. Tampoco entra lo que solo está en el
+catálogo de referencia (sin precio). Las promos sin inventario se siguen viendo
+en Promos. El WhatsApp trae solo renglones `• PRODUCTO (SKU …)`, sin títulos.
 
 ---
 

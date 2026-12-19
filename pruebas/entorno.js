@@ -95,8 +95,8 @@ const TIENDA = {
   promos: [
     { sku:'900001', producto:'PRUEBA TEL CON STOCK', precio_reg:9999, precio_pro:8499,
       vigente_desde:dentroDe(-5), vigente_hasta:dentroDe(30), estatus:'', msi:null },
-    // promo de un SKU que NUNCA ha tenido fila de inventario: tiene que salir
-    // en Resurtir marcado "nunca ha llegado" (8-ago-2026)
+    // promo de un SKU que NUNCA ha tenido fila de inventario: sale en Promos y
+    // NO en Resurtir (18-dic-2026)
     { sku:'900099', producto:'PRUEBA PROMO SIN INVENTARIO', precio_reg:5999, precio_pro:4999,
       vigente_desde:dentroDe(-5), vigente_hasta:dentroDe(30), estatus:'', msi:null },
   ],
