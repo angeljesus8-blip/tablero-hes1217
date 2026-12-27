@@ -900,6 +900,7 @@ let _viaPin = false;
 /* Y el número de quien entró con su PIN en modo gerente. `_empno` se queda vacío a propósito (así distingue el horario
    al gerente del empleado), pero hay cosas que sí son de la PERSONA, como sus recordatorios (avisos). 30-nov-2026. */
 let _empnoPin = null;
+let _puestoSesion = '';
 /* Ver el horario de los DEMÁS es de gerente y subgerente (6-sep-2026). El
    asesor ve el suyo entero —turnos, comidas y Ley Silla— y nada más.
 
@@ -1200,6 +1201,7 @@ function fijarSesion(tienda, opciones) {
   _tienda = { store_id: tienda.store_id, nombre: tienda.nombre || '' };
   _empno  = (opciones && opciones.empno) || null;
   _puedeEditar = !!(opciones && opciones.puedeEditar);
+  _puestoSesion = (opciones && opciones.puesto) || '';
   /* Quien edita, ve. Y quien entró con su número, según su puesto: el
      subgerente que entra por el tablero no edita aquí, pero sí lleva la tienda.
 
@@ -2533,8 +2535,15 @@ function solicitudesPosible_() {
   if (_puedeEditar) return true;
   return !!(_empno && tokenTienda_());
 }
+function esGerenteTienda_() {
+  if (!_puedeEditar) return false;
+  if (!_viaPin) return true;
+  const p = String(_puestoSesion || '').toLowerCase().normalize('NFD').replace(SIN_ACENTOS_H, '').trim();
+  return p.indexOf('gerente') === 0;
+}
 function solPuedePedir_() {
-  return !!(solicitudesPosible_() && (_empno || _empnoPin) && tokenTienda_());
+  if (!solicitudesPosible_() || esGerenteTienda_()) return false;
+  return !!((_empno || _empnoPin) && tokenTienda_());
 }
 function solNoInstalado_(err) {
   const m = String((err && (err.code || err.message)) || err || '');
@@ -2542,14 +2551,16 @@ function solNoInstalado_(err) {
 }
 function solErrorTexto_(cod) {
   const mapa = {
-    sin_sesion:        'Tu sesión venció. Vuelve a entrar con tu PIN.',
-    sin_permiso:       'Solo gerencia (gerente o subgerente) puede hacer esto.',
-    fecha_invalida:    'Elige una fecha de hoy en adelante (máximo 60 días).',
-    tipo_invalido:     'Elige un tipo de cambio válido.',
-    detalle_invalido:  'Escribe un motivo corto (entre 1 y 300 letras).',
-    limite_pendientes: 'Ya tienes 5 solicitudes pendientes. Espera respuesta o cancela una.',
-    nota_larga:        'La nota debe tener máximo 300 letras.',
-    no_disponible:     'Esta solicitud ya no está pendiente.',
+    sin_sesion:           'Tu sesión venció. Vuelve a entrar con tu PIN.',
+    sin_permiso:          'Solo gerencia (gerente o subgerente) puede hacer esto.',
+    gerente_no_solicita:  'El gerente ajusta el horario directo; no necesita solicitud.',
+    propia_no_resolvible: 'No puedes aprobar ni rechazar tu propia solicitud.',
+    fecha_invalida:       'Elige una fecha de hoy en adelante (máximo 60 días).',
+    tipo_invalido:        'Elige un tipo de cambio válido.',
+    detalle_invalido:     'Escribe un motivo corto (entre 1 y 300 letras).',
+    limite_pendientes:    'Ya tienes 5 solicitudes pendientes. Espera respuesta o cancela una.',
+    nota_larga:           'La nota debe tener máximo 300 letras.',
+    no_disponible:        'Esta solicitud ya no está pendiente.',
   };
   return mapa[cod] || String(cod || 'No se pudo completar la operación.');
 }
@@ -2620,8 +2631,12 @@ function solCardGerenciaHtml_(s) {
   const estCls = ['pendiente', 'aprobada', 'rechazada', 'cancelada'].includes(s.estado) ? s.estado : 'cancelada';
   const id = Number(s.id);
   const sub = `${solFechaCorta_(s.fecha)} · ${tip}`;
+  const esMia = !!(_empnoPin && String(s.empno || '').trim() === String(_empnoPin).trim());
   let pie = '';
-  if (s.estado === 'pendiente') {
+  if (s.estado === 'pendiente' && esMia) {
+    pie = `<div class="sol-resp">Tu solicitud · esperando respuesta de gerencia</div>
+      <div class="sol-acc"><button type="button" class="sol-btn sec" onclick="solCancelar_(${id},this)">Cancelar solicitud</button></div>`;
+  } else if (s.estado === 'pendiente') {
     pie = `<div class="sol-acc">
       <input type="text" class="sol-nota-inp" id="sol-nota-${id}" maxlength="300" placeholder="Nota opcional para el asesor…">
       <button type="button" class="sol-btn ok" onclick="solResolver_(${id},'aprobada',this)">✓ Aprobar</button>
@@ -2659,7 +2674,7 @@ function pintarPanelSol_() {
       ? `<span class="sol-badge hay">${pend.length} pendiente${pend.length === 1 ? '' : 's'}</span>`
       : `<span class="sol-badge">Al día</span>`;
     const btnPedir = solPuedePedir_()
-      ? `<button type="button" class="sol-btn-head" onclick="solToggleForm_()">${_sol.formAbierto ? '✕ Cerrar' : '+ Pedir'}</button>`
+      ? `<button type="button" class="sol-btn-head prim" onclick="solToggleForm_()">${_sol.formAbierto ? '✕ Cerrar' : '+ Pedir cambio'}</button>`
       : '';
     let html = `<div class="tar-panel"><div class="tar-head">
       <div class="sol-head-row">
@@ -6247,7 +6262,7 @@ async function arrancar() {
       if (manda === true) {
         _viaPin = true;
         _empnoPin = String(heredada.emp.empno).trim();
-        fijarSesion(heredada.cfg, { puedeEditar: true });
+        fijarSesion(heredada.cfg, { puedeEditar: true, puesto: heredada.emp.puesto });
         return mostrarApp(heredada.emp.nombre || 'Gerencia');
       }
     }

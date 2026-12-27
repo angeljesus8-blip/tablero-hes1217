@@ -122,6 +122,9 @@ BEGIN
   IF v_emp IS NULL THEN
     RETURN jsonb_build_object('ok', false, 'error', 'sin_sesion');
   END IF;
+  IF public.es_gerente_(p_store, p_token) THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'gerente_no_solicita');
+  END IF;
   IF p_fecha IS NULL OR p_fecha < v_hoy OR p_fecha > v_hoy + 60 THEN
     RETURN jsonb_build_object('ok', false, 'error', 'fecha_invalida');
   END IF;
@@ -290,13 +293,21 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'error', 'nota_larga');
   END IF;
 
-  v_por := coalesce(
-    public.sesion_empno_(p_store, p_token),
-    (SELECT e.empno FROM public.empleados e
-      WHERE e.store_id = p_store AND e.user_id = auth.uid() AND e.activo = true
-      LIMIT 1),
-    'gerencia'
-  );
+  v_por := coalesce(public.quien_llama_(p_store, p_token), 'gerencia');
+
+  SELECT empno, fecha, tipo INTO v_sol
+    FROM public.solicitudes_horario
+   WHERE id = p_id
+     AND store_id = p_store
+     AND estado = 'pendiente';
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'no_disponible');
+  END IF;
+
+  IF v_sol.empno = v_por THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'propia_no_resolvible');
+  END IF;
 
   UPDATE public.solicitudes_horario
      SET estado        = p_estado,
@@ -305,12 +316,7 @@ BEGIN
          nota_gerencia = v_nota
    WHERE id = p_id
      AND store_id = p_store
-     AND estado = 'pendiente'
-  RETURNING empno, fecha, tipo INTO v_sol;
-
-  IF NOT FOUND THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'no_disponible');
-  END IF;
+     AND estado = 'pendiente';
 
   -- Aviso push de vuelta a quien pidió el cambio
   BEGIN

@@ -1537,6 +1537,7 @@ SESION_NO_SE_PRUEBA = {
     'horario_config_guardar': 'si el permiso fallara ESCRIBIRÍA de verdad; misma puerta (es_gerencia_) que horario_config_leer, que sí se prueba',
     'tarea_hecha_gerencia': 'si el permiso fallara ESCRIBIRÍA de verdad; misma puerta (es_gerencia_) que tareas_hechas_gerencia_lista, que sí se prueba',
     'checador_qr_generar': 'si el permiso fallara RETIRARÍA el QR pegado en la tienda; misma puerta (es_gerencia_) que checador_qr_info y checadas_equipo, que sí se prueban',
+    'solicitud_horario_crear': 'función de equipo (asesor y subgerente SÍ pueden crear); usa es_gerente_ solo para excluir al gerente',
 }
 
 def r_auditoria_sesion():
