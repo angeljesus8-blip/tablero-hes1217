@@ -3311,10 +3311,11 @@ async function mostrarApp(quienDice) {
 function calcularComidas(dias, cierres = _cierreActual) {
   const comidas = new Array(7).fill(null).map(() => ({}));
   for (let d = 0; d < 7; d++) {
-    /* Solo el cierre más tarde sigue la cuenta de siempre; si la tienda abre a
-       otra hora o cierra antes, la cuenta fija se saldría de la jornada. */
+    /* La cuenta fija es solo para la jornada de siempre. Con otra apertura u otro
+       cierre se recorren las entradas: con cierre 22 o 23, a quien cierra le
+       tocaba comer antes de llegar, o quien abre se iba con la tienda sola. */
     const hd = horasDia_(cierres, d);
-    if (hd.abre !== _H_OPEN || hd.cierra < _H_CLOSE) {
+    if (hd.abre !== _H_OPEN || hd.cierra !== _H_CLOSE) {
       comidas[d] = comidasDiaEspecial_(dias[d], d, cierres);
       continue;
     }
@@ -3332,8 +3333,11 @@ function calcularComidas(dias, cierres = _cierreActual) {
       a.p.localeCompare(b.p)
     );
     const base = _H_OPEN + 3;
-    trabajadores.forEach(({ p }, i) => {
-      const h = base + i;
+    let previa = 0;
+    trabajadores.forEach(({ p, entrada }, i) => {
+      // Nadie come antes de cumplir 1 h de haber entrado; de uno en uno.
+      const h = Math.max(base + i, previa + 1, Math.ceil(entrada + 1));
+      previa = h;
       comidas[d][p] = `Com. ${fmtH(h)} a ${fmtH(h + 1)}`;
     });
   }

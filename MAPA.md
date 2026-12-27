@@ -3668,6 +3668,14 @@ y Excel (oficial + «Ley Silla real»). Requiere pegar
 `supabase_ley_silla_tercer_descanso.sql` **antes** de publicar. Lo cubren
 `pruebas/horario_silla_comida.js` y `pruebas/sql_ley_silla_tercero.mjs`.
 
+**Nadie come antes de cumplir 1 h de haber entrado** *(26-dic-2026)*. La cuenta
+fija (3ª hora y una más por persona) no miraba la entrada: con cierre 22 o 23, a
+quien cierra le tocaba comer antes de llegar. Ahora todo día con cierre o
+apertura distintos a los de siempre pasa por `comidasDiaEspecial_`, que además
+evita que quien abre deje la tienda sola; la cuenta fija también respeta la hora
+mínima (turno compensado de gerencia que entra 14:30). Lo cubre
+`pruebas/horario_silla_comida.js`, bloque 3b.
+
 ### Cada quien ve su horario *(6-sep-2026, v230)*
 
 Pedido en piso: el equipo ve **solo su semana**; el gerente y el subgerente, la

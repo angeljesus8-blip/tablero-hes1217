@@ -269,6 +269,38 @@ function validarInvariantesDia(etiqueta, ent, dias, comidas, leySilla, d, cierre
        'comidas normales cambiaron: ' + JSON.stringify(comidas[0]));
   }
 
+  // ── 3b · Nadie come antes de cumplir 1 h de haber entrado (26-dic-2026) ──
+  // Con cierre 22 o 23, y con el compensado de gerencia que entra 14:30, la
+  // comida caía antes de la entrada o recién llegados.
+  for (const [base, cierra] of [[21, 21], [21, 22], [21, 23], [22, 22], [23, 23]]) {
+    R('aplicarEquipo(' + JSON.stringify(equipoCon(2, { hClose: base })) + ');');
+    const cierres = base === cierra ? {} : Object.fromEntries([0,1,2,3,4,5,6].map(d => [d, cierra]));
+    const et = '1217/base' + base + '/cierra' + cierra, arg = ', ' + JSON.stringify(cierres);
+    const casos = [
+      { G1:'apertura', G2:'cierre',   A1:'cierre', A2:'cierre' },
+      { G1:'apertura', G2:'descanso', A1:'cierre', A2:'cierre' },
+      { G1:'apertura', G2:'cierre',   A1:'cierre', A2:'descanso' },
+      { G1:'doble',    G2:'descanso', A1:'cierre', A2:'descanso' },
+      { G1:'comp_apertura', G2:'comp_cierre', A1:'cierre',   A2:'descanso' },
+      { G1:'comp_apertura', G2:'comp_cierre', A1:'descanso', A2:'descanso' },
+    ];
+    for (const dia of casos) {
+      const co = R('calcularComidas(' + JSON.stringify(new Array(7).fill(dia)) + arg + ')')[0];
+      const gente = Object.keys(dia).filter(p => dia[p] !== 'descanso').map(p => ({ p, co: rango(co[p]),
+        sh: rango(R('infoTurno(' + JSON.stringify(p) + ', ' + JSON.stringify(dia[p]) + ', 0' + arg + ')').label) }));
+      const txt = et + ' ' + JSON.stringify(dia) + ' → ' + JSON.stringify(co);
+      for (const g of gente) {
+        ok(!!g.co && g.co[0] >= g.sh[0] + 60 && g.co[1] <= g.sh[1], 'comida de ' + g.p + ' fuera de lugar: ' + txt);
+      }
+      ok(new Set(gente.map(g => g.co && g.co[0])).size === gente.length, 'dos comen a la misma hora: ' + txt);
+      // Con el cierre recorrido, quien abre espera a que llegue alguien para irse a comer.
+      if (base !== cierra && gente.length > 1 && /^(apertura|doble)$/.test(dia.G1)) {
+        const g1 = gente.find(g => g.p === 'G1');
+        ok(gente.some(o => o.p !== 'G1' && o.sh[0] <= g1.co[0]), 'quien abre come con la tienda sola: ' + txt);
+      }
+    }
+  }
+
   // ── 4 · Consistencia entre TODAS las vistas (con caso de 3 descansos!) ──
   // Día con A1 en apertura_10 (10–19) y comida 13:00 → ls1=12:30, ls2=15:30, ls3=18:00
   {
