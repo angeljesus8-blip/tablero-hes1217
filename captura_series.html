@@ -2225,18 +2225,22 @@ function irPaso(n){
 }
 
 /* ---------- Botón "Tomar foto y procesar" ---------- */
-$('btnPhoto').onclick = () => $('fileCam').click();
+$('btnPhoto').onclick = () => { marcarEnCamara_(); $('fileCam').click(); };
 $('fileCam').onchange = e => {
   const f = e.target.files && e.target.files[0];
   if(f){ irPaso(2); processImage(f); }
+  soltarEnCamara_();
   e.target.value = '';
 };
-$('btnGal').onclick = () => $('fileGal').click();
+$('fileCam').addEventListener('cancel', soltarEnCamara_);
+$('btnGal').onclick = () => { marcarEnCamara_(); $('fileGal').click(); };
 $('fileGal').onchange = e => {
   const f = e.target.files && e.target.files[0];
   if(f){ irPaso(2); processImage(f); }
+  soltarEnCamara_();
   e.target.value = '';
 };
+$('fileGal').addEventListener('cancel', soltarEnCamara_);
 /* Escribir a mano no es el camino raro: es el que queda cuando el código está
    rayado, y antes había que adivinar que se podía tocar el campo directamente. */
 // Los dos empiezan otra captura: la foto que hubiera ya no es de ella.
@@ -3491,12 +3495,13 @@ window.accProdCambio = function(){
    cargar y `null.onclick` tumbaría la captura entera al arrancar — no el panel,
    toda la pantalla. Lo cazó `pruebas/cola_ventas.js`, que respeta el orden del
    documento; es el mismo fallo del 17-ago con `edSku`. */
-window.accTomarFoto  = function(){ $('accFile').click(); };
+window.accTomarFoto  = function(){ marcarEnCamara_(); $('accFile').click(); };
 // Las dos acaban en `accFotoElegida`: comprime, guarda la evidencia y lanza el
 // OCR igual, venga del carrete o de la cámara. Dos caminos y un solo destino,
 // para que no haya una foto de galería que se guarde distinto que una de cámara.
-window.accElegirFoto = function(){ $('accFileGal').click(); };
+window.accElegirFoto = function(){ marcarEnCamara_(); $('accFileGal').click(); };
 window.accFotoElegida = function(e){
+  soltarEnCamara_();
   const f = e.target.files[0];
   /* El input se vacía SIEMPRE, incluso si no hay archivo. Sin esto, volver a
      elegir la misma foto no dispara `onchange` —el valor no cambió— y parece
@@ -4565,17 +4570,43 @@ document.addEventListener('visibilitychange', function(){
   if(document.visibilityState === 'hidden') guardarBorrador();
 });
 
-/* ---------- ¿Hay trabajo a medias? (26-sep-2026) ----------
+/* ---------- ¿Hay trabajo a medias? (26-sep-2026; ampliado 27-dic-2026) ----------
    Lo pregunta continuidad.js antes de recargar por una versión nueva de la app.
-   Lo que se PERDERÍA al recargar: la foto recién tomada, la venta esperando
-   confirmación, el ticket de accesorios leído y sin guardar, y lo que se está
-   corrigiendo. Los cuatro campos y la venta abierta NO cuentan: ya sobreviven a
-   una recarga (borrador de arriba y `hes1217_venta_abierta`). Revisando una
-   captura (paso 2 o el seguro) tampoco se recarga: los campos volverían, pero
-   en el paso 1, y eso es sacarlo de la pantalla que estaba viendo. */
+   Lo que se PERDERÍA al recargar: ir a la cámara o galería (mientras abre
+   Android y antes de que dispare `onchange`), la foto recién tomada, la venta
+   esperando confirmación, una venta abierta con varios artículos, el modo
+   preventa/apartado, cualquier panel o aviso abierto (Mr Fix, Concurso, Ventas
+   del día, corrección o avisos) y estar revisando una captura (paso 2 o 3). */
+let _enCamaraHasta = 0;
+const CAMARA_VENTANA_MS = 2 * 60 * 1000;
+const CAMARA_GRACIA_MS  = 4 * 1000;
+const PANELES_OCUPADOS_ = ['accPanel', 'accHoja', 'accFotoVer', 'cnPanel', 'cnDetPanel',
+                           'vdPanel', 'repPanel', 'mfPanel', 'mfEdit', 'modalEdit',
+                           'modalSeguro', 'modalAviso'];
+function marcarEnCamara_(){ _enCamaraHasta = Date.now() + CAMARA_VENTANA_MS; }
+function soltarEnCamara_(){ _enCamaraHasta = 0; }
+window.marcarEnCamara_ = marcarEnCamara_;
+function algunPanelAbierto_(){
+  for(let i = 0; i < PANELES_OCUPADOS_.length; i++){
+    const el = $(PANELES_OCUPADOS_[i]);
+    if(el && el.classList && el.classList.contains('show')) return true;
+  }
+  return false;
+}
+/* Al volver de la cámara/galería se deja un margen corto para que `onchange`
+   alcance a procesar la foto; si el usuario canceló sin foto, expira solo. */
+document.addEventListener('visibilitychange', function(){
+  if(document.visibilityState === 'visible' && _enCamaraHasta > Date.now()){
+    _enCamaraHasta = Math.min(_enCamaraHasta, Date.now() + CAMARA_GRACIA_MS);
+  }
+});
 window.HES_ocupado = function(){
   return !!(lastPhoto || _pendingVenta || _accFoto || (_accLineas && _accLineas.length)
-            || _edIdx !== null || _mfEditando || _paso > 1);
+            || _edIdx !== null || _mfEditando || _paso > 1
+            || _enCamaraHasta > Date.now()
+            || (_venta && _venta.n > 0)
+            || AP_MODO
+            || algunPanelAbierto_());
 };
 
 /* ---------- Vendedor / pantalla de inicio (HES 1217) ---------- */
@@ -5075,6 +5106,7 @@ window.cnVista = function(cual){
 
 /* ---------- La foto ---------- */
 window.cnFoto = async function(inp){
+  soltarEnCamara_();
   const file = inp.files && inp.files[0];
   inp.value = '';                       // para poder repetir la misma foto
   if(!file) return;
@@ -5672,9 +5704,9 @@ refreshEolVenta(); // trae los EOL con 50% activo (solo exhibición)
             🖼️ Galería</label>
         </div>
         <input id="cnFile" type="file" accept="image/*" capture="environment"
-               style="display:none" onchange="cnFoto(this)">
+               style="display:none" onclick="marcarEnCamara_()" onchange="cnFoto(this)">
         <input id="cnFileGal" type="file" accept="image/*"
-               style="display:none" onchange="cnFoto(this)">
+               style="display:none" onclick="marcarEnCamara_()" onchange="cnFoto(this)">
 
         <div id="cnLeyendo" style="display:none;text-align:center;padding:22px 0;
              font-size:13px;color:var(--tinta-2)">

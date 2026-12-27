@@ -105,7 +105,15 @@
         alguien esté escribiendo en un campo. La recarga queda pendiente y se
         hace en cuanto se libera (se mira cada 15 s y al cambiar de app). */
   var CADA_MS = 5 * 60 * 1000, BUCLE_MS = 15 * 1000, TOPE_MS = 30 * 60 * 1000;
-  var hayVersionNueva = false, pendienteDesde = 0;
+  var QUIETO_MS = 20 * 1000;
+  var hayVersionNueva = false, pendienteDesde = 0, ultimoToque = 0;
+
+  function registrarToque(){ ultimoToque = Date.now(); }
+  if(typeof window !== 'undefined' && window.addEventListener){
+    ['pointerdown', 'touchstart', 'keydown', 'wheel', 'scroll'].forEach(function(ev){
+      window.addEventListener(ev, registrarToque, { passive: true });
+    });
+  }
 
   function ocupado(){
     try {
@@ -114,13 +122,20 @@
     var a = document.activeElement;
     return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName || '') && a.type !== 'button');
   }
-  function recargarSiSePuede(){
+  function recargarSiSePuede(porCambioDeApp){
     if(!hayVersionNueva) return;
     /* Tope: algo "a medias" durante media hora es algo abandonado —una foto que
        nadie guardó—. Entonces se recarga igual, pero solo con la app en segundo
        plano, que es cuando nadie la está usando. */
     var abandonado = Date.now() - pendienteDesde > TOPE_MS && document.visibilityState === 'hidden';
     if(!abandonado && ocupado()) return;
+    /* Si la pantalla está a la vista y la acaban de tocar, esperar 20 s sin
+       toques (igual que Horarios, v356) para no recargar encima mientras
+       navegan o tocan botones. Al irse a otra app o volver sí recarga si no
+       hay nada ocupado. */
+    var tocandoAhora = !porCambioDeApp && document.visibilityState !== 'hidden'
+                       && ultimoToque > 0 && (Date.now() - ultimoToque) < QUIETO_MS;
+    if(!abandonado && tocandoAhora) return;
     try {
       var antes = +(sessionStorage.getItem('hes_recargando') || 0);
       if(Date.now() - antes < BUCLE_MS) return;
@@ -140,16 +155,16 @@
     pedirActualizacion();
     document.addEventListener('visibilitychange', function(){
       if(document.visibilityState === 'visible') pedirActualizacion();
-      recargarSiSePuede();   // al irse a otra app o volver: buen momento si está libre
+      recargarSiSePuede(true);   // al irse a otra app o volver: buen momento si está libre
     });
     setInterval(function(){
       if(document.visibilityState === 'visible') pedirActualizacion();
     }, CADA_MS);
-    setInterval(recargarSiSePuede, BUCLE_MS);
+    setInterval(function(){ recargarSiSePuede(false); }, BUCLE_MS);
     navigator.serviceWorker.addEventListener('controllerchange', function(){
       if(!hayVersionNueva) pendienteDesde = Date.now();
       hayVersionNueva = true;
-      recargarSiSePuede();
+      recargarSiSePuede(false);
     });
   }
   window.HES_recargarSiSePuede = recargarSiSePuede;   // la pantalla lo llama al liberarse
