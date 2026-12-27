@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
@@ -372,6 +372,55 @@ body.solo-mi-horario .leyenda { display: none; }
 /* En gris y no en azul: el azul de la tabla es «cierre», y una fila de tareas
    azul se leía como otro turno. */
 .tarea-td { background: var(--fondo); color: var(--tinta-2); font-size: 9px; font-weight: 600; }
+
+/* ── Solicitudes de cambio de horario (27-dic-2026 · solo 1217) ── */
+#panel-sol { display: none; }
+.sol-head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.sol-head-acc { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sol-badge { font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); }
+.sol-badge.hay { background: var(--alerta-bg); color: var(--alerta); }
+.sol-btn-head { border: 1px solid var(--linea); background: var(--superficie); color: var(--tinta); border-radius: 6px;
+  font: inherit; font-size: 11px; font-weight: 700; padding: 4px 9px; cursor: pointer; }
+.sol-btn-head.prim { background: var(--azul); border-color: var(--azul); color: var(--superficie); }
+.sol-form { padding: 10px 12px; border-top: 1px solid var(--linea); background: var(--fondo);
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sol-form label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 700; color: var(--tinta-2); }
+.sol-form .sol-full { grid-column: 1 / -1; }
+.sol-form input, .sol-form select, .sol-form textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 12px;
+  padding: 7px 8px; border: 1px solid var(--linea); border-radius: 6px; background: var(--superficie); color: var(--tinta); }
+.sol-form textarea { resize: vertical; min-height: 54px; }
+.sol-form-acc { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; }
+.sol-btn { border: 0; border-radius: 6px; padding: 8px 12px; font: inherit; font-size: 12px; font-weight: 700;
+  cursor: pointer; background: var(--azul); color: var(--superficie); }
+.sol-btn:disabled { opacity: 0.5; cursor: default; }
+.sol-btn.ok { background: var(--ok); }
+.sol-btn.no { background: var(--alerta); }
+.sol-btn.sec { background: var(--superficie); color: var(--tinta-2); border: 1px solid var(--linea); }
+.sol-msg { grid-column: 1 / -1; font-size: 11px; font-weight: 600; color: var(--alerta); }
+.sol-msg.ok { color: var(--ok); }
+.sol-lista { padding: 4px 10px 10px; }
+.sol-card { border: 1px solid var(--linea); border-left: 4px solid var(--tinta-3); border-radius: 9px;
+  padding: 9px 10px; margin-top: 8px; background: var(--superficie); }
+.sol-card.est-pendiente { border-left-color: var(--atencion); }
+.sol-card.est-aprobada  { border-left-color: var(--ok); }
+.sol-card.est-rechazada { border-left-color: var(--alerta); }
+.sol-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.sol-tit { font-size: 12.5px; font-weight: 800; color: var(--tinta); line-height: 1.3; }
+.sol-sub { font-size: 11px; color: var(--tinta-2); margin-top: 2px; }
+.sol-est { font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  background: var(--fondo); color: var(--tinta-2); }
+.sol-est.est-pendiente { background: var(--atencion-bg); color: var(--atencion); }
+.sol-est.est-aprobada  { background: var(--ok-bg); color: var(--ok); }
+.sol-est.est-rechazada { background: var(--alerta-bg); color: var(--alerta); }
+.sol-det { font-size: 12px; color: var(--tinta); margin-top: 6px; line-height: 1.4; word-break: break-word; }
+.sol-resp { font-size: 11px; color: var(--tinta-2); margin-top: 6px; padding: 6px 8px; border-radius: 6px;
+  background: var(--fondo); line-height: 1.35; }
+.sol-acc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+.sol-nota-inp { flex: 1 1 180px; min-width: 0; font: inherit; font-size: 12px; padding: 6px 8px;
+  border: 1px solid var(--linea); border-radius: 6px; background: var(--fondo); color: var(--tinta); box-sizing: border-box; }
+.sol-hist-btn { display: block; width: 100%; border: 0; border-top: 1px solid var(--linea); background: var(--fondo);
+  color: var(--tinta-2); font: inherit; font-size: 11px; font-weight: 700; padding: 8px 12px; cursor: pointer; text-align: center; }
+@media (max-width: 440px) { .sol-form { grid-template-columns: 1fr; } }
 
 /* ── Auth overlay ── */
 #overlay-login {
@@ -772,6 +821,10 @@ body.modo-cambios { padding-bottom:76px; }
 <div id="cal-propio"></div>
 <div id="vista-movil"></div>
 
+<!-- Solicitudes de cambio de horario (solo 1217). Equipo pide y ve estado;
+     gerente y subgerente ven la bandeja y aprueban/rechazan. -->
+<div id="panel-sol"></div>
+
 <!-- Checklist de piso. Lo llena renderTareas() con el reparto que sale del
      MISMO horario que se acaba de pintar. Nace oculto: en las tiendas que no
      son la 1217 no se enciende nunca. -->
@@ -1167,6 +1220,7 @@ function fijarSesion(tienda, opciones) {
   const h = document.getElementById('hdr-tienda');
   if (h) h.textContent = 'HES ' + _tienda.store_id + (_tienda.nombre ? ' · ' + _tienda.nombre : '');
   prepararAvisos_();
+  _sol.lista = []; _sol.cargado = false; _sol.sinSql = false; _sol.error = ''; _sol.aviso = ''; _sol.formAbierto = false;
 }
 
 /* ── Avisos al celular (OneSignal) · 24-nov-2026 ─────────────────────────────
@@ -2442,6 +2496,374 @@ async function hojaChecadas_(wb, dom) {
     rechazos.forEach(x => ws.addRow([x.fecha, '', nombreDeEmp_(x.empno), queCh_(x.que), hhmm_(x.hora), 'QR v' + x.qr]));
   }
 }
+
+/* ── Solicitudes de cambio de horario (27-dic-2026 · solo 1217) ───────────────
+   Cualquier integrante del equipo con PIN pide un cambio (turno, descanso,
+   permiso o intercambio); gerente y subgerente (`_puedeEditar` / `es_gerencia_`)
+   ven la bandeja y aprueban o rechazan con nota opcional. Aprobar NO mueve
+   celdas del horario solas para no dejar huecos de apertura/cierre/gerencia. */
+const SOL_TIPOS = {
+  turno:       '🔄 Cambio de turno',
+  descanso:    '😴 Cambio de descanso',
+  permiso:     '📝 Permiso',
+  intercambio: '🤝 Intercambio con compañero',
+};
+const SOL_ESTADOS = {
+  pendiente: '⏳ Pendiente',
+  aprobada:  '✓ Aprobada',
+  rechazada: '✕ Rechazada',
+  cancelada: 'Cancelada',
+};
+const _sol = {
+  lista: [],
+  cargado: false,
+  cargando: false,
+  sinSql: false,
+  error: '',
+  aviso: '',
+  formAbierto: false,
+  enviando: false,
+  msgForm: '',
+  msgFormOk: false,
+  verResueltas: false,
+};
+
+function solicitudesPosible_() {
+  if (!_tienda || _tienda.store_id !== TIENDA_TAREAS) return false;
+  if (_puedeEditar) return true;
+  return !!(_empno && tokenTienda_());
+}
+function solPuedePedir_() {
+  return !!(solicitudesPosible_() && (_empno || _empnoPin) && tokenTienda_());
+}
+function solNoInstalado_(err) {
+  const m = String((err && (err.code || err.message)) || err || '');
+  return /PGRST202|Could not find the function|404/i.test(m);
+}
+function solErrorTexto_(cod) {
+  const mapa = {
+    sin_sesion:        'Tu sesión venció. Vuelve a entrar con tu PIN.',
+    sin_permiso:       'Solo gerencia (gerente o subgerente) puede hacer esto.',
+    fecha_invalida:    'Elige una fecha de hoy en adelante (máximo 60 días).',
+    tipo_invalido:     'Elige un tipo de cambio válido.',
+    detalle_invalido:  'Escribe un motivo corto (entre 1 y 300 letras).',
+    limite_pendientes: 'Ya tienes 5 solicitudes pendientes. Espera respuesta o cancela una.',
+    nota_larga:        'La nota debe tener máximo 300 letras.',
+    no_disponible:     'Esta solicitud ya no está pendiente.',
+  };
+  return mapa[cod] || String(cod || 'No se pudo completar la operación.');
+}
+function solFechaCorta_(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+  if (!m) return String(iso || '');
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const dia = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'][d.getDay()];
+  const mes = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][d.getMonth()];
+  return `${dia} ${d.getDate()} ${mes}`;
+}
+function solRangoFechas_() {
+  const hoy = new Date();
+  const man = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1);
+  const max = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 60);
+  return { min: fechaLocal_(hoy), def: fechaLocal_(man), max: fechaLocal_(max) };
+}
+function solFormHtml_() {
+  const r = solRangoFechas_();
+  const opts = Object.keys(SOL_TIPOS).map(k => `<option value="${k}">${escH_(SOL_TIPOS[k])}</option>`).join('');
+  return `<div class="sol-form" id="sol-form">
+    <label>Fecha<input type="date" id="sol-fecha" min="${r.min}" max="${r.max}" value="${r.def}"></label>
+    <label>Tipo de cambio<select id="sol-tipo">${opts}</select></label>
+    <label class="sol-full">Motivo o detalle
+      <textarea id="sol-detalle" maxlength="300" placeholder="Ej. Cita médica a las 11, o cambiar turno por cierre con compañero"></textarea>
+    </label>
+    <div class="sol-form-acc">
+      <button type="button" class="sol-btn" id="sol-btn-enviar" onclick="solEnviar_(this)"${_sol.enviando ? ' disabled' : ''}>Enviar solicitud</button>
+      <button type="button" class="sol-btn sec" onclick="solToggleForm_(false)">Cancelar</button>
+    </div>
+    ${_sol.msgForm ? `<div class="sol-msg${_sol.msgFormOk ? ' ok' : ''}">${escH_(_sol.msgForm)}</div>` : ''}
+  </div>`;
+}
+function solToggleForm_(abrir) {
+  _sol.formAbierto = (abrir === undefined) ? !_sol.formAbierto : !!abrir;
+  _sol.msgForm = '';
+  _sol.msgFormOk = false;
+  pintarPanelSol_();
+}
+function solToggleResueltas_() {
+  _sol.verResueltas = !_sol.verResueltas;
+  pintarPanelSol_();
+}
+function solCardEquipoHtml_(s) {
+  const est = SOL_ESTADOS[s.estado] || s.estado;
+  const tip = SOL_TIPOS[s.tipo] || s.tipo;
+  const estCls = ['pendiente', 'aprobada', 'rechazada', 'cancelada'].includes(s.estado) ? s.estado : 'cancelada';
+  let resp = '';
+  if (s.estado === 'aprobada' || s.estado === 'rechazada') {
+    const quien = s.resuelta_por_nombre ? ` por ${escH_(s.resuelta_por_nombre)}` : '';
+    const nota  = s.nota_gerencia ? `<br><b>Nota:</b> ${escH_(s.nota_gerencia)}` : '';
+    resp = `<div class="sol-resp">${s.estado === 'aprobada' ? '✓ Aprobada' : '✕ Rechazada'}${quien}${nota}</div>`;
+  }
+  const acc = s.estado === 'pendiente'
+    ? `<div class="sol-acc"><button type="button" class="sol-btn sec" onclick="solCancelar_(${Number(s.id)},this)">Cancelar solicitud</button></div>`
+    : '';
+  return `<div class="sol-card est-${estCls}">
+    <div class="sol-top">
+      <div><div class="sol-tit">${escH_(solFechaCorta_(s.fecha))} · ${escH_(tip)}</div></div>
+      <span class="sol-est est-${estCls}">${escH_(est)}</span>
+    </div>
+    <div class="sol-det">${escH_(s.detalle)}</div>${resp}${acc}
+  </div>`;
+}
+function solCardGerenciaHtml_(s) {
+  const est = SOL_ESTADOS[s.estado] || s.estado;
+  const tip = SOL_TIPOS[s.tipo] || s.tipo;
+  const estCls = ['pendiente', 'aprobada', 'rechazada', 'cancelada'].includes(s.estado) ? s.estado : 'cancelada';
+  const id = Number(s.id);
+  const sub = `${solFechaCorta_(s.fecha)} · ${tip}`;
+  let pie = '';
+  if (s.estado === 'pendiente') {
+    pie = `<div class="sol-acc">
+      <input type="text" class="sol-nota-inp" id="sol-nota-${id}" maxlength="300" placeholder="Nota opcional para el asesor…">
+      <button type="button" class="sol-btn ok" onclick="solResolver_(${id},'aprobada',this)">✓ Aprobar</button>
+      <button type="button" class="sol-btn no" onclick="solResolver_(${id},'rechazada',this)">✕ Rechazar</button>
+    </div>`;
+  } else {
+    const quien = s.resuelta_por_nombre ? ` por ${escH_(s.resuelta_por_nombre)}` : '';
+    const nota  = s.nota_gerencia ? ` · ${escH_(s.nota_gerencia)}` : '';
+    pie = `<div class="sol-resp">${s.estado === 'aprobada' ? '✓ Aprobada' : '✕ Rechazada'}${quien}${nota}</div>`;
+  }
+  return `<div class="sol-card est-${estCls}" data-sol-id="${id}">
+    <div class="sol-top">
+      <div>
+        <div class="sol-tit">${escH_(s.nombre || s.empno || 'Equipo')}</div>
+        <div class="sol-sub">${escH_(sub)}</div>
+      </div>
+      <span class="sol-est est-${estCls}">${escH_(est)}</span>
+    </div>
+    <div class="sol-det">${escH_(s.detalle)}</div>${pie}
+  </div>`;
+}
+function pintarPanelSol_() {
+  const cont = document.getElementById('panel-sol');
+  if (!cont) return;
+  if (!solicitudesPosible_() || _sol.sinSql) {
+    cont.style.display = 'none'; cont.innerHTML = ''; return;
+  }
+  cont.style.display = 'block';
+  const lista = _sol.lista || [];
+
+  if (_puedeEditar) {
+    const pend = lista.filter(x => x.estado === 'pendiente');
+    const res  = lista.filter(x => x.estado !== 'pendiente');
+    const badge = pend.length
+      ? `<span class="sol-badge hay">${pend.length} pendiente${pend.length === 1 ? '' : 's'}</span>`
+      : `<span class="sol-badge">Al día</span>`;
+    const btnPedir = solPuedePedir_()
+      ? `<button type="button" class="sol-btn-head" onclick="solToggleForm_()">${_sol.formAbierto ? '✕ Cerrar' : '+ Pedir'}</button>`
+      : '';
+    let html = `<div class="tar-panel"><div class="tar-head">
+      <div class="sol-head-row">
+        <span>📥 Solicitudes de cambio</span>
+        <div class="sol-head-acc">${badge}${btnPedir}
+          <button type="button" class="sol-btn-head" onclick="cargarSolicitudes_(true)" title="Actualizar">↻</button>
+        </div>
+      </div>
+      <small>Gerente y subgerente · aprobar no cambia celdas solas (ajusta en ✏️ Cambiar días si aplica)</small>
+    </div>`;
+    if (_sol.formAbierto && solPuedePedir_()) html += solFormHtml_();
+    if (_sol.aviso) html += `<div class="tar-nota">${escH_(_sol.aviso)}</div>`;
+    if (_sol.error) html += `<div class="tar-nota">⚠ ${escH_(_sol.error)}</div>`;
+    if (_sol.cargando && !_sol.cargado) {
+      html += `<div class="tar-vacia">Cargando solicitudes…</div>`;
+    } else if (!pend.length && !_sol.error) {
+      html += `<div class="tar-vacia">Sin solicitudes pendientes.</div>`;
+    } else if (pend.length) {
+      html += `<div class="sol-lista">${pend.map(solCardGerenciaHtml_).join('')}</div>`;
+    }
+    if (res.length) {
+      html += `<button type="button" class="sol-hist-btn" onclick="solToggleResueltas_()">${_sol.verResueltas ? '▲ Ocultar resueltas' : '▼ Ver resueltas recientes'} (${res.length})</button>`;
+      if (_sol.verResueltas) html += `<div class="sol-lista">${res.map(solCardGerenciaHtml_).join('')}</div>`;
+    }
+    html += `</div>`;
+    cont.innerHTML = html;
+    return;
+  }
+
+  // Vista del equipo: botón para pedir cambio + sus solicitudes
+  let html = `<div class="tar-panel"><div class="tar-head">
+    <div class="sol-head-row">
+      <span>📝 Solicitud de cambio de horario</span>
+      <div class="sol-head-acc">
+        <button type="button" class="sol-btn-head prim" onclick="solToggleForm_()">${_sol.formAbierto ? '✕ Cerrar' : '+ Pedir cambio'}</button>
+      </div>
+    </div>
+    <small>Tu solicitud le llega a gerente y subgerente para revisión</small>
+  </div>`;
+  if (_sol.formAbierto) html += solFormHtml_();
+  if (_sol.aviso) html += `<div class="tar-nota">${escH_(_sol.aviso)}</div>`;
+  if (_sol.error) {
+    html += `<div class="tar-nota">⚠ ${escH_(_sol.error)} <button type="button" class="sol-btn-head" onclick="cargarSolicitudes_(true)">↻ Reintentar</button></div>`;
+  } else if (_sol.cargando && !_sol.cargado) {
+    html += `<div class="tar-vacia">Cargando tus solicitudes…</div>`;
+  } else if (!lista.length) {
+    html += `<div class="tar-vacia">No tienes solicitudes recientes. Usa «+ Pedir cambio» cuando necesites mover un turno o descanso.</div>`;
+  } else {
+    html += `<div class="sol-lista">${lista.map(solCardEquipoHtml_).join('')}</div>`;
+  }
+  html += `</div>`;
+  cont.innerHTML = html;
+}
+async function cargarSolicitudes_(forzar) {
+  if (!solicitudesPosible_()) { pintarPanelSol_(); return; }
+  if (_sol.cargando || (_sol.cargado && !forzar)) { pintarPanelSol_(); return; }
+  _sol.cargando = true;
+  if (!_sol.cargado) pintarPanelSol_();
+  try {
+    const fn = _puedeEditar ? 'solicitudes_horario_lista' : 'solicitudes_horario_mias';
+    const { data, error } = await _sb.rpc(fn, {
+      p_store: _tienda.store_id,
+      p_token: tokenTienda_() || '',
+    });
+    if (error) {
+      if (solNoInstalado_(error)) { _sol.sinSql = true; _sol.error = ''; return; }
+      throw error;
+    }
+    _sol.sinSql = false;
+    if (data === null || data === undefined) {
+      _sol.lista = [];
+      _sol.error = '';
+    } else if (Array.isArray(data)) {
+      _sol.lista = data;
+      _sol.error = '';
+    } else {
+      _sol.lista = [];
+      _sol.error = 'Respuesta inesperada al leer solicitudes.';
+    }
+    _sol.cargado = true;
+  } catch (e) {
+    _sol.error = 'No se pudieron leer las solicitudes: ' + ((e && e.message) || e);
+  } finally {
+    _sol.cargando = false;
+    pintarPanelSol_();
+  }
+}
+function renderPanelSol_(forzar) {
+  if (!solicitudesPosible_()) { pintarPanelSol_(); return; }
+  if (forzar || !_sol.cargado) cargarSolicitudes_(!!forzar);
+  else pintarPanelSol_();
+}
+async function solEnviar_(btn) {
+  if (_sol.enviando || !solPuedePedir_()) return;
+  const fecha = (document.getElementById('sol-fecha')?.value || '').trim();
+  const tipo  = (document.getElementById('sol-tipo')?.value || '').trim();
+  const det   = (document.getElementById('sol-detalle')?.value || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) { _sol.msgForm = 'Elige una fecha válida.'; _sol.msgFormOk = false; pintarPanelSol_(); return; }
+  if (!det) { _sol.msgForm = 'Escribe el motivo o detalle del cambio.'; _sol.msgFormOk = false; pintarPanelSol_(); return; }
+  _sol.enviando = true; _sol.msgForm = ''; _sol.aviso = '';
+  if (btn) btn.disabled = true;
+  try {
+    const { data, error } = await _sb.rpc('solicitud_horario_crear', {
+      p_store:   _tienda.store_id,
+      p_token:   tokenTienda_() || '',
+      p_fecha:   fecha,
+      p_tipo:    tipo,
+      p_detalle: det,
+    });
+    if (error) throw error;
+    if (!data || data.ok !== true) {
+      _sol.msgForm = solErrorTexto_(data && data.error);
+      _sol.msgFormOk = false;
+      pintarPanelSol_();
+      return;
+    }
+    _sol.formAbierto = false;
+    _sol.msgForm = '';
+    _sol.aviso = 'Solicitud enviada ✓ Gerencia ya puede verla.';
+    await cargarSolicitudes_(true);
+  } catch (e) {
+    _sol.msgForm = 'No se pudo enviar: ' + ((e && e.message) || e);
+    _sol.msgFormOk = false;
+    pintarPanelSol_();
+  } finally {
+    _sol.enviando = false;
+    if (btn) btn.disabled = false;
+  }
+}
+async function solCancelar_(id, btn) {
+  if (!solPuedePedir_() || !confirm('¿Cancelar esta solicitud?')) return;
+  if (btn) btn.disabled = true;
+  _sol.aviso = '';
+  try {
+    const { data, error } = await _sb.rpc('solicitud_horario_cancelar', {
+      p_store: _tienda.store_id,
+      p_token: tokenTienda_() || '',
+      p_id:    id,
+    });
+    if (error) throw error;
+    if (!data || data.ok !== true) {
+      _sol.error = solErrorTexto_(data && data.error);
+      pintarPanelSol_();
+      return;
+    }
+    _sol.aviso = 'Solicitud cancelada.';
+    await cargarSolicitudes_(true);
+  } catch (e) {
+    _sol.error = 'No se pudo cancelar: ' + ((e && e.message) || e);
+    pintarPanelSol_();
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+async function solResolver_(id, estado, btn) {
+  if (!_puedeEditar || !solicitudesPosible_()) return;
+  const nota = (document.getElementById('sol-nota-' + id)?.value || '').trim();
+  const card = btn ? btn.closest('.sol-card') : null;
+  const btns = card ? Array.from(card.querySelectorAll('button')) : (btn ? [btn] : []);
+  btns.forEach(b => { b.disabled = true; });
+  _sol.aviso = ''; _sol.error = '';
+  try {
+    const { data, error } = await _sb.rpc('solicitud_horario_resolver', {
+      p_store:  _tienda.store_id,
+      p_token:  tokenTienda_() || '',
+      p_id:     id,
+      p_estado: estado,
+      p_nota:   nota || null,
+    });
+    if (error) throw error;
+    if (!data || data.ok !== true) {
+      _sol.error = solErrorTexto_(data && data.error);
+      pintarPanelSol_();
+      return;
+    }
+    _sol.aviso = estado === 'aprobada'
+      ? 'Solicitud aprobada ✓ Recuerda aplicar el ajuste en el horario con «✏️ Cambiar días» si hace falta.'
+      : 'Solicitud rechazada ✓';
+    await cargarSolicitudes_(true);
+  } catch (e) {
+    _sol.error = 'No se pudo guardar la respuesta: ' + ((e && e.message) || e);
+    pintarPanelSol_();
+  } finally {
+    btns.forEach(b => { b.disabled = false; });
+  }
+}
+function solEnUso_() {
+  const cont = document.getElementById('panel-sol');
+  if (!cont) return false;
+  if (_sol.formAbierto) return true;
+  const act = document.activeElement;
+  return !!(act && cont.contains(act) && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName));
+}
+setInterval(() => {
+  const cont = document.getElementById('panel-sol');
+  if (document.visibilityState === 'visible' && cont && cont.style.display !== 'none' && !solEnUso_()) {
+    renderPanelSol_(true);
+  }
+}, 60000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && solicitudesPosible_() && !solEnUso_()) {
+    renderPanelSol_(true);
+  }
+});
 
 /* Sin alert(): el mensaje se queda en el renglón de la campana unos segundos. */
 function mostrarAvisoCampana_(msg) {
@@ -5441,6 +5863,7 @@ function renderSemana() {
     _reparto = []; _tareasCtx = null; renderTareas();
     renderPanelLs_();   // el de HOY no depende de la semana que se esté viendo
     renderPanelCh_();
+    renderPanelSol_();
     const fi = new Date(_domingo); fi.setDate(fi.getDate() + 1);
     const ff = new Date(_domingo); ff.setDate(ff.getDate() + 6);
     document.getElementById('badge-semana').textContent =
@@ -5456,6 +5879,7 @@ function renderSemana() {
   renderTabla(_semana, _domingo, dias, comidas);
   renderPanelLs_();
   renderPanelCh_();
+  renderPanelSol_();
 }
 
 /* Guarda `dias` como el horario publicado de la semana `_semana`: el Sáb/Dom
@@ -5837,6 +6261,7 @@ async function arrancar() {
     document.getElementById('cargando').classList.remove('activo');
     textosSinAsignar_();
     document.getElementById('sin-asignar').style.display = '';
+    renderPanelSol_();
     return;
   }
 

@@ -143,6 +143,9 @@ const PRUEBAS = [
   // Checadas del equipo (supabase_checadas.sql, 11-dic-2026): solo gerencia
   ['checadas_equipo', { p_desde: F, p_hasta: F }, LEE],
   ['checador_qr_info', {}, ESCRIBE],   // contesta «sin permiso» o el QR vigente: con ok:true sería un hueco
+  // Solicitudes de cambio de horario (supabase_solicitudes_horario.sql, 27-dic-2026): solo gerencia
+  ['solicitudes_horario_lista', {}, LEE],
+  ['solicitud_horario_resolver', { p_id: -1, p_estado: 'aprobada', p_nota: '' }, ESCRIBE],
 ];
 // Tablas de gerencia que se leen DIRECTO con la llave en la cabecera x-hes-token (el Arqueo,
 // supabase_arqueo_pin.sql: su RLS pide arqueo_gerencia_). Un asesor tiene que ver 0 filas.
