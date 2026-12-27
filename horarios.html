@@ -903,8 +903,8 @@ function buildTurnoInfo(hOpen, hClose) {
    Algunos días la tienda cierra más tarde (22:00 en vez de 21:00) y quien
    cierra se recorre con ella: entra igual de tarde que el cierre se movió y
    su turno dura lo mismo. El doble va de la apertura al cierre de ESE día
-   (10:00–22:00). La Ley Silla del cierre se recorre igual, para no caerle a
-   los 30 min de haber entrado; la de apertura y las comidas no se mueven.
+   (10:00–22:00). La Ley Silla se calcula siempre desde la entrada y la comida
+   de cada asesor (ver `leySillaDe_` y `calcularLeySilla`).
 
    El dato vive en las excepciones de la semana (`cierre_dia`, día → hora) y
    se congela dentro de la semana publicada (`semanas_guardadas.semana_N
@@ -953,20 +953,108 @@ function turnosDelDia_(cierres, d) {
 }
 // Todos los turnos del día, con la jornada completa de la tienda.
 function turnosJornadaCorta_(abre, cierra) {
-  const t = { label: `HORARIO ESPECIAL ${fmtH(abre)}–${fmtH(cierra)}`, cls: 'especial', entrada: abre, salida: cierra, ls1: '', ls2: '' };
+  const t = { label: `HORARIO ESPECIAL ${fmtH(abre)}–${fmtH(cierra)}`, cls: 'especial', entrada: abre, salida: cierra };
   const todos = { ger: {}, as: {} };
   Object.keys(TURNO_INFO.ger).forEach(k => { todos.ger[k] = t; });
   Object.keys(TURNO_INFO.as).forEach(k => { todos.as[k] = t; });
   return todos;
 }
-/* Ley Silla de la jornada corta. Como todos entran a la misma hora, los asesores
-   se sientan uno tras otro (cada 10 min) y no a la vez. El primer descanso va a
-   la 1.5 h de abrir, antes de las comidas; el segundo en la última hora, cuando
-   ya nadie está comiendo. En jornadas de menos de 6 h solo cabe el segundo. */
-function leySillaCorta_(persona, { abre, cierra }) {
-  const i = Math.max(0, ASESORES.indexOf(persona)) % 3;
-  const r = h => `${fmtH(h + i / 6)} a ${fmtH(h + (i + 1) / 6)}`;
-  return { ls1: cierra - abre >= 6 ? r(abre + 1.5) : '', ls2: r(cierra - 1) };
+/* ── Ley Silla: regla única (26-dic-2026) ────────────────────────────────
+   Sustituye las horas fijas de TURNO_INFO y `leySillaCorta_`:
+     · 10 min cada 2.5 h (150 min) contadas desde la ENTRADA del asesor.
+     · La cuenta vuelve a empezar al inicio de su COMIDA.
+     · Si un descanso tocaría su comida (cae al inicio, dentro, o no termina
+       antes de que empiece), se omite: manda la comida.
+     · No se pone un descanso que empiece a menos de 30 min de la salida.
+     · Sin comida (o si la comida empezara antes o igual a la entrada), se
+       cuenta solo desde la entrada. Máximo 3 descansos (ls1, ls2, ls3).
+     · En horario especial (apertura distinta o cierre más temprano), si un
+       descanso dejaría la tienda sola, se adelanta en pasos de 10 min (nunca
+       se atrasa, para no pasar de 2.5 h). */
+function rangoMin_(s) {
+  const m = /(\d{1,2}):(\d{2})\s*(?:–|-|a)\s*(\d{1,2}):(\d{2})/.exec(String(s || ''));
+  return m ? [Number(m[1]) * 60 + Number(m[2]), Number(m[3]) * 60 + Number(m[4])] : null;
+}
+function leySillaDe_(entMin, salMin, comStr, pisoOk) {
+  const maxIni = salMin - 30;
+  if (!(salMin > entMin) || maxIni <= entMin) return { ls1: '', ls2: '', ls3: '' };
+  const rc = rangoMin_(comStr);
+  const tieneCom = !!(rc && rc[0] > entMin && rc[0] < salMin);
+  const comIni = tieneCom ? rc[0] : null;
+  const comFin = tieneCom ? rc[1] : null;
+  const tocaCom = t => tieneCom && t < comFin && t + 10 > comIni;
+  const colocar = (desde, tope) => {
+    let t = desde + 150;
+    if (t > tope) return null;
+    if (pisoOk) {
+      let cand = t;
+      while (cand > desde && (tocaCom(cand) || !pisoOk(cand))) cand -= 10;
+      if (cand > desde && !tocaCom(cand) && pisoOk(cand)) t = cand;
+    }
+    return t;
+  };
+  const ini = [];
+  if (tieneCom) {
+    let prev = entMin;
+    const topePre = Math.min(comIni - 10, maxIni);
+    while (ini.length < 3) {
+      const t = colocar(prev, topePre);
+      if (t === null) break;
+      ini.push(t);
+      prev = t;
+    }
+    prev = comIni;
+    while (ini.length < 3) {
+      const t = colocar(prev, maxIni);
+      if (t === null) break;
+      if (tocaCom(t)) { prev = t; continue; }
+      ini.push(t);
+      prev = t;
+    }
+  } else {
+    let prev = entMin;
+    while (ini.length < 3) {
+      const t = colocar(prev, maxIni);
+      if (t === null) break;
+      ini.push(t);
+      prev = t;
+    }
+  }
+  const fmt = t => `${fmtH(t / 60)} a ${fmtH((t + 10) / 60)}`;
+  return { ls1: ini[0] != null ? fmt(ini[0]) : '',
+           ls2: ini[1] != null ? fmt(ini[1]) : '',
+           ls3: ini[2] != null ? fmt(ini[2]) : '' };
+}
+function calcularLeySilla(dias, comidas, cierres = _cierreActual) {
+  const res = new Array(7).fill(null).map(() => ({}));
+  for (let d = 0; d < 7; d++) {
+    const dia = dias[d] || {}, comD = (comidas && comidas[d]) || {};
+    const hd = horasDia_(cierres, d);
+    const especial = hd.abre !== _H_OPEN || hd.cierra < _H_CLOSE;
+    const turnosD = turnosDelDia_(cierres, d);
+    const gente = especial ? PERSONAS.filter(p => !EQUIPO[p].vacante && turnosD[EQUIPO[p].tipo]?.[dia[p]]).map(p => {
+      const t = turnosD[EQUIPO[p].tipo][dia[p]];
+      return { p, ent: Math.round(t.entrada * 60), sal: Math.round(t.salida * 60),
+               com: rangoMin_(comD[p]), ls: [] };
+    }) : [];
+    const enPiso = (yo, m) => gente.some(o => o.p !== yo && m >= o.ent && m < o.sal
+      && !(o.com && m >= o.com[0] && m < o.com[1])
+      && !o.ls.some(([a, b]) => m >= a && m < b));
+
+    ASESORES.forEach(p => {
+      const t = turnosD.as?.[dia[p]];
+      if (!t) return;
+      const g = especial ? gente.find(x => x.p === p) : null;
+      const pisoOk = especial ? (ini => {
+        for (let m = ini; m < ini + 10; m++) if (!enPiso(p, m)) return false;
+        return true;
+      }) : null;
+      const ls = leySillaDe_(Math.round(t.entrada * 60), Math.round(t.salida * 60), comD[p], pisoOk);
+      res[d][p] = ls;
+      if (g) [ls.ls1, ls.ls2, ls.ls3].forEach(s => { const r = rangoMin_(s); if (r) g.ls.push(r); });
+    });
+  }
+  return res;
 }
 // Horas de una semana: las congeladas si ya se publicó; si no, las de la configuración.
 function cierresDe_(semN) {
@@ -986,21 +1074,18 @@ function turnosCon_(hOpen, hClose, desfase) {
      cambie el horario de la tienda. */
   const gAp = hOpen, gCi = hClose - 8.5, gCo = gCi + 2;
   const aAp = hOpen + 1, aA10 = hOpen, aCi = hClose - 8.5;
-  const lsC = hOpen + desfase;   // la Ley Silla del cierre se recorre con el cierre
-  // Con 3 h de desfase (p. ej. 09:00–23:00) el 2º descanso de apertura caería junto con el 1º de cierre: va media hora antes.
-  const lsA2 = hOpen + (desfase === 3 ? 6.5 : 7);
   return {
     ger: {
-      apertura:      { label: `APERTURA ${fmtH(gAp)}–${fmtH(gAp+9)}`,      cls: 'apertura', entrada: gAp  },
-      cierre:        { label: `CIERRE ${fmtH(gCi)}–${fmtH(hClose)}`,        cls: 'cierre',   entrada: gCi  },
-      doble:         { label: `TURNO DOBLE ${fmtH(hOpen)}–${fmtH(hClose)}`, cls: 'doble',    entrada: hOpen },
-      comp_apertura: { label: `APERTURA ${fmtH(gAp)}–${fmtH(gAp+7)}`,      cls: 'comp',     entrada: gAp  },
-      comp_cierre:   { label: `CIERRE ${fmtH(gCo)}–${fmtH(hClose)}`,       cls: 'comp',     entrada: gCo  },
+      apertura:      { label: `APERTURA ${fmtH(gAp)}–${fmtH(gAp+9)}`,      cls: 'apertura', entrada: gAp,   salida: gAp + 9 },
+      cierre:        { label: `CIERRE ${fmtH(gCi)}–${fmtH(hClose)}`,        cls: 'cierre',   entrada: gCi,   salida: hClose  },
+      doble:         { label: `TURNO DOBLE ${fmtH(hOpen)}–${fmtH(hClose)}`, cls: 'doble',    entrada: hOpen, salida: hClose  },
+      comp_apertura: { label: `APERTURA ${fmtH(gAp)}–${fmtH(gAp+7)}`,      cls: 'comp',     entrada: gAp,   salida: gAp + 7 },
+      comp_cierre:   { label: `CIERRE ${fmtH(gCo)}–${fmtH(hClose)}`,       cls: 'comp',     entrada: gCo,   salida: hClose  },
     },
     as: {
-      apertura:    { label: `APERTURA ${fmtH(aAp)}–${fmtH(aAp+9)}`,   cls: 'apertura', entrada: aAp,  ls1: `${fmtH(hOpen+2)} a ${fmtH(hOpen+2+1/6)}`,  ls2: `${fmtH(lsA2)} a ${fmtH(lsA2+1/6)}`  },
-      apertura_10: { label: `APERTURA ${fmtH(aA10)}–${fmtH(aA10+9)}`, cls: 'apertura', entrada: aA10, ls1: `${fmtH(hOpen+2)} a ${fmtH(hOpen+2+1/6)}`,  ls2: `${fmtH(lsA2)} a ${fmtH(lsA2+1/6)}`  },
-      cierre:      { label: `CIERRE ${fmtH(aCi)}–${fmtH(hClose)}`,    cls: 'cierre',   entrada: aCi,  ls1: `${fmtH(lsC+4)} a ${fmtH(lsC+4+1/6)}`,  ls2: `${fmtH(lsC+8.5)} a ${fmtH(lsC+8.5+1/6)}` },
+      apertura:    { label: `APERTURA ${fmtH(aAp)}–${fmtH(aAp+9)}`,   cls: 'apertura', entrada: aAp,  salida: aAp + 9  },
+      apertura_10: { label: `APERTURA ${fmtH(aA10)}–${fmtH(aA10+9)}`, cls: 'apertura', entrada: aA10, salida: aA10 + 9 },
+      cierre:      { label: `CIERRE ${fmtH(aCi)}–${fmtH(hClose)}`,    cls: 'cierre',   entrada: aCi,  salida: hClose   },
     }
   };
 }
@@ -1275,6 +1360,7 @@ function domingoDeNumero_(semN) {
 
 function filasAvisosSemana_(dias, domingo, cierres) {
   const comidas = calcularComidas(dias, cierres);
+  const leySilla = calcularLeySilla(dias, comidas, cierres);
   const filas = [], sinNumero = new Set();
   for (let d = 0; d < 7; d++) {
     const f = new Date(domingo); f.setDate(f.getDate() + d);
@@ -1282,11 +1368,11 @@ function filasAvisosSemana_(dias, domingo, cierres) {
     PERSONAS.forEach(p => {
       const turno = dias[d] && dias[d][p];
       if (!turno) return;
-      const inf = infoTurno(p, turno, d, cierres);
+      const inf = infoTurno(p, turno, d, cierres, leySilla[d][p]);
       /* La entrada (11-dic-2026) es la primera hora de la etiqueta del turno publicado
          («APERTURA 11:00–20:00» → 11:00); el servidor la manda 3 h antes. Descanso,
          vacaciones y permiso no llevan hora: no salen. */
-      const textos = { entrada: inf.label, comida: comidas[d][p], ls1: inf.ls1, ls2: inf.ls2 };
+      const textos = { entrada: inf.label, comida: comidas[d][p], ls1: inf.ls1, ls2: inf.ls2, ls3: inf.ls3 };
       const emp = String(EQUIPO[p].emp || '').trim();
       Object.keys(textos).forEach(tipo => {
         const m = /(\d{1,2}):(\d{2})/.exec(textos[tipo] || '');
@@ -1391,9 +1477,10 @@ function lsBloque_(inf, botones = true) {
   if (_ls.error && !Object.keys(_ls.mias).length && /leer/.test(_ls.error))
     return `<div class="ls-box"><div class="ls-err">${escH_(_ls.error)}</div>
       <button class="ls-btn" onclick="cargarLsMias_()">↻ Intentar otra vez</button></div>`;
-  const abierto = [1, 2].find(p => _ls.mias[p] && !_ls.mias[p].regreso);
+  const periodos = [[1, inf.ls1], [2, inf.ls2], [3, inf.ls3]];
+  const abierto = [1, 2, 3].find(p => _ls.mias[p] && !_ls.mias[p].regreso);
   const filas = [];
-  [[1, inf.ls1], [2, inf.ls2]].forEach(([p, plan]) => {
+  periodos.forEach(([p, plan]) => {
     if (!plan) return;
     const m = _ls.mias[p];
     if (m && m.regreso) {
@@ -1407,7 +1494,7 @@ function lsBloque_(inf, botones = true) {
       filas.push(`<button class="ls-btn" onclick="lsMarcar(${p},'salgo',this)"${abierto ? ' disabled' : ''}>🪑 Salgo a Ley Silla ${p} · planeada ${escH_(plan.split(' a ')[0])}</button>`);
     }
   });
-  if (!botones && [[1, inf.ls1], [2, inf.ls2]].some(([p, plan]) => plan && !(_ls.mias[p] && _ls.mias[p].regreso)))
+  if (!botones && periodos.some(([p, plan]) => plan && !(_ls.mias[p] && _ls.mias[p].regreso)))
     filas.push('<div class="ls-nota">🪑 Ley Silla: escanea el QR del checador para marcarla.</div>');
   if (_ls.error) filas.push(`<div class="ls-err">${escH_(_ls.error)}</div>`);
   return `<div class="ls-box">${filas.join('')}</div>`;
@@ -1498,8 +1585,10 @@ async function renderPanelLs_(forzar) {
   const cont = document.getElementById('panel-ls');
   if (!cont) return;
   const h = avisosSincronizables_() ? hoyEnHorario_() : null;
+  const comidas = h ? calcularComidas(h.dias, h.cierre) : null;
+  const leySilla = h ? calcularLeySilla(h.dias, comidas, h.cierre) : null;
   const quienes = h ? ASESORES.filter(p => !EQUIPO[p].vacante && h.dias[h.d] &&
-                        infoTurno(p, h.dias[h.d][p], h.d, h.cierre).ls1) : [];
+                        (leySilla[h.d][p]?.ls1 || leySilla[h.d][p]?.ls2 || leySilla[h.d][p]?.ls3)) : [];
   if (!quienes.length) { cont.style.display = 'none'; return; }
 
   // Se relee como mucho cada 30 s; el latido de abajo lo pide cada minuto.
@@ -1523,10 +1612,10 @@ async function renderPanelLs_(forzar) {
   if (_ls.equipoError) html += `<div class="tar-nota">⚠ No se pudieron leer las marcas: ${escH_(_ls.equipoError)}</div>`;
   quienes.forEach(p => {
     const emp = String(EQUIPO[p].emp || '').trim();
-    const inf = infoTurno(p, h.dias[h.d][p], h.d, h.cierre);
+    const inf = infoTurno(p, h.dias[h.d][p], h.d, h.cierre, leySilla[h.d][p]);
     html += `<div class="ls-fila"><div class="ls-nom">${escH_(EQUIPO[p].nombre)}</div>`;
     if (!emp) { html += `<div class="ls-per">Sin número de empleado en Admin → Equipo: no puede marcar.</div></div>`; return; }
-    [[1, inf.ls1], [2, inf.ls2]].forEach(([per, plan]) => {
+    [[1, inf.ls1], [2, inf.ls2], [3, inf.ls3]].forEach(([per, plan]) => {
       if (!plan) return;
       const m = marcaDe(emp, per), s = semaforoLs_(plan, m, h.fecha);
       const clave = emp + '|' + per;
@@ -1594,14 +1683,16 @@ async function hojaLeySilla_(wb, dom) {
     ws.addRow(['⚠ No se pudieron leer las marcas: ' + ((e && e.message) || e)]);
     return;
   }
+  const comidas = calcularComidas(_diasActuales);
+  const leySilla = calcularLeySilla(_diasActuales, comidas);
   for (let d = 0; d < 7; d++) {
     const f = new Date(dom); f.setDate(f.getDate() + d);
     const iso = fechaLocal_(f);
     ASESORES.forEach(p => {
       if (EQUIPO[p].vacante) return;
-      const inf = infoTurno(p, _diasActuales[d][p], d);
+      const inf = infoTurno(p, _diasActuales[d][p], d, _cierreActual, leySilla[d][p]);
       const emp = String(EQUIPO[p].emp || '').trim();
-      [[1, inf.ls1], [2, inf.ls2]].forEach(([per, plan]) => {
+      [[1, inf.ls1], [2, inf.ls2], [3, inf.ls3]].forEach(([per, plan]) => {
         if (!plan) return;
         const m = marcas.find(x => x.fecha === iso && String(x.empno).trim() === emp && x.periodo === per);
         const s = semaforoLs_(plan, m, iso);
@@ -3250,22 +3341,20 @@ function calcularComidas(dias, cierres = _cierreActual) {
 }
 /* Comidas de un día con horario especial. Misma idea que siempre —una hora cada
    quien, uno tras otro, por orden de entrada y a partir de la 3ª hora—, pero
-   cabiendo en la jornada: si no alcanza, se empieza antes. Cada hora se revisa
-   en tramos de 10 min: siempre queda alguien en piso que no está comiendo ni en
-   su Ley Silla, y nadie come encima de la suya. Si hay más gente que horas,
-   comen dos a la vez. */
+   cabiendo en la jornada: si no alcanza, se empieza antes. No llama a Ley Silla
+   (para evitar recursión): la Ley Silla se calcula después a partir de la comida
+   y, si coincide dejando la tienda sola, se adelanta en pasos de 10 min. */
 function comidasDiaEspecial_(dia, d, cierres) {
   const { abre, cierra } = horasDia_(cierres, d);
-  const min = s => (String(s || '').match(/\d{1,2}:\d{2}/g) || []).map(hmAMin_);
-  const gente = PERSONAS.filter(p => turnosDelDia_(cierres, d)[EQUIPO[p].tipo]?.[dia[p]]).map(p => {
-    const inf = infoTurno(p, dia[p], d, cierres), [ent, sal] = min(inf.label);
-    return { p, tipo: EQUIPO[p].tipo, ent, sal, ls: [min(inf.ls1), min(inf.ls2)].filter(x => x.length === 2), come: null };
+  const turnosD = turnosDelDia_(cierres, d);
+  const gente = PERSONAS.filter(p => turnosD[EQUIPO[p].tipo]?.[dia[p]]).map(p => {
+    const inf = turnosD[EQUIPO[p].tipo][dia[p]];
+    return { p, tipo: EQUIPO[p].tipo, ent: Math.round(inf.entrada * 60), sal: Math.round(inf.salida * 60), come: null };
   }).sort((a, b) => a.ent - b.ent || (a.tipo !== b.tipo ? (a.tipo === 'ger' ? -1 : 1) : a.p.localeCompare(b.p)));
 
-  const sentado = (g, t) => g.ls.some(([a, b]) => t >= a && t < b);
   const comiendo = (g, t) => g.come !== null && t >= g.come && t < g.come + 60;
   const tramos = h => [0, 10, 20, 30, 40, 50].map(m => h + m);
-  const enPiso = (yo, t) => gente.filter(g => g !== yo && t >= g.ent && t < g.sal && !comiendo(g, t) && !sentado(g, t)).length;
+  const enPiso = (yo, t) => gente.filter(g => g !== yo && t >= g.ent && t < g.sal && !comiendo(g, t)).length;
   const base = Math.max(abre + 1, Math.min(abre + 3, cierra - 1 - gente.length)) * 60;
 
   const out = {};
@@ -3274,7 +3363,6 @@ function comidasDiaEspecial_(dia, d, cierres) {
     for (let h = Math.ceil(g.ent / 60 + 1) * 60; h + 120 <= g.sal; h += 60) {
       const t = tramos(h);
       const costo = (t.some(x => !enPiso(g, x)) ? 10000 : 0)          // la tienda sola
-                  + (t.some(x => sentado(g, x)) ? 5000 : 0)            // encima de su Ley Silla
                   + gente.filter(o => o.come === h).length * 1000      // otro ya come a esa hora
                   + (h >= base ? h - base : 900 + base - h) / 10;      // lo más cerca de la hora de siempre
       if (!mejor || costo < mejor.costo) mejor = { h, costo };
@@ -3285,9 +3373,9 @@ function comidasDiaEspecial_(dia, d, cierres) {
   });
   return out;
 }
-const INFO_DESCANSO = { label: 'DESCANSO', cls: 'descanso', comida: '', ls1: '', ls2: '' };
-const INFO_VACANTE  = { label: 'VACACIONES', cls: 'vacante', comida: '', ls1: '', ls2: '' };
-const INFO_AUSENTE  = { label: 'VACACIONES / AUSENTE', cls: 'ausente', comida: '', ls1: '', ls2: '' };
+const INFO_DESCANSO = { label: 'DESCANSO', cls: 'descanso', comida: '', ls1: '', ls2: '', ls3: '' };
+const INFO_VACANTE  = { label: 'VACACIONES', cls: 'vacante', comida: '', ls1: '', ls2: '', ls3: '' };
+const INFO_AUSENTE  = { label: 'VACACIONES / AUSENTE', cls: 'ausente', comida: '', ls1: '', ls2: '', ls3: '' };
 
 // ============================================================
 //  CÁLCULO DE FECHA / SEMANA
@@ -4577,20 +4665,25 @@ async function cargarTareasHechas() {
 //  RENDER
 // ============================================================
 // `cierres`: los de la semana que se pinta; quien mira OTRA semana (avisos, Ley Silla de hoy) pasa los suyos.
-function infoTurno(persona, turno, dia, cierres = _cierreActual) {
+// `lsOComida`: { ls1, ls2, ls3 } ya calculado por `calcularLeySilla`, o el texto de comida del día.
+function infoTurno(persona, turno, dia, cierres = _cierreActual, lsOComida) {
   if (turno === 'descanso') return INFO_DESCANSO;
   if (turno === 'vacante')  return INFO_VACANTE;
   if (turno === 'ausente')  return INFO_AUSENTE;
-  if (turno === 'permiso')  return { label: 'PERMISO', cls: 'permiso', ls1: '', ls2: '' };
+  if (turno === 'permiso')  return { label: 'PERMISO', cls: 'permiso', ls1: '', ls2: '', ls3: '' };
   if (turno === 'capacitacion') {
     const e = _espActual?.[persona];
     const v = e ? (e[String(dia)] ?? e[dia]) : null;
     const ent = v?.entrada || '09:00', sal = v?.salida || '14:00';
-    return { label: `CAPACITACIÓN ${ent}–${sal}`, cls: 'capacitacion', ls1: '', ls2: '' };
+    return { label: `CAPACITACIÓN ${ent}–${sal}`, cls: 'capacitacion', ls1: '', ls2: '', ls3: '' };
   }
   const tipo = EQUIPO[persona].tipo, inf = turnosDelDia_(cierres, dia)[tipo]?.[turno];
-  if (inf && tipo === 'as' && esJornadaCorta_(cierres, dia)) return { ...inf, ...leySillaCorta_(persona, horasDia_(cierres, dia)) };
-  return inf ?? { label: turno, cls: '', ls1: '', ls2: '' };
+  if (!inf) return { label: turno, cls: '', ls1: '', ls2: '', ls3: '' };
+  if (tipo !== 'as') return { ...inf, ls1: '', ls2: '', ls3: '' };
+  const ls = (lsOComida && typeof lsOComida === 'object')
+    ? lsOComida
+    : leySillaDe_(Math.round(inf.entrada * 60), Math.round(inf.salida * 60), lsOComida || '');
+  return { ...inf, ...ls };
 }
 
 function td(v, cls) {
@@ -4805,17 +4898,19 @@ function fechaLocal_(d) {
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
 
-function mvDias(persona, dias, comidas, domingo, hoyISO) {
+function mvDias(persona, dias, comidas, domingo, hoyISO, leySilla) {
+  const lsSem = leySilla || calcularLeySilla(dias, comidas, _cierreActual);
   let out = '';
   for (let d = 0; d < 7; d++) {
     const f = new Date(domingo); f.setDate(f.getDate() + d);
-    const inf = infoTurno(persona, dias[d][persona], d);
+    const inf = infoTurno(persona, dias[d][persona], d, _cierreActual, lsSem[d][persona]);
     const com = comidas[d][persona] || '';
     const esHoy = fechaLocal_(f) === hoyISO;
     const extras = [];
     if (com)     extras.push(`<span>🍽 ${com}</span>`);
     if (inf.ls1) extras.push(`<span>🪑 ${inf.ls1}</span>`);
     if (inf.ls2) extras.push(`<span>🪑 ${inf.ls2}</span>`);
+    if (inf.ls3) extras.push(`<span>🪑 ${inf.ls3}</span>`);
     /* La tarea va en la tarjeta de quien le toca, además del panel: el asesor
        mira su día, no una lista aparte. Sale del mismo reparto, así que las dos
        no se pueden contradecir. */
@@ -4824,7 +4919,7 @@ function mvDias(persona, dias, comidas, domingo, hoyISO) {
     encargosDe_(persona, d).forEach(e =>
       extras.push(`<span>📌 ${escH_(e.texto)}${e.hecha ? ' ✓' : ''}</span>`));
     // Los botones de Ley Silla: solo en la tarjeta PROPIA y solo HOY.
-    const ls = (esHoy && persona === quienSoy() && leySillaPosible_() && (inf.ls1 || inf.ls2)) ? lsBloqueQr_(inf) : '';
+    const ls = (esHoy && persona === quienSoy() && leySillaPosible_() && (inf.ls1 || inf.ls2 || inf.ls3)) ? lsBloqueQr_(inf) : '';
     // Las checadas: igual, solo la tarjeta PROPIA y solo HOY (11-dic-2026).
     const ch = (esHoy && persona === quienSoy() && checadaPosible_()) ? chBloque_(persona) : '';
     out += `<div class="mv-dia${esHoy ? ' mv-hoy' : ''}">
@@ -4880,21 +4975,22 @@ function mvCardExterno_(ext, domingo, hoyISO) {
    Dos salidas: un .ics con la semana (iPhone y calendarios que lo abren) y un
    enlace de Google Calendar por evento (Android, donde el .ics no siempre abre). */
 const CAL_TZ = 'America/Mexico_City';
-function eventosCalendario_(persona, dias, comidas, domingo) {
+function eventosCalendario_(persona, dias, comidas, domingo, leySilla) {
+  const lsSem = leySilla || calcularLeySilla(dias, comidas, _cierreActual);
   const ev = [];
   const hora = s => { const m = /(\d{1,2}):(\d{2})/.exec(s || ''); return m ? [Number(m[1]), Number(m[2])] : null; };
   const rango = s => { const m = /(\d{1,2}:\d{2})\s*(?:–|-|a)\s*(\d{1,2}:\d{2})/.exec(s || ''); return m ? [hora(m[1]), hora(m[2])] : null; };
   for (let d = 0; d < 7; d++) {
     const turno = dias[d] && dias[d][persona];
     if (!turno) continue;
-    const inf = infoTurno(persona, turno, d);
+    const inf = infoTurno(persona, turno, d, _cierreActual, lsSem[d][persona]);
     const r = rango(inf.label);
     if (!r) continue;                      // descanso, vacaciones, permiso: no hay a qué hora ir
     const f = new Date(domingo); f.setDate(f.getDate() + d);
     const items = [{ tipo: 'turno', titulo: 'Turno · ' + inf.label.replace(/\s*\d{1,2}:\d{2}.*$/, '').trim(), r }];
     const rc = rango(comidas[d] && comidas[d][persona]);
     if (rc) items.push({ tipo: 'comida', titulo: 'Comida', r: rc });
-    [['ls1', inf.ls1], ['ls2', inf.ls2]].forEach(([k, t], i) => {
+    [['ls1', inf.ls1], ['ls2', inf.ls2], ['ls3', inf.ls3]].forEach(([k, t], i) => {
       const rl = rango(t);
       if (rl) items.push({ tipo: k, titulo: 'Ley Silla ' + (i + 1), r: rl });
     });
@@ -4948,7 +5044,7 @@ function yoCalendario_() {
 function descargarCalendario() {
   const yo = yoCalendario_();
   if (!yo || !_pintado) return;
-  const ev = eventosCalendario_(yo, _pintado.dias, _pintado.comidas, _pintado.domingo);
+  const ev = eventosCalendario_(yo, _pintado.dias, _pintado.comidas, _pintado.domingo, _pintado.leySilla);
   if (!ev.length) return;
   const blob = new Blob([icsSemana_(yo, ev)], { type: 'text/calendar;charset=utf-8' });
   const a = document.createElement('a');
@@ -4957,12 +5053,12 @@ function descargarCalendario() {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
-function calBloque_(persona, dias, comidas, domingo) {
+function calBloque_(persona, dias, comidas, domingo, leySilla) {
   // Solo lo PUBLICADO: un borrador no se manda a ningún calendario.
   if (!_cache.semanas_guardadas?.[`semana_${_semana}`]) return '';
-  const ev = eventosCalendario_(persona, dias, comidas, domingo);
+  const ev = eventosCalendario_(persona, dias, comidas, domingo, leySilla);
   if (!ev.length) return '';
-  const nombres = { turno: 'Turno', comida: '🍽 Comida', ls1: '🪑 LS 1', ls2: '🪑 LS 2' };
+  const nombres = { turno: 'Turno', comida: '🍽 Comida', ls1: '🪑 LS 1', ls2: '🪑 LS 2', ls3: '🪑 LS 3' };
   let filas = '';
   for (let d = 0; d < 7; d++) {
     const delDia = ev.filter(e => e.d === d);
@@ -4994,12 +5090,14 @@ function hoyAparte_() {
   let inf, com, ch;
   try {
     _espActual = _cache.excepciones?.[`semana_${semanaCorrida_(domingoDeSemanaDe(new Date()))}`]?.turno_especial ?? {};
-    inf = infoTurno(yo, h.dias[h.d][yo], h.d, h.cierre);
-    com = calcularComidas(h.dias, h.cierre)[h.d][yo] || '';
+    const comidasHoy = calcularComidas(h.dias, h.cierre);
+    const lsHoy = calcularLeySilla(h.dias, comidasHoy, h.cierre);
+    inf = infoTurno(yo, h.dias[h.d][yo], h.d, h.cierre, lsHoy[h.d][yo]);
+    com = comidasHoy[h.d][yo] || '';
     ch  = checadaPosible_() ? chBloque_(yo) : '';
   } finally { _espActual = esp; }
-  const ls = leySillaPosible_() && (inf.ls1 || inf.ls2) ? lsBloqueQr_(inf) : '';
-  const extras = [com && `🍽 ${com}`, inf.ls1 && `🪑 ${inf.ls1}`, inf.ls2 && `🪑 ${inf.ls2}`].filter(Boolean);
+  const ls = leySillaPosible_() && (inf.ls1 || inf.ls2 || inf.ls3) ? lsBloqueQr_(inf) : '';
+  const extras = [com && `🍽 ${com}`, inf.ls1 && `🪑 ${inf.ls1}`, inf.ls2 && `🪑 ${inf.ls2}`, inf.ls3 && `🪑 ${inf.ls3}`].filter(Boolean);
   return `<div class="mv-card mv-yo">
       <div class="mv-head">HOY<small>Tu día de hoy; abajo va la semana que sigue</small></div>
       <div class="mv-dia mv-hoy">
@@ -5015,14 +5113,15 @@ function hoyAparte_() {
 }
 // Repinta las tarjetas. Sin semana pintada (aún no se publica), solo la de hoy.
 function repintarMovil_() {
-  if (_pintado) return renderMovil(_pintado.dias, _pintado.comidas, _pintado.domingo);
+  if (_pintado) return renderMovil(_pintado.dias, _pintado.comidas, _pintado.domingo, _pintado.leySilla);
   const cont = document.getElementById('vista-movil');
   if (cont && !_puedeEditar) cont.innerHTML = hoyAparte_();
 }
 
-function renderMovil(dias, comidas, domingo) {
+function renderMovil(dias, comidas, domingo, leySilla) {
   const cont = document.getElementById('vista-movil');
   if (!cont) return;
+  const lsSem = leySilla || calcularLeySilla(dias, comidas, _cierreActual);
   const hoyISO = fechaLocal_(new Date());
   const yo = quienSoy();
   let html = hoyAparte_();
@@ -5031,8 +5130,8 @@ function renderMovil(dias, comidas, domingo) {
     const eq = EQUIPO[yo];
     html += `<div class="mv-card mv-yo">
       <div class="mv-head">TU SEMANA<small>${eq.nombre} — ${eq.cargo}</small></div>
-      ${mvDias(yo, dias, comidas, domingo, hoyISO)}
-      ${calBloque_(yo, dias, comidas, domingo)}
+      ${mvDias(yo, dias, comidas, domingo, hoyISO, lsSem)}
+      ${calBloque_(yo, dias, comidas, domingo, lsSem)}
     </div>`;
   }
 
@@ -5053,7 +5152,7 @@ function renderMovil(dias, comidas, domingo) {
       const eq = EQUIPO[p];
       html += `<details class="mv-det"${yo ? '' : ' open'}>
         <summary>${eq.nombre} <small>· ${eq.cargo}</small></summary>
-        ${mvDias(p, dias, comidas, domingo, hoyISO)}
+        ${mvDias(p, dias, comidas, domingo, hoyISO, lsSem)}
       </details>`;
     });
   }
@@ -5090,7 +5189,7 @@ function renderMovil(dias, comidas, domingo) {
   const cp = document.getElementById('cal-propio');
   if (cp) {
     const g = !yo ? yoCalendario_() : null;
-    const b = g ? calBloque_(g, dias, comidas, domingo) : '';
+    const b = g ? calBloque_(g, dias, comidas, domingo, lsSem) : '';
     // Sus checadas de hoy, del horario publicado (no de la semana que esté viendo).
     const c = g && checadaPosible_() ? chBloque_(g) : '';
     /* 12-dic-2026, Ángel: «solo veo las mías, necesito las de todo el equipo».
@@ -5135,9 +5234,10 @@ function renderTabla(semana, domingo, dias, comidas) {
   /* El reparto de tareas ANTES de pintar nada: las tarjetas del celular y la
      tabla lo consultan mientras se dibujan, igual que hacen con `comidas`. Sale
      de estos mismos `dias`, así que no hay dos versiones de quién barre. */
+  const leySilla = calcularLeySilla(dias, comidas, _cierreActual);
   _reparto   = repartirTareas(dias, semana);
   _tareasCtx = { semana: numSem_(semana), anio: anioISOde_(domingo), domingo: domingo };
-  _pintado   = { dias: dias, comidas: comidas, domingo: domingo };
+  _pintado   = { dias: dias, comidas: comidas, domingo: domingo, leySilla: leySilla };
   // Los encargos de otra semana no se enseñan bajo el rótulo de ésta mientras
   // llegan los buenos. Los de la MISMA semana sí se quedan: el refresco del
   // equipo repinta cada rato, y vaciarlos haría parpadear la lista.
@@ -5181,20 +5281,23 @@ function renderTabla(semana, domingo, dias, comidas) {
     let rowC  = `<tr><td class="lbl">Comida</td>`;
     let rowL1 = `<tr><td class="lbl">Ley Silla — Desc.1</td>`;
     let rowL2 = `<tr><td class="lbl">Ley Silla — Desc.2</td>`;
+    let rowL3 = `<tr><td class="lbl">Ley Silla — Desc.3</td>`;
     let rowT  = `<tr><td class="lbl">Tareas</td>`;
     for (let d = 0; d < 7; d++) {
-      const inf = infoTurno(persona, dias[d][persona], d);
+      const inf = infoTurno(persona, dias[d][persona], d, _cierreActual, leySilla[d][persona]);
       const com = comidas[d][persona] || '';
       rowH  += tdTurno_(persona, d, inf);
       rowC  += td(com,      com      ? 'comida'    : 'vacio');
       rowL1 += td(inf.ls1,  inf.ls1  ? 'ley-silla' : 'vacio');
       rowL2 += td(inf.ls2,  inf.ls2  ? 'ley-silla' : 'vacio');
+      rowL3 += td(inf.ls3,  inf.ls3  ? 'ley-silla' : 'vacio');
       rowT  += tdTareas_(persona, d);
     }
     html += rowH  + '</tr>';
     html += rowC  + '</tr>';
     html += rowL1 + '</tr>';
     html += rowL2 + '</tr>';
+    html += rowL3 + '</tr>';
     if (hayTareas_()) html += rowT + '</tr>';
   }
 
@@ -5214,7 +5317,7 @@ function renderTabla(semana, domingo, dias, comidas) {
   asesores.forEach(bloquePersAs);
 
   document.getElementById('cuerpo').innerHTML = html;
-  renderMovil(dias, comidas, domingo);
+  renderMovil(dias, comidas, domingo, leySilla);
   /* Se pinta con lo que se sepa —al arrancar, todo pendiente— y la palomita que
      ya esté guardada llega detrás y lo repinta. Esperar a la red dejaría el
      checklist en blanco los primeros segundos, justo cuando el asesor lo abre
@@ -5488,6 +5591,7 @@ async function exportarExcel() {
   const dayCols=[[4,5],[6,7],[8,9],[10,11],[12,13],[14,15],[16,17]];
   const DIAS_UP=['DOMINGO','LUNES','MARTES','MIÉRCOLES','JUEVES','VIERNES','SÁBADO'];
   const comidas = calcularComidas(_diasActuales);
+  const leySilla = calcularLeySilla(_diasActuales, comidas);
   const parseR = s => { const m=(s||'').match(/(\d{1,2}:\d{2}).*?(\d{1,2}:\d{2})/); return m?[m[1],m[2]]:null; };
   const fmtD = dt => `${String(dt.getDate()).padStart(2,'0')}/${String(dt.getMonth()+1).padStart(2,'0')}/${dt.getFullYear()}`;
   const dom = new Date(_domingo);
@@ -5530,15 +5634,16 @@ async function exportarExcel() {
   const tCell=(addr,v,bg)=>{ const c=S(addr,v); c.font={name:ARIAL,size:10,bold:true}; c.alignment=CEN; if(bg) c.fill=solid(bg); };
 
   function bloquePersona(persona, esAs){
-    const eq=EQUIPO[persona], rowsN=esAs?4:2, rA=r, rB=r+1, rLast=r+rowsN-1;
+    const eq=EQUIPO[persona], rowsN=esAs?5:2, rA=r, rB=r+1, rLast=r+rowsN-1;
     ws.mergeCells(`C${rA}:C${rB}`); const nm=S(`C${rA}`, eq.vacante?'PUESTO VACANTE':eq.nombre); nm.font={name:ARIAL,size:11,bold:true}; nm.alignment=CEN;
     ws.mergeCells(`R${rA}:R${rB}`);
     if(esAs){
       const l1=S(`C${r+2}`,'LEY SILLA -1er. Periodo de  descanso '); l1.font={name:ARIAL,size:11,bold:true}; l1.alignment=CEN;
       const l2=S(`C${r+3}`,'LEY SILLA -2do. Periodo de  descanso '); l2.font={name:ARIAL,size:11,bold:true}; l2.alignment=CEN;
+      const l3=S(`C${r+4}`,'LEY SILLA -3er. Periodo de  descanso '); l3.font={name:ARIAL,size:11,bold:true}; l3.alignment=CEN;
     }
     dayCols.forEach(([c1,c2],d)=>{
-      const L1=colL(c1), L2=colL(c2), turno=_diasActuales[d][persona], info=infoTurno(persona,turno,d);
+      const L1=colL(c1), L2=colL(c2), turno=_diasActuales[d][persona], info=infoTurno(persona,turno,d,_cierreActual,leySilla[d][persona]);
       if(['descanso','vacante','ausente'].includes(turno)){
         ws.mergeCells(`${L1}${rA}:${L2}${rLast}`);
         const c=S(`${L1}${rA}`, turno==='descanso'?'DESCANSO':'VACACIONES'); c.fill=solid(YELLOW); c.font={name:ARIAL,size:11,bold:true}; c.alignment=CEN;
@@ -5548,9 +5653,10 @@ async function exportarExcel() {
         else if(sh){ tCell(`${L1}${rA}`,sh[0],bg); tCell(`${L2}${rB}`,sh[1],bg); }
         else { ws.mergeCells(`${L1}${rA}:${L2}${rLast}`); const c=S(`${L1}${rA}`,info.label); c.font={name:ARIAL,size:10,bold:true}; c.alignment=CEN; }
         if(esAs){
-          const l1=parseR(info.ls1), l2=parseR(info.ls2), lg='FFC8E6C9';
+          const l1=parseR(info.ls1), l2=parseR(info.ls2), l3=parseR(info.ls3), lg='FFC8E6C9';
           if(l1){ tCell(`${L1}${r+2}`,l1[0],lg); tCell(`${L2}${r+2}`,l1[1],lg); }
           if(l2){ tCell(`${L1}${r+3}`,l2[0],lg); tCell(`${L2}${r+3}`,l2[1],lg); }
+          if(l3){ tCell(`${L1}${r+4}`,l3[0],lg); tCell(`${L2}${r+4}`,l3[1],lg); }
         }
       }
     });

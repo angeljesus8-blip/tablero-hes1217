@@ -55,11 +55,12 @@ const ok = (cond, msg) => { if (!cond) fallos.push(msg); };
   ok(label('G2','doble',5,C).label === 'TURNO DOBLE 10:00–22:00', 'doble del viernes: ' + label('G2','doble',5,C).label);
   ok(label('G2','cierre',5,C).label === 'CIERRE 13:30–22:00',     'cierre ger del viernes: ' + label('G2','cierre',5,C).label);
   ok(label('A1','cierre',5,C).label === 'CIERRE 13:30–22:00',     'cierre asesor del viernes: ' + label('A1','cierre',5,C).label);
-  ok(label('A1','cierre',5,C).ls1 === '15:00 a 15:10',            'Ley Silla 1 del cierre tarde: ' + label('A1','cierre',5,C).ls1);
-  ok(label('A1','cierre',5,C).ls2 === '19:30 a 19:40',            'Ley Silla 2 del cierre tarde: ' + label('A1','cierre',5,C).ls2);
+  ok(label('A1','cierre',5,C).ls1 === '16:00 a 16:10',            'Ley Silla 1 del cierre tarde: ' + label('A1','cierre',5,C).ls1);
+  ok(label('A1','cierre',5,C).ls2 === '18:30 a 18:40',            'Ley Silla 2 del cierre tarde: ' + label('A1','cierre',5,C).ls2);
+  ok(label('A1','cierre',5,C).ls3 === '21:00 a 21:10',            'Ley Silla 3 del cierre tarde: ' + label('A1','cierre',5,C).ls3);
   ok(label('A1','apertura',5,C).label === 'APERTURA 11:00–20:00', 'la apertura no se mueve: ' + label('A1','apertura',5,C).label);
   ok(label('G2','doble',4,C).label === 'TURNO DOBLE 10:00–21:00', 'el jueves sigue a las 21:00: ' + label('G2','doble',4,C).label);
-  ok(label('A1','cierre',4,C).ls1 === '14:00 a 14:10',            'Ley Silla del jueves cambió: ' + label('A1','cierre',4,C).ls1);
+  ok(label('A1','cierre',4,C).ls1 === '15:00 a 15:10',            'Ley Silla del jueves cambió: ' + label('A1','cierre',4,C).ls1);
   ok(label('G2','doble',5,{}).label === 'TURNO DOBLE 10:00–21:00', 'sin dato el viernes debe cerrar a las 21:00');
 
   // ── 2 · el formulario guarda cierre_dia aparte ──
@@ -102,7 +103,7 @@ const ok = (cond, msg) => { if (!cond) fallos.push(msg); };
   if (quienCierra) {
     const emp = EQUIPO.asesores.find(a => a.key === quienCierra).emp;
     const ls = filas.filter(f => f.fecha === '2026-12-18' && f.empno === emp && f.tipo === 'ls1');
-    ok(ls.length === 1 && ls[0].hora === '15:00', 'aviso de Ley Silla del viernes: ' + JSON.stringify(ls));
+    ok(ls.length === 1 && ls[0].hora === '17:30', 'aviso de Ley Silla del viernes: ' + JSON.stringify(ls));
   }
 
   // ── 4b · doble por operación: gerencia 10–22 aunque la pareja trabaje ──

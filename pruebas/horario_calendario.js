@@ -64,22 +64,23 @@ try{
   let diasTrabajo = 0;
   for(let d = 0; d < 7; d++){
     const turno = ent.correr(`_dPrueba[${d}].A1`);
-    const inf = ent.correr(`infoTurno("A1", _dPrueba[${d}].A1, ${d})`);
+    const inf = ent.correr(`infoTurno("A1", _dPrueba[${d}].A1, ${d}, _cierreActual, ${JSON.stringify(com[d].A1 || '')})`);
     const delDia = ev.filter(e => e.d === d);
     if(turno === 'descanso'){
       if(delDia.length) fallos.push(`día ${d}: el descanso trae ${delDia.length} evento(s)`);
       continue;
     }
     diasTrabajo++;
+    const esperados = ['comida', 'turno', ...(inf.ls1 ? ['ls1'] : []), ...(inf.ls2 ? ['ls2'] : []), ...(inf.ls3 ? ['ls3'] : [])].sort().join(',');
     const tipos = delDia.map(e => e.tipo).sort().join(',');
-    if(tipos !== 'comida,ls1,ls2,turno') fallos.push(`día ${d} (${turno}): eventos «${tipos}», se esperaba turno, comida y 2 Ley Silla`);
+    if(tipos !== esperados) fallos.push(`día ${d} (${turno}): eventos «${tipos}», se esperaba «${esperados}»`);
     const hhmm = hm => String(hm[0]).padStart(2,'0') + ':' + String(hm[1]).padStart(2,'0');
     const de = t => delDia.find(e => e.tipo === t);
     const chk = (t, texto) => { const e = de(t); if(!e) return;
       const esperado = (texto.match(/\d{2}:\d{2}/g) || []).slice(0, 2).join('-');
       const dado = hhmm(e.r[0]) + '-' + hhmm(e.r[1]);
       if(esperado !== dado) fallos.push(`día ${d} ${t}: tarjeta ${esperado}, calendario ${dado}`); };
-    chk('turno', inf.label); chk('comida', com[d].A1 || ''); chk('ls1', inf.ls1); chk('ls2', inf.ls2);
+    chk('turno', inf.label); chk('comida', com[d].A1 || ''); chk('ls1', inf.ls1); chk('ls2', inf.ls2); chk('ls3', inf.ls3);
   }
   if(!diasTrabajo) fallos.push('la semana de prueba no tiene días de trabajo: la prueba no probó nada');
   const vevents = (ics.match(/BEGIN:VEVENT/g) || []).length;

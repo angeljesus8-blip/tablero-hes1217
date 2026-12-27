@@ -3654,6 +3654,20 @@ semana en curso, aunque la siguiente no esté publicada. Para repintar se usa
 `repintarMovil_()`, no `renderMovil` directo. Lo cubre
 `pruebas/horario_sabado_tarde.js`.
 
+**Ley Silla desde la entrada y la comida** *(26-dic-2026)*. Se quitaron las
+horas fijas de `TURNO_INFO` y `leySillaCorta_`, porque se encimaban con la
+comida propia del asesor. Ahora una sola regla (`leySillaDe_` y
+`calcularLeySilla`) calcula hasta **3 descansos** (`ls1`, `ls2`, `ls3`) de 10
+min cada 2.5 h contadas desde la entrada, reiniciando la cuenta al inicio de su
+comida, omitiendo cualquier descanso que la toque y sin poner ninguno a menos de
+30 min de la salida. En horario especial, `comidasDiaEspecial_` ya no llama a
+Ley Silla (evita recursión) y `calcularLeySilla` adelanta en pasos de 10 min si
+un descanso dejaría la tienda sola. La misma salida alimenta tabla, tarjeta, HOY
+aparte, botones de marcar, panel «Ley Silla de hoy», avisos (`ls3`), calendario
+y Excel (oficial + «Ley Silla real»). Requiere pegar
+`supabase_ley_silla_tercer_descanso.sql` **antes** de publicar. Lo cubren
+`pruebas/horario_silla_comida.js` y `pruebas/sql_ley_silla_tercero.mjs`.
+
 ### Cada quien ve su horario *(6-sep-2026, v230)*
 
 Pedido en piso: el equipo ve **solo su semana**; el gerente y el subgerente, la
