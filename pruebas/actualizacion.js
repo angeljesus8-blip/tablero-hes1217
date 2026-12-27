@@ -84,6 +84,7 @@ function montar(conSW, opciones){
                       (oyentesDoc['visibilitychange']||[]).forEach(f=>f()); },
     irseAlFondo(){ caja.document.visibilityState = 'hidden';
                    (oyentesDoc['visibilitychange']||[]).forEach(f=>f()); },
+    tocar(ev){ (oyentesDoc[ev || 'pointerdown']||[]).forEach(f=>f()); },
     llegaVersionNueva(){ (oyentesSW['controllerchange']||[]).forEach(f=>f()); },
   };
 }
@@ -184,10 +185,33 @@ const k = montar(true, { ocupado:true });
 k.llegaVersionNueva(); k.pasan(10 * 60 * 1000); k.irseAlFondo();
 ok('ocupado 10 min y se va a otra app (la cámara): NO recarga', k.est.recargas === 0);
 
+// 9 · Recién tocada la pantalla: espera 20 s de quietud a la vista (27-dic-2026).
+const m = montar(true);
+m.tocar('touchstart');
+m.llegaVersionNueva();
+ok('recién tocada: NO recarga al instante', m.est.recargas === 0, m.est.recargas + ' recargas');
+m.pasan(15 * 1000);
+ok('a los 15 s del toque: todavía no recarga', m.est.recargas === 0, m.est.recargas + ' recargas');
+m.pasan(15 * 1000);
+ok('pasados 20 s sin tocarla: sí recarga', m.est.recargas === 1, m.est.recargas + ' recargas');
+
+const n = montar(true);
+n.tocar('pointerdown');
+n.llegaVersionNueva();
+ok('recién tocada a la vista: espera', n.est.recargas === 0);
+n.irseAlFondo();
+ok('si está libre y cambia a otra app: sí recarga en segundo plano', n.est.recargas === 1, n.est.recargas + ' recargas');
+
+const p = montar(true, { ocupado:true });
+p.tocar('pointerdown');
+p.llegaVersionNueva();
+p.irseAlFondo(); p.volverAlFrente();
+ok('tocó botón de cámara (ocupado) y salió/volvió: NO recarga', p.est.recargas === 0, p.est.recargas + ' recargas');
+
 if(fallos.length){
   console.log('actualización: ' + fallos.length + ' fallo(s)');
   fallos.forEach(x => console.log('   · ' + x));
   process.exit(1);
 }
-console.log('actualización: pregunta al abrir, al volver y cada 5 min; recarga cada versión nueva, sin pisar trabajo a medias');
+console.log('actualización: pregunta al abrir, al volver y cada 5 min; recarga cada versión nueva, sin pisar trabajo a medias ni toques recientes');
 })();

@@ -91,7 +91,8 @@ function ssCompartido(){
     }
   }
 
-  /* 2 · Captura: revisando una captura no se recarga. */
+  /* 2 · Captura: revisando una captura, abriendo cámara, con venta abierta,
+     en preventa o con cualquier panel abierto no se recarga. */
   {
     const ent = crearEntorno({ html: leer('captura_series.html'), ruta:'/t/captura_series.html',
       ls:{ hes1217_store: JSON.stringify({ store_id:'1217' }), hes1217_role:'asesor' } });
@@ -102,6 +103,41 @@ function ssCompartido(){
       ok('CAPTURA · revisando la captura (paso 2): ocupado', ent.correr('HES_ocupado()') === true);
       ent.correr('_paso = 3');
       ok('CAPTURA · en el seguro (paso 3): ocupado', ent.correr('HES_ocupado()') === true);
+      ent.correr('_paso = 1');
+
+      // Al tocar Tomar foto o Galería, ocupado ANTES de que Android devuelva la imagen.
+      ent.correr("$('btnPhoto').onclick()");
+      ok('CAPTURA · al abrir la cámara desde paso 1: ocupado', ent.correr('HES_ocupado()') === true);
+      ent.correr('soltarEnCamara_()');
+      ok('CAPTURA · al cancelar o terminar la cámara: vuelve a libre', ent.correr('HES_ocupado()') === false);
+      ent.correr("$('btnGal').onclick()");
+      ok('CAPTURA · al abrir la galería desde paso 1: ocupado', ent.correr('HES_ocupado()') === true);
+      ent.correr('soltarEnCamara_()');
+
+      // Venta abierta con varios artículos: no recargar entre el 1.º y el 2.º.
+      ent.correr("_venta = { id:'g1', n:1, vend:'A' }");
+      ok('CAPTURA · venta abierta en paso 1: ocupado', ent.correr('HES_ocupado()') === true);
+      ent.correr('_venta = null');
+      ok('CAPTURA · al cerrar la venta: libre', ent.correr('HES_ocupado()') === false);
+
+      // Paneles y avisos abiertos: Mr Fix, Concurso, Ventas del día, avisos.
+      for(const id of ['accPanel', 'cnPanel', 'vdPanel', 'modalAviso']){
+        ent.correr("$('" + id + "').classList.add('show')");
+        ok('CAPTURA · panel ' + id + ' abierto: ocupado', ent.correr('HES_ocupado()') === true);
+        ent.correr("$('" + id + "').classList.remove('show')");
+      }
+      ok('CAPTURA · paneles cerrados: libre otra vez', ent.correr('HES_ocupado()') === false);
+    }
+
+    // Modo Preventa/Apartado: siempre ocupado hasta salir o guardar.
+    const entAp = crearEntorno({ html: leer('captura_series.html'),
+      ruta:'/t/captura_series.html',
+      extras:{ location:{ href:'', search:'?apartado=99&accion=asignar', hash:'',
+        pathname:'/t/captura_series.html', replace(){}, reload(){}, assign(){} } },
+      ls:{ hes1217_store: JSON.stringify({ store_id:'1217' }), hes1217_role:'asesor' } });
+    if(entAp.err){ fallos.push('captura apartado no carga: ' + entAp.err); }
+    else {
+      ok('CAPTURA · en modo apartado/preventa: ocupado', entAp.correr('HES_ocupado()') === true);
     }
   }
 

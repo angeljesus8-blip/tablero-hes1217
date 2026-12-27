@@ -3293,6 +3293,24 @@ el scroll; lo que se perdía era lo que no vivía en ella:
 
 Lo cubre `pruebas/recarga_en_su_sitio.js` (falla contra v287, cinco cebos).
 
+**Sin recargar encima al abrir cámara o capturar (27-dic-2026, v367).** En
+Captura, tocar «📸 Tomar foto» o «🖼️ Galería» dejaba `HES_ocupado()` en falso
+mientras Android abría la cámara (antes de `onchange`), así que una versión
+pendiente recargaba justo al salir o regresar de la cámara y tiraba la foto.
+Además faltaban venta abierta, modo preventa y paneles abiertos, y
+`continuidad.js` recargaba al instante aunque se acabara de tocar la pantalla:
+
+- **`captura_series.html`:** `marcarEnCamara_()` cubre la ida y vuelta de
+  cámara/galería (ventana de 2 min; al volver se recorta a 4 s de gracia y
+  `onchange`/`cancel` la sueltan). `HES_ocupado()` incluye además venta abierta
+  (`_venta`), modo preventa (`AP_MODO`) y cualquier panel o aviso abierto
+  (`accPanel`, `cnPanel`, `vdPanel`, `modalAviso`, etc.).
+- **`continuidad.js`:** con la app a la vista espera **20 s sin toques**
+  (`QUIETO_MS`, igual que Horarios v356) antes de recargar; al irse a otra app
+  solo recarga si `HES_ocupado()` está libre.
+
+Lo cubren `pruebas/actualizacion.js` y `pruebas/recarga_en_su_sitio.js`.
+
 ---
 
 ## Cadena 6-bis · El cupo de preventa *(5-ago-2026)*
