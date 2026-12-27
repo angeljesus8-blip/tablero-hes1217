@@ -3694,18 +3694,21 @@ evita que quien abre deje la tienda sola; la cuenta fija también respeta la hor
 mínima (turno compensado de gerencia que entra 14:30). Lo cubre
 `pruebas/horario_silla_comida.js`, bloque 3b.
 
-**Solicitudes de cambio de horario** *(27-dic-2026, v368 · solo 1217)*. Cualquier
-integrante con sesión de PIN puede pedir un cambio (turno, descanso, permiso o
-intercambio) desde `#panel-sol` en `horarios.html` y ver el estado de sus
-solicitudes (o cancelar si sigue pendiente). Gerente y subgerente ven la bandeja
-completa (`_puedeEditar` / `es_gerencia_`), aprueban o rechazan con nota
+**Solicitudes de cambio de horario** *(27-dic-2026, v368–v369 · solo 1217)*. Todo
+integrante con sesión de PIN **excepto el gerente** (`esGerenteTienda_` /
+`es_gerente_`) —incluidos asesores, fieldmaster y subgerente— puede pedir un
+cambio (turno, descanso, permiso o intercambio) desde `#panel-sol` en
+`horarios.html` y cancelar mientras siga pendiente. Gerente y subgerente ven la
+bandeja completa (`_puedeEditar` / `es_gerencia_`), aprueban o rechazan con nota
 opcional y reciben/envían aviso push vía `avisar_a_` si tienen la campana
-activa. Aprobar no mueve celdas solas: gerencia aplica el ajuste con «✏️ Cambiar
-días» o al armar la semana. SQL: `supabase_solicitudes_horario.sql` (**pegar
-antes** de publicar; también guardado en Drive `SQL Celular` junto a su
-deshacer). Lo cubren `pruebas/horario_solicitudes.js` y `auditoria_con_sesion.mjs`.
+activa; **nadie puede aprobar ni rechazar su propia solicitud** (`propia_no_resolvible`
+en servidor y botón «Cancelar solicitud» en pantalla). Aprobar no mueve celdas
+solas: gerencia aplica el ajuste con «✏️ Cambiar días» o al armar la semana. SQL:
+`supabase_solicitudes_horario.sql` (y `solicitudes_horario_candado.sql` en Drive
+`SQL Celular` junto a su deshacer). Lo cubren `pruebas/horario_solicitudes.js` y
+`auditoria_con_sesion.mjs`.
 ⚠️ Pendiente al volver a la PC: sincronizar el cambio en `horario-semanal/horario_semanal.html`
-(`planeador-odemas`) antes de correr `deploy.ps1` para no pisar `horarios.html`.
+(`planeador-odemas`) antes de correr `deploy.ps1`.
 
 ### Cada quien ve su horario *(6-sep-2026, v230)*
 
