@@ -39,7 +39,7 @@ function abrir(){
    Devuelve el cuerpo que subiría a Supabase, o null si no se registró. */
 function vender(ent, fechaISO, serie){
   const antes = ent.correr('sbPend.length');
-  ent.correr(`irPaso(2); $('serie').value = ${JSON.stringify(serie)};`);
+  ent.correr(`irPaso(2); $('serie').value = ${JSON.stringify(serie)}; $('sku').value = '100245689'; $('precio').value = '2999';`);
   if(fechaISO !== null)
     ent.correr(`$('fechaVenta').value = ${JSON.stringify(fechaISO)}; marcarFechaVenta(true);`);
   ent.correr(`$('btnAdd').onclick()`);
