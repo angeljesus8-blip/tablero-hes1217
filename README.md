@@ -65,3 +65,4 @@ archivo a medias sin dar error.
 
 Córrelo cada vez que toques `_privado\`, que es cuando entra o sale alguien del
 equipo.
+Prueba de edición desde el celular.
