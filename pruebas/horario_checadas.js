@@ -86,12 +86,14 @@ function entorno(respuestas, { hash = '', ls = {} } = {}) {
   return { ent, rpcs, historial };
 }
 // Pinta la semana en curso; `hoyTurno` fuerza el turno de A1 y G1 hoy.
+// Dani (A2) descansa los lunes: ese día se le pone cierre, o la prueba falla cada lunes (28-dic-2026).
 function pintar(ent, { publicada = true, empno = '900003', gerente = false, hoyTurno = 'apertura' } = {}) {
   ent.correr('aplicarEquipo(' + JSON.stringify(EQUIPO) + ');');
   ent.correr(gerente ? `fijarSesion({ store_id:"1217", nombre:"A" }, { puedeEditar:true }); _empnoPin = "900001";`
                      : `fijarSesion({ store_id:"1217", nombre:"A" }, { empno:"${empno}", puesto:"Asesor" }); _empnoPin = null;`);
   ent.correr(`_dPrueba = generarSemana(_semana, null, null);
     _dPrueba[new Date().getDay()].A1 = ${JSON.stringify(hoyTurno)};
+    if (_dPrueba[new Date().getDay()].A2 === 'descanso') _dPrueba[new Date().getDay()].A2 = 'cierre';
     _dPrueba[new Date().getDay()].G1 = ${JSON.stringify(hoyTurno)};
     _cache = { historial:{}, excepciones:{}, semanas_guardadas: ${publicada ? '{ ["semana_" + _semana]: { dias: _dPrueba, cierre: {} } }' : '{}'} };
     renderTabla(_semana, _domingo, _dPrueba, calcularComidas(_dPrueba));`);
