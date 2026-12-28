@@ -3707,6 +3707,19 @@ solas: gerencia aplica el ajuste con «✏️ Cambiar días» o al armar la sema
 `supabase_solicitudes_horario.sql` (y `solicitudes_horario_candado.sql` en Drive
 `SQL Celular` junto a su deshacer). Lo cubren `pruebas/horario_solicitudes.js` y
 `auditoria_con_sesion.mjs`.
+**Tope de 46 h semanales para asesores desde 2027** *(27-dic-2026, v370)*. A partir de
+la Semana 1 de 2027 (`anioISOde_ >= 2027`, sin tocar 2026), ningún asesor rebasa 46 h
+efectivas a la semana (duración del turno menos comida). La rotación de quién abre y
+quién cierra cada día **no cambia**: si un asesor excede 46 h al generarse la semana,
+`generarSemana` compensa en bloques de 30 min saliendo 30 min antes en apertura
+(`comp_apertura` `11:00–19:30` / `comp_apertura_10` `10:00–18:30`) o, si ya no quedan
+aperturas, entrando 30 min después en cierre (`comp_cierre` `13:00–21:00`), prefiriendo
+entre semana y saltando jornadas cortas. En «✏️ Cambiar días» gerencia tiene ambas
+opciones (`comp_apertura` y `comp_cierre`) y recibe aviso con `↩ Deshacer` si un cambio
+manual pasa de 46 h; tabla y tarjetas muestran el total semanal (`badgeHorasAsesor_`).
+Comidas, Ley Silla, avisos, calendario, Excel y `TURNOS_QUE_ABREN` consumen `infoTurno`
+y el historial guarda `comp_apertura`/`comp_cierre` bajo su rol original. Lo cubre
+`pruebas/horario_limite_46h.js`.
 ⚠️ Pendiente al volver a la PC: sincronizar el cambio en `horario-semanal/horario_semanal.html`
 (`planeador-odemas`) antes de correr `deploy.ps1`.
 

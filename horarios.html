@@ -98,6 +98,8 @@ thead th.col-nombre { text-align: left; padding-left: 14px; min-width: 155px; fo
 thead th small { display: block; font-weight: 500; font-size: 10px; color: var(--tinta-3); margin-top: 1px; }
 
 tr.fila-persona td { background: var(--superficie); color: var(--tinta); font-weight: 800; font-size: 11px; text-align: left; padding: 8px 14px; border-left: 4px solid var(--rojo); letter-spacing: 0.3px; }
+.hrs-sem { font-weight: 600; font-size: 11px; color: var(--tinta-2); }
+.hrs-exceso { color: var(--alerta); font-weight: 700; }
 td.lbl { background: var(--fondo); color: var(--tinta-2); font-size: 9px; font-style: italic; text-align: left; padding-left: 18px; border-right: 2px solid var(--linea); white-space: nowrap; }
 
 tr.sep-rojo    td { background: var(--linea); height: 3px; padding: 0; border: none; }
@@ -1137,11 +1139,60 @@ function turnosCon_(hOpen, hClose, desfase) {
       comp_cierre:   { label: `CIERRE ${fmtH(gCo)}–${fmtH(hClose)}`,       cls: 'comp',     entrada: gCo,   salida: hClose  },
     },
     as: {
-      apertura:    { label: `APERTURA ${fmtH(aAp)}–${fmtH(aAp+9)}`,   cls: 'apertura', entrada: aAp,  salida: aAp + 9  },
-      apertura_10: { label: `APERTURA ${fmtH(aA10)}–${fmtH(aA10+9)}`, cls: 'apertura', entrada: aA10, salida: aA10 + 9 },
-      cierre:      { label: `CIERRE ${fmtH(aCi)}–${fmtH(hClose)}`,    cls: 'cierre',   entrada: aCi,  salida: hClose   },
+      apertura:         { label: `APERTURA ${fmtH(aAp)}–${fmtH(aAp+9)}`,       cls: 'apertura', entrada: aAp,       salida: aAp + 9   },
+      apertura_10:      { label: `APERTURA ${fmtH(aA10)}–${fmtH(aA10+9)}`,     cls: 'apertura', entrada: aA10,      salida: aA10 + 9  },
+      cierre:           { label: `CIERRE ${fmtH(aCi)}–${fmtH(hClose)}`,        cls: 'cierre',   entrada: aCi,       salida: hClose    },
+      comp_apertura:    { label: `APERTURA ${fmtH(aAp)}–${fmtH(aAp+8.5)}`,     cls: 'comp',     entrada: aAp,       salida: aAp + 8.5 },
+      comp_apertura_10: { label: `APERTURA ${fmtH(aA10)}–${fmtH(aA10+8.5)}`,   cls: 'comp',     entrada: aA10,      salida: aA10 + 8.5 },
+      comp_cierre:      { label: `CIERRE ${fmtH(aCi+0.5)}–${fmtH(hClose)}`,    cls: 'comp',     entrada: aCi + 0.5, salida: hClose    },
     }
   };
+}
+
+/* ── Tope de 46 h semanales para asesores desde 2027 (27-dic-2026) ────────
+   Cuenta horas efectivas (duración del turno menos la comida asignada).
+   Mantiene la rotación intacta: el excedente de 30 min se compensa saliendo
+   30 min antes en apertura (`comp_apertura` / `comp_apertura_10`) o entrando
+   30 min después en cierre (`comp_cierre`), sin cambiar qué día abre o cierra
+   cada asesor. Aplica desde la Semana 1 de 2027 (anioISO >= 2027). */
+const MAX_HORAS_ASESOR_2027 = 46;
+const ANIO_TOPE_46H = 2027;
+function topeHorasAsesor_(semanaODomingo) {
+  const dom = semanaODomingo instanceof Date ? semanaODomingo : domingoCorrido_(semanaODomingo);
+  return anioISOde_(dom) >= ANIO_TOPE_46H ? MAX_HORAS_ASESOR_2027 : null;
+}
+function horasDiaPersona_(persona, turno, d, cierres, comidaStr, esp) {
+  if (!turno || ['descanso', 'vacante', 'ausente', 'permiso'].includes(turno)) return 0;
+  if (turno === 'capacitacion') {
+    const e = esp?.[persona];
+    const v = e ? (e[String(d)] ?? e[d]) : null;
+    const rc = rangoMin_(`${v?.entrada || '09:00'}–${v?.salida || '14:00'}`);
+    return rc && rc[1] > rc[0] ? (rc[1] - rc[0]) / 60 : 0;
+  }
+  const inf = turnosDelDia_(cierres, d)[EQUIPO[persona]?.tipo]?.[turno];
+  if (!inf || inf.entrada == null || inf.salida == null) return 0;
+  let mins = Math.round((inf.salida - inf.entrada) * 60);
+  const rc = rangoMin_(comidaStr);
+  if (rc && rc[1] > rc[0]) mins -= (rc[1] - rc[0]);
+  return Math.max(0, mins) / 60;
+}
+function horasSemanaPersona_(dias, comidas, cierres, persona, esp = _espActual) {
+  let tot = 0;
+  for (let d = 0; d < 7; d++) {
+    tot += horasDiaPersona_(persona, dias[d]?.[persona], d, cierres, comidas?.[d]?.[persona], esp);
+  }
+  return Math.round(tot * 100) / 100;
+}
+function fmtHoras_(h) {
+  const n = Math.round(h * 100) / 100;
+  return (Number.isInteger(n) ? String(n) : String(n).replace(/\.0+$/, '')) + ' h';
+}
+function badgeHorasAsesor_(persona, dias, comidas, semanaODomingo) {
+  if (EQUIPO[persona]?.tipo !== 'as' || EQUIPO[persona]?.vacante) return '';
+  const hrs = horasSemanaPersona_(dias, comidas, _cierreActual, persona, _espActual);
+  const tope = topeHorasAsesor_(semanaODomingo);
+  const pasa = tope !== null && hrs > tope;
+  return `<span class="hrs-sem${pasa ? ' hrs-exceso' : ''}">${fmtHoras_(hrs)}${pasa ? ` ⚠ máx ${tope} h` : ''}</span>`;
 }
 
 let TURNO_INFO = {};
@@ -4210,6 +4261,45 @@ function generarSemana(semana, historial, excepciones) {
         && descExtra[partner] !== 6 && !corta(6)) pagarAntes(5);
   }
 
+  /* Tope de 46 h semanales para asesores desde 2027 (27-dic-2026).
+     Mantiene la rotación intacta (no cambia qué día abre o cierra cada quien):
+     si un asesor rebasa 46 h efectivas, compensa en bloques de 30 min saliendo
+     30 min antes en apertura (`comp_apertura` / `comp_apertura_10`) o, si ya no
+     quedan aperturas, entrando 30 min después en cierre (`comp_cierre`).
+     Prefiere días entre semana (Lun–Vie) antes que fin de semana y salta días
+     de jornada corta (donde todos llevan el mismo horario). */
+  const topeAs = topeHorasAsesor_(semana);
+  if (topeAs !== null) {
+    let comSem = calcularComidas(dias, horasSem);
+    const ordenDias = [1, 2, 3, 4, 5, 0, 6];
+    const COMP_MAP = { apertura: 'comp_apertura', apertura_10: 'comp_apertura_10', cierre: 'comp_cierre' };
+    ASESORES.forEach(p => {
+      if (EQUIPO[p].vacante) return;
+      let hrs = horasSemanaPersona_(dias, comSem, horasSem, p, espDia);
+      if (hrs <= topeAs) return;
+      const pasadas = [
+        d => dias[d][p] === 'apertura',
+        d => dias[d][p] === 'apertura_10',
+        d => dias[d][p] === 'cierre',
+      ];
+      for (const match of pasadas) {
+        for (const d of ordenDias) {
+          if (hrs <= topeAs) break;
+          if (corta(d) || !match(d)) continue;
+          const antes = dias[d][p];
+          const comp = COMP_MAP[antes];
+          if (!comp) continue;
+          dias[d][p] = comp;
+          comSem = calcularComidas(dias, horasSem);
+          const hrsDesp = horasSemanaPersona_(dias, comSem, horasSem, p, espDia);
+          if (hrsDesp >= hrs) { dias[d][p] = antes; comSem = calcularComidas(dias, horasSem); continue; }
+          hrs = hrsDesp;
+        }
+        if (hrs <= topeAs) break;
+      }
+    });
+  }
+
   if (_descMovidos.length) dias._descMovidos = _descMovidos;
   if (_descExtra.length)   dias._descExtra   = _descExtra;
   return dias;
@@ -4346,7 +4436,7 @@ const CATALOGO_TAREAS = [
 
 /* `doble` y `comp_apertura` abren igual que `apertura`: quien abre la cortina
    es quien puede limpiar antes de que entre el primer cliente. */
-const TURNOS_QUE_ABREN = ['apertura', 'apertura_10', 'doble', 'comp_apertura'];
+const TURNOS_QUE_ABREN = ['apertura', 'apertura_10', 'doble', 'comp_apertura', 'comp_apertura_10'];
 const turnoAbre_ = t => TURNOS_QUE_ABREN.indexOf(t) >= 0;
 /* `capacitacion` cuenta como ausente a propósito: esa persona está en el curso
    justo a la hora de la apertura (09:00–14:00 por defecto). Y `permiso`,
@@ -5186,7 +5276,7 @@ function tdTurno_(persona, d, inf) {
 // necesita horas: esa sigue en Admin → Solicitud especial.
 const OPC_TURNO_ = {
   ger: ['apertura', 'cierre', 'doble', 'comp_apertura', 'comp_cierre'],
-  as:  ['apertura', 'apertura_10', 'cierre'],
+  as:  ['apertura', 'apertura_10', 'cierre', 'comp_apertura', 'comp_cierre'],
 };
 
 function revisarDia_(dias, d) {
@@ -5221,7 +5311,9 @@ function abrirCambioDia(persona, d) {
   // En jornada corta todos los turnos son el mismo: un solo botón.
   const corta  = esJornadaCorta_(_cierreActual, d);
   const deTipo = OPC_TURNO_[tipo] || [];
-  const turnos = corta ? [deTipo.includes(actual) ? actual : 'apertura'] : deTipo;
+  const listaT = (!deTipo.includes(actual) && !NO_ESTA.includes(actual) && turnosDelDia_(_cierreActual, d)[tipo]?.[actual])
+    ? [...deTipo, actual] : deTipo;
+  const turnos = corta ? [deTipo.includes(actual) ? actual : 'apertura'] : listaT;
   html += `<div class="pop-sec">Turno</div><div class="pop-ops">` + turnos.map(t =>
     btn(escH_(nombreTurno_(persona, t, d)), js([{ d, p: persona, a: t }]), t === actual ? 'actual' : '')).join('') + `</div>`;
   html += `<div class="pop-ops">` +
@@ -5291,12 +5383,20 @@ async function aplicarCambioDia(lista, esDeshacer) {
   renderSemana();
   const diasTocados = [...new Set(lista.map(x => x.d))];
   const avisos = diasTocados.flatMap(d => revisarDia_(dias, d));
-  // Y por persona: quedarse sin descanso en la semana no lo ve ningún día solo.
+  // Y por persona: quedarse sin descanso o pasar el tope semanal de horas (2027+) no lo ve ningún día solo.
+  const topeAs = topeHorasAsesor_(_semana);
+  const comPost = topeAs !== null ? calcularComidas(dias, _cierreActual) : null;
   [...new Set(lista.map(x => x.p))].forEach(p => {
     if (EQUIPO[p].vacante) return;
     const desc = [0,1,2,3,4,5,6].filter(d => dias[d][p] === 'descanso').length;
     const fuera = [0,1,2,3,4,5,6].some(d => dias[d][p] === 'vacante');
     if (!desc && !fuera) avisos.push(`🟠 ${escH_(EQUIPO[p].nombre.split(' ')[0])} se queda sin descanso esta semana.`);
+    if (topeAs !== null && EQUIPO[p].tipo === 'as') {
+      const hrs = horasSemanaPersona_(dias, comPost, _cierreActual, p, _espActual);
+      if (hrs > topeAs) {
+        avisos.push(`🔴 ${escH_(EQUIPO[p].nombre.split(' ')[0])} suma ${fmtHoras_(hrs)} esta semana (máximo ${topeAs} h). Compensa 30 min en una apertura o cierre.`);
+      }
+    }
   });
   if (esDeshacer || !avisos.length) { cerrarCambioDia(); return; }
   // Algo quedó flojo: se dice y se deja deshacer en el mismo lugar.
@@ -5569,8 +5669,9 @@ function renderMovil(dias, comidas, domingo, leySilla) {
 
   if (yo) {
     const eq = EQUIPO[yo];
+    const bh = badgeHorasAsesor_(yo, dias, comidas, domingo);
     html += `<div class="mv-card mv-yo">
-      <div class="mv-head">TU SEMANA<small>${eq.nombre} — ${eq.cargo}</small></div>
+      <div class="mv-head">TU SEMANA<small>${eq.nombre} — ${eq.cargo}${bh ? ' · ' + bh : ''}</small></div>
       ${mvDias(yo, dias, comidas, domingo, hoyISO, lsSem)}
       ${calBloque_(yo, dias, comidas, domingo, lsSem)}
     </div>`;
@@ -5591,8 +5692,9 @@ function renderMovil(dias, comidas, domingo, leySilla) {
     html += `<div class="mv-sec">${yo ? 'El equipo' : 'Horario de la semana'}</div>`;
     resto.forEach(p => {
       const eq = EQUIPO[p];
+      const bh = badgeHorasAsesor_(p, dias, comidas, domingo);
       html += `<details class="mv-det"${yo ? '' : ' open'}>
-        <summary>${eq.nombre} <small>· ${eq.cargo}</small></summary>
+        <summary>${eq.nombre} <small>· ${eq.cargo}${bh ? ' · ' + bh : ''}</small></summary>
         ${mvDias(p, dias, comidas, domingo, hoyISO, lsSem)}
       </details>`;
     });
@@ -5717,7 +5819,8 @@ function renderTabla(semana, domingo, dias, comidas) {
 
   function bloquePersAs(persona) {
     const eq  = EQUIPO[persona];
-    html += `<tr class="fila-persona"><td colspan="8">▌ ${eq.nombre} — ${eq.cargo} &nbsp;·&nbsp; #${eq.emp}</td></tr>`;
+    const bh  = badgeHorasAsesor_(persona, dias, comidas, semana);
+    html += `<tr class="fila-persona"><td colspan="8">▌ ${eq.nombre} — ${eq.cargo} &nbsp;·&nbsp; #${eq.emp}${bh ? ' &nbsp;·&nbsp; ' + bh : ''}</td></tr>`;
     let rowH  = `<tr><td class="lbl">Horario</td>`;
     let rowC  = `<tr><td class="lbl">Comida</td>`;
     let rowL1 = `<tr><td class="lbl">Ley Silla — Desc.1</td>`;
@@ -5905,7 +6008,7 @@ function renderSemana() {
 async function guardarDiasSemana_(dias, cambios, semana) {
   const semN = semana ?? _semana;
   const extract = d => ({
-    apertura: PERSONAS.filter(p => ['apertura','apertura_10','doble','comp_apertura'].includes(dias[d][p])),
+    apertura: PERSONAS.filter(p => TURNOS_QUE_ABREN.includes(dias[d][p])),
     cierre:   PERSONAS.filter(p => ['cierre','doble','comp_cierre'].includes(dias[d][p])),
   });
   const historial = { ..._cache.historial, [`semana_${semN}`]: { sabado: extract(6), domingo: extract(0) } };
