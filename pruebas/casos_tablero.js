@@ -887,14 +887,38 @@ aplicarTodo(Object.assign(_deSupabase(JSON.parse(JSON.stringify(TIENDA))), { __s
   delete app.innerHTML;
   app.innerHTML = _val;
 
-  // 3. `asignarSerie` y `entregarApartado` regresan a `#apartados` (no `#preventa`).
+  // 3. `asignarSerie` y `entregarApartado` regresan a `#apartados` (no `#preventa`),
+  //    avisan «Abriendo…» y bloquean toques repetidos mientras navega (v383).
   APARTADOS = apOrig;
-  asignarSerie('2');
+  _apSoltarNav();
+  const btnAsg = { disabled: false, textContent: '🔁 Cambiar serie' };
+  asignarSerie('2', btnAsg);
   ok('asignarSerie regresa a tablero.html#apartados',
      String(location.href || '').indexOf('volver=tablero.html%23apartados') >= 0, location.href);
+  ok('asignarSerie deshabilita el botón y muestra Abriendo…',
+     btnAsg.disabled === true && btnAsg.textContent === 'Abriendo…',
+     JSON.stringify(btnAsg));
+  // Un segundo toque mientras navega NO reinicia location.href
   entregarApartado('2');
+  ok('segundo toque mientras navega no cancela ni cambia la URL en curso',
+     String(location.href || '').indexOf('accion=asignar') >= 0, location.href);
+  ok('renderDesdeNube no repinta encima mientras navega',
+     renderDesdeNube() === false);
+
+  // Al volver (pageshow / _apSoltarNav), el botón se restaura y se puede navegar de nuevo.
+  _apSoltarNav();
+  ok('_apSoltarNav restaura el botón y libera el candado',
+     btnAsg.disabled === false && btnAsg.textContent === '🔁 Cambiar serie' && _apNavegando === false,
+     JSON.stringify(btnAsg));
+
+  const btnEnt = { disabled: false, textContent: '✅ Entregar' };
+  entregarApartado('2', btnEnt);
   ok('entregarApartado regresa a tablero.html#apartados',
      String(location.href || '').indexOf('accion=entregar&volver=tablero.html%23apartados') >= 0, location.href);
+  ok('entregarApartado deshabilita el botón y muestra Abriendo…',
+     btnEnt.disabled === true && btnEnt.textContent === 'Abriendo…',
+     JSON.stringify(btnEnt));
+  _apSoltarNav();
 
   // 4. Preventa y Concurso no repintan Apartados si no corresponden a la sección.
   ok('cargarConcursoNube solo repinta en Inicio sin búsqueda',
@@ -905,4 +929,5 @@ aplicarTodo(Object.assign(_deSupabase(JSON.parse(JSON.stringify(TIENDA))), { __s
   location.href = hrefOrig;
   filtroActivo = 'inicio'; busqueda = ''; render();
 }
+
 

@@ -502,10 +502,87 @@ const ok = (t, c, extra) => { if(!c) fallos.push(t + (extra !== undefined ? ' ->
   }
 }
 
+// ── 7 · Apertura rápida desde Apartados (29-dic-2026, v383) ──
+// sw.js debe encontrar `./captura_series.html` en caché aunque la URL traiga
+// `?apartado=...&accion=entregar`, y captura_series.html no debe bloquear el
+// pintado inicial esperando `html5-qrcode` desde unpkg.com.
+{
+  const swSrc = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
+  const urlBase = 'https://ejemplo.test/tablero-hes1217/captura_series.html';
+  const urlAp = urlBase + '?apartado=42&accion=entregar&volver=tablero.html%23apartados';
+
+  function correrSwFetch(fetchFn, guardadoInicial){
+    const listeners = {};
+    const store = new Map(guardadoInicial);
+    const putKeys = [];
+    const ctx = {
+      URL,
+      Promise,
+      setTimeout,
+      clearTimeout,
+      location: { origin: 'https://ejemplo.test' },
+      importScripts: () => {},
+      Response: { error: () => ({ __error: true }) },
+      fetch: fetchFn,
+      caches: {
+        match: async (k) => store.get(typeof k === 'string' ? k : (k && k.url)),
+        open: async () => ({
+          put: async (k, v) => {
+            const key = typeof k === 'string' ? k : (k && k.url);
+            putKeys.push(key);
+            store.set(key, v);
+          }
+        })
+      },
+      self: {
+        addEventListener: (ev, fn) => { listeners[ev] = fn; },
+        skipWaiting: () => {},
+        clients: { claim: () => {} }
+      }
+    };
+    vm.runInNewContext(swSrc, ctx);
+    let respProm = null;
+    listeners.fetch({
+      request: { url: urlAp, destination: 'document' },
+      respondWith: p => { respProm = p; }
+    });
+    return { respProm, putKeys, store };
+  }
+
+  // 7a · Sin red, `?apartado=42&accion=entregar` sirve la copia guardada sin `?`
+  const rOffline = correrSwFetch(
+    () => Promise.reject(new Error('offline')),
+    [[urlBase, { ok: true, cuerpo: 'captura-cacheada' }]]
+  );
+  const respOff = await rOffline.respProm;
+  ok('sw.js sirve captura_series.html cacheada aunque la URL lleve ?apartado=...',
+     !!(respOff && respOff.cuerpo === 'captura-cacheada'), JSON.stringify(respOff));
+
+  // 7b · Con red ok, actualiza la clave limpia sin crear duplicados con ?apartado=
+  const rOnline = correrSwFetch(
+    () => Promise.resolve({ ok: true, cuerpo: 'captura-red', clone(){ return { ok: true, cuerpo: 'captura-red' }; } }),
+    [[urlBase, { ok: true, cuerpo: 'captura-vieja' }]]
+  );
+  const respOn = await rOnline.respProm;
+  await new Promise(r => setTimeout(r, 10));
+  ok('sw.js con red devuelve la respuesta fresca',
+     !!(respOn && respOn.cuerpo === 'captura-red'), JSON.stringify(respOn));
+  ok('sw.js guarda en caché bajo la ruta sin ?apartado=... (sin duplicar por apartado)',
+     rOnline.putKeys.length === 1 && rOnline.putKeys[0] === urlBase && !rOnline.store.has(urlAp),
+     JSON.stringify(rOnline.putKeys));
+
+  // 7c · html5-qrcode va con defer y con guardia antes de instanciarse
+  ok('captura_series.html carga html5-qrcode con defer para no bloquear la pantalla',
+     /<script[^>]*html5-qrcode[^>]*\bdefer\b/i.test(html));
+  ok('respaldo de Html5Qrcode comprueba que la librería ya cargó',
+     /typeof\s+Html5Qrcode\s*!==\s*'undefined'/.test(html));
+}
+
 if(fallos.length){
   console.log('captura_apartado_y_precio: ' + fallos.length + ' fallo(s)');
   fallos.forEach(f => console.log('  - ' + f));
   process.exit(1);
 }
-console.log('captura apartado y precio: modo apartado blindado contra ventas normales, Enter ejecuta apartado una sola vez, captura exige SKU y precio, y foto solo serie avisa en ámbar');
+console.log('captura apartado y precio: modo apartado blindado contra ventas normales, Enter ejecuta apartado una sola vez, captura exige SKU y precio, foto solo serie avisa en ámbar y apertura desde Apartados usa caché sin bloquear');
 })().catch(e => { console.log('captura_apartado_y_precio: reventó · ' + (e && e.stack || e)); process.exit(1); });
+

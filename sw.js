@@ -9,7 +9,7 @@ try {
 // ÚNICO lugar donde vive la versión de la app. Las páginas ya no la repiten:
 // registran './sw.js' con updateViaCache:'none' y el navegador detecta el
 // cambio al ver que este archivo es distinto. Subir el número aquí y ya.
-const VERSION = 'v382';
+const VERSION = 'v383';
 const CACHE = 'hes1217-' + VERSION;
 const ARCHIVOS = [
   './index.html',
@@ -130,7 +130,8 @@ self.addEventListener('message', e => {
 // HTML: network-first (siempre la versión más reciente si hay red)
 // Otros assets: cache-first (imágenes, datos estáticos)
 self.addEventListener('fetch', e => {
-  if(new URL(e.request.url).origin !== location.origin) return;
+  const url = new URL(e.request.url);
+  if(url.origin !== location.origin) return;
   if(e.request.destination === 'document' || e.request.url.endsWith('.js') && !e.request.url.includes('cdn')) {
     // 'no-store' evita que el propio fetch() se sirva de la caché HTTP del
     // navegador (GitHub Pages manda Cache-Control con varios minutos) — sin esto,
@@ -143,12 +144,21 @@ self.addEventListener('fetch', e => {
        Pasados 2.5 s se sirve lo guardado y la red sigue corriendo: si contesta
        después, la respuesta igual se guarda para la próxima. Se pierde como
        mucho una recarga de frescura; se gana que la app siempre abra. */
+    /* Para páginas HTML con parámetros (?apartado=...&accion=entregar), la
+       copia guardada vive bajo la ruta sin `?` (`./captura_series.html`). Sin
+       normalizar la clave aquí, `caches.match(e.request)` siempre fallaba en
+       Apartados y anulaba el tope de 2.5 s (29-dic-2026, v383). */
+    const claveCache = e.request.destination === 'document'
+      ? (url.origin + url.pathname)
+      : e.request;
     e.respondWith((async () => {
-      const guardada = caches.match(e.request);
+      const guardada = caches.match(claveCache);
 
       const red = fetch(e.request, { cache: 'no-store' }).then(res => {
-        const clone = res.clone();
-        caches.open(CACHE).then(c => c.put(e.request, clone));
+        if (res && res.ok) {
+          const clone = res.clone();
+          caches.open(CACHE).then(c => c.put(claveCache, clone));
+        }
         return res;
       });
       // El fallo de red no debe ganar la carrera: si no hay señal, `red` se
