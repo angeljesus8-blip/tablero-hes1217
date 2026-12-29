@@ -6405,10 +6405,13 @@ Muestra los tickets **Oro** y **Plata** (cantidad y monto total del ticket sin I
 - **Pantalla (`comisiones.html`):** `muestraMedallero_(puesto)` pinta el bloque **🏅 Medallero (sin IVA)** solo en tarjetas de asesor y subgerente cuando llegan datos no nulos; en gerente se oculta.
 - **Prueba:** `pruebas/comisiones_solo_mia.js` (bloque 9).
 
-## Acumulado del mes de tienda en Tablero *(28-dic-2026, v374)*
+## Acumulado del mes de tienda en Menú principal *(28-dic-2026, v375)*
 
-Tarjeta compacta **📊 Acumulado del mes** justo debajo de **🛡️ Assurant del día** en `tablero.html`, con el attach acumulado de la tienda y los tickets del mes divididos en Oro y Plata.
+Tarjeta compacta **📊 Acumulado del mes** arriba de las herramientas en `index.html` (se retiró de `tablero.html` para evitar duplicarlo y dejar el Tablero enfocado en el día).
 
-- **Privacidad:** `public.tablero_mes_resumen(p_store, p_token)` (`SQL Celular/tablero_mes_resumen.sql`, deshacer en `deshacer_tablero_mes_resumen.sql`) devuelve **solo totales agregados de tienda** (`gar_pzas`, `gar_elegible`, `attach_pct`, `tickets_oro`, `tickets_plata`, `periodo`), nunca nombres ni montos por persona; protegida con `escritura_ok_`.
-- **Carga en paralelo:** `cargarMesTiendaNube()` corre en `refrescarNube()` sin tocar `tablero_todo` (mismo patrón que `cargarPreventaNube` y `cargarConcursoNube`), con caché local `hes1217_mes_tienda`. Si viene vacío o sin datos, la tarjeta no se pinta.
+- **Qué muestra (totales de tienda sin IVA):** venta **Solo producto**, venta **Total acumulado**, **Attach tienda** (% con semáforo, piezas vendidas de elegibles y dinero en seguros) y **Tickets del mes** divididos en Oro y Plata.
+- **Base (`SQL Celular/tablero_mes_ventas.sql`, deshacer en `deshacer_tablero_mes_ventas.sql`):**
+  - Columna `venta_productos` en `public.comisiones` (enviada por el Worker `ventas-semanales` v34 en `comisiones_de_ventas_guardar` y preservada en `carga_comisiones`).
+  - `public.tablero_mes_resumen(p_store, p_token)` devuelve solo totales agregados de tienda (`venta_productos`, `venta_total`, `gar_pzas`, `gar_elegible`, `gar_monto`, `attach_pct`, `tickets_oro`, `tickets_plata`, `periodo`), nunca nombres ni montos por persona; protegida con `escritura_ok_`.
+- **Pantalla (`index.html`):** `cargarMesMenu_(cfg)` corre al mostrar el menú con `p_token` y caché local prefijada `hes1217_mes_tienda`. Si viene vacío o sin datos, la tarjeta no se pinta.
 - **Prueba:** `pruebas/tablero_mes_resumen.js`.
