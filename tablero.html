@@ -1578,12 +1578,16 @@ function montoSeguro(sku, anios){
   return !s ? null : Number(anios) === 1 ? s.p1 : Number(anios) === 2 ? s.p2 : null;
 }
 // null = el servidor todavía no manda los seguros: no se enseña nada.
+function _moneySigno(n){
+  return n < 0 ? '−' + money(Math.abs(n)) : money(n);
+}
 function sumaSeguros(a){
   if(!a || !Array.isArray(a.seg)) return null;
   const r = { monto:0, sin:0 };
   a.seg.forEach(function(x){
     const m = montoSeguro(x.sku, x.anios);
-    if(m === null) r.sin++; else r.monto += m;
+    const s = (x && x.signo === -1) ? -1 : 1;
+    if(m === null) r.sin++; else r.monto += m * s;
   });
   return r;
 }
@@ -1599,7 +1603,7 @@ function sumaSegurosTienda(){
 }
 function textoSeguros(r){
   if(!r || (!r.monto && !r.sin)) return '';
-  return [r.monto ? money(r.monto) : '', r.sin ? r.sin + ' sin monto' : ''].filter(Boolean).join(' · ');
+  return [r.monto ? _moneySigno(r.monto) : '', r.sin ? r.sin + ' sin monto' : ''].filter(Boolean).join(' · ');
 }
 /* ---- Venta del día en productos, SIN IVA (1-dic-2026) ----
    `ventas_hoy` suma el precio de etiqueta (con IVA) del mismo universo que el
@@ -1620,7 +1624,7 @@ function ventaTienda(){
 }
 function textoVenta(r){
   if(!r || (!r.monto && !r.sin)) return '';
-  return [r.monto ? money(r.monto) : '', r.sin ? r.sin + ' sin precio' : ''].filter(Boolean).join(' · ');
+  return [r.monto ? _moneySigno(r.monto) : '', r.sin ? r.sin + ' sin precio' : ''].filter(Boolean).join(' · ');
 }
 function attCapturado(){
   const por = attPorVendedor(); const t = {c:0,s:0};
@@ -1645,7 +1649,7 @@ function filasLeaderboard(){
   return nombres.map(v=>{
     const a = por[v] || {c:0,s:0};
     const t = a.c + a.s;
-    return { vend:v, c:a.c, s:a.s, total:t, seg:textoSeguros(sumaSeguros(a)), pct: t>0 ? Math.round(a.c/t*100) : null };
+    return { vend:v, c:a.c, s:a.s, total:t, seg:textoSeguros(sumaSeguros(a)), pct: t>0 ? Math.max(0, Math.round(a.c/t*100)) : null };
   }).sort((a,b)=>{
     if(a.pct===null && b.pct===null) return a.vend.localeCompare(b.vend);
     if(a.pct===null) return 1;
@@ -1791,7 +1795,7 @@ function equipoHtml(){
 }
 function resumenWA(){
   const att=attTotal(); const total=att.c+att.s;
-  const pct=total>0?Math.round(att.c/total*100):0;
+  const pct=total>0?Math.max(0,Math.round(att.c/total*100)):0;
   const emoji=pct>=25?'✅':pct>=15?'⚠️':'🔴';
   const hoy=new Date().toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'});
   const promoAct=PROMOS.filter(x=>tieneExistencia_(x.sku)).length;
@@ -1804,7 +1808,7 @@ function resumenWA(){
   const venT = textoVenta(ventaTienda());
   if(venT) msg+=`🛒 Venta en productos (sin IVA): *${venT}*\n`;
   filasLeaderboard().forEach(f=>{
-    if(!f.total) return;
+    if(f.total<=0) return;
     msg+=`  · ${nombreCorto(f.vend)} → ${f.c}/${f.total} = ${f.pct}% ${f.pct>=25?'✅':f.pct>=15?'⚠️':'🔴'}${f.seg?' · '+f.seg:''}\n`;
   });
   if(promoAct) msg+=`\n🔥 Promos vigentes: ${promoAct}`;
@@ -3150,7 +3154,11 @@ function rowInv(x){
   const eolB = est==='listo' ? `<span class="exh eol-ready">🏷️ 50%</span>`
              : est==='pendiente' ? `<span class="exh eol-pend">EOL</span>` : '';
   const exh = x.exhibe ? `<span class="exh">👁 ${x.exhibe} exhib.</span>` : '';
-  const vB = (D._invCloud && x._vendido) ? `<span class="exh" style="background:var(--fondo);color:var(--tinta-3)">−${x._vendido} vend.</span>` : '';
+  const vB = (D._invCloud && x._vendido)
+    ? (x._vendido > 0
+        ? `<span class="exh" style="background:var(--fondo);color:var(--tinta-3)">−${x._vendido} vend.</span>`
+        : `<span class="exh" style="background:var(--ok-bg);color:var(--ok)">+${Math.abs(x._vendido)} dev.</span>`)
+    : '';
   // Promo vigente del producto, si la hay. Va aquí para no obligar al asesor a
   // saltar entre Inventario y Promos: ve las piezas y el precio en la misma fila.
   // Si el producto ya se vende al 50% por EOL, ese badge manda y no se duplica:
@@ -3319,11 +3327,12 @@ function render(){
     const avisosAct= (D.avisos||[]).filter(a=>!a.d2||a.d2>=HOY_ISO).length;
     const resurtirN= RESURTIR.length + AGOTADOS.length;
     const att=attTotal(); const total=att.c+att.s;
-    const pct=total>0?Math.round(att.c/total*100):0;
+    const pct=total>0?Math.max(0,Math.round(att.c/total*100)):0;
     const col=pct>=25?'var(--ok)':pct>=15?'var(--atencion)':'var(--rojo)';
-    const barW=Math.min(pct,100);
+    const barW=Math.min(Math.max(pct,0),100);
     const segTienda = textoSeguros(sumaSegurosTienda());
     const venTienda = textoVenta(ventaTienda());
+    const hayMov = total !== 0 || !!segTienda || !!venTienda;
     /* De dónde salen las ventas. Ya no se enumeran capturas contra ajustes
        manuales porque los manuales dejaron de existir: o son las de toda la
        tienda, o —sin red— solo las de este aparato, y ESO sí hay que decirlo. */
@@ -3337,7 +3346,9 @@ function render(){
         <div class="att-rate" id="attRate" style="color:${col}">${total>0?pct+'%':'—'}</div>
         <div class="att-sub" id="attSub">${total>0
           ? `${att.c} con seguro<br>de ${total} venta${total!==1?'s':''} hoy ${pct>=25?'✅':'⚠️'}${segTienda ? `<br><b>${segTienda}</b> en seguros` : ''}${venTienda ? `<br><b>${venTienda}</b> en productos <small>sin IVA</small>` : ''}`
-          : 'Aún sin ventas<br>registradas hoy'}</div>
+          : (hayMov
+              ? `Neto del día: ${total} equipo${Math.abs(total)!==1?'s':''}${segTienda ? `<br><b>${segTienda}</b> en seguros` : ''}${venTienda ? `<br><b>${venTienda}</b> en productos <small>sin IVA</small>` : ''}`
+              : 'Aún sin ventas<br>registradas hoy')}</div>
       </div>
       <div class="att-prog">
         <div class="att-prog-track">

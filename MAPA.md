@@ -6372,3 +6372,21 @@ gerencia confirma → el asesor vende y aparta → gerencia manda el correo form
 - **Los correos no se guardan:** Para y CC van vacíos. El repo es público.
 - La lista de consultas es de cada equipo (`hes1217_trf`).
 - Prueba: `pruebas/trf_solicitud.js` (textos aprobados por Ángel, literales).
+
+
+## Devoluciones en Captura de Series *(28-dic-2026, v372)*
+
+Permite registrar devoluciones desde `captura_series.html` sin borrar ventas pasadas ni romper cierres anteriores.
+
+- **Quién:** solo gerencia (`PUEDE_EDITAR` en pantalla; `es_gerencia_` / `puede_gestionar_` con `sesion_empno_` en Supabase).
+- **Base (`supabase_devoluciones.sql`):**
+  - Columna `tipo` en `public.ventas` (`'venta'` | `'devolucion'`, default `'venta'`).
+  - Restricción única por día: `ventas_serie_tipo_por_dia UNIQUE (store_id, serie, dia_venta, tipo)` — una serie puede tener venta y devolución el mismo día, pero no dos devoluciones el mismo día.
+  - Nueva función `venta_buscar_serie(p_store, p_token, p_serie)` para autollenar SKU, descripción, precio original, asesor original y pista de seguro (y avisar si ya fue devuelta).
+  - `venta_guardar` agrega `p_tipo DEFAULT 'venta'`; el cliente **solo** manda `p_tipo` en devoluciones para no romper ventas normales antes de aplicar el SQL.
+  - `corte_tomar_` e `inventario_vivo_filas_` suman `-1` en `vendido` por devolución (regresa `+1` a stock de bodega y pinta `+N dev.` en verde en `tablero.html`).
+  - `ventas_hoy__abierta_` descuenta venta, piezas con/sin seguro y seguros (`signo: -1`) del día en `tablero.html`.
+  - `ventas_detalle__abierta_` y `ventas_detalle` agregan `tipo text` al final; en «Ventas del día» se pinta pastilla roja `↩️ devolución`, monto negativo `−$X` y attach neto.
+  - `venta_editar` ajusta `inventario_corte` con el signo correcto al cambiar el SKU de una devolución.
+- **Comisiones del mes:** no se tocan (desde el 27-dic salen de Ventas Semanales, que ya descuenta devoluciones del POS).
+- **Prueba:** `pruebas/captura_devoluciones.js`.
