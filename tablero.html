@@ -382,20 +382,6 @@
     font-size:var(--t-sm); font-weight:700; color:var(--tinta-3); display:flex;
     justify-content:space-between; gap:10px; }
   .cn-vacio { text-align:center; color:var(--tinta-3); font-size:var(--t-md); padding:14px 6px 10px; line-height:1.5; }
-  /* ── Acumulado del mes de la tienda (28-dic-2026) ── */
-  .mes-card { padding:14px 16px; }
-  .mes-header { display:flex; justify-content:space-between; align-items:baseline; gap:10px;
-    margin-bottom:10px; font-size:var(--t-md); font-weight:700; color:var(--tinta-2); }
-  .mes-corte { font-size:var(--t-xs); font-weight:600; color:var(--tinta-3); text-align:right; }
-  .mes-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .mes-box { background:var(--fondo); border:1px solid var(--linea); border-radius:var(--r-sm); padding:9px 11px; }
-  .mes-lbl { font-size:var(--t-xs); font-weight:700; color:var(--tinta-2); }
-  .mes-val { font-size:var(--t-xl); font-weight:800; color:var(--tinta); margin-top:3px; line-height:1.15; font-variant-numeric:tabular-nums; }
-  .mes-sub { font-size:var(--t-xs); color:var(--tinta-3); font-weight:600; margin-top:3px; }
-  .mes-med { display:flex; flex-direction:column; gap:4px; margin-top:4px; }
-  .mes-med-row { display:flex; align-items:baseline; justify-content:space-between; font-size:var(--t-md); font-weight:700; color:var(--tinta); font-variant-numeric:tabular-nums; }
-  .mes-med-row.oro { color:var(--oro); }
-  .mes-med-n { font-size:var(--t-lg); font-weight:800; }
   .lw-btn { background:var(--superficie); border:1.5px solid var(--naranja); color:var(--atencion); border-radius:8px;
     padding:5px 11px; font-family:'Montserrat',sans-serif; font-size:var(--t-sm); font-weight:800; cursor:pointer; margin-top:7px; }
   #liveWarning.err .lw-btn { border-color:var(--rojo); color:var(--rojo); }
@@ -1783,74 +1769,6 @@ function concursoHtml(){
         oroT + ' oro' + (oroT !== 1 ? 's' : '') + ' · ' +
         plataT + ' plata' + (plataT !== 1 ? 's' : '') + '</span></div>' : '') +
     '</div>';
-}
-
-/* ── Acumulado del mes de la tienda (28-dic-2026) ─────────────────────────
-   Viaja aparte (mismo patrón que preventa y concurso) para no duplicar
-   `tablero_todo`. `tablero_mes_resumen` devuelve SOLO totales agregados de la
-   tienda (attach + tickets Oro y Plata), nunca datos individuales. */
-const MES_TIENDA_KEY = 'hes1217_mes_tienda';
-let MES_TIENDA = (function(){
-  try{ const c = JSON.parse(localStorage.getItem(MES_TIENDA_KEY)||'null');
-       return (c && c.ok && !c.vacio) ? c : null; }catch(e){ return null; }
-})();
-
-function mesCorteCorto_(periodo){
-  const s = String(periodo || '').trim();
-  const m = s.match(/al\s+\d{1,2}\/\d{1,2}/i);
-  return m ? m[0] : s.replace(/\s*·\s*Ventas Semanales/i, '').trim();
-}
-
-async function cargarMesTiendaNube(){
-  const r = await sbCall('tablero_mes_resumen', { p_token: GAS_TOKEN });
-  if(!r || r.ok !== true) return;
-  if(r.vacio){
-    if(MES_TIENDA){
-      MES_TIENDA = null;
-      try{ localStorage.removeItem(MES_TIENDA_KEY); }catch(e){} // sin cuota o modo privado: la memoria ya quedó limpia
-      render();
-    }
-    return;
-  }
-  MES_TIENDA = r;
-  try{ localStorage.setItem(MES_TIENDA_KEY, JSON.stringify(r)); }catch(e){} // sin espacio en caché: se sigue pintando con lo que llegó de la nube
-  render();
-}
-
-function mesTiendaHtml(){
-  if(!MES_TIENDA || MES_TIENDA.vacio) return '';
-  const att = MES_TIENDA.attach_pct != null ? Number(MES_TIENDA.attach_pct) : null;
-  const pzas = Number(MES_TIENDA.gar_pzas) || 0;
-  const eleg = Number(MES_TIENDA.gar_elegible) || 0;
-  const tieneMed = MES_TIENDA.tickets_oro != null || MES_TIENDA.tickets_plata != null;
-  if(att === null && !tieneMed) return '';
-  const col = att === null ? 'var(--tinta-3)'
-            : att >= 25 ? 'var(--ok)'
-            : att >= 15 ? 'var(--atencion)' : 'var(--rojo)';
-  const attTxt = att === null ? '—' : (Math.round(att * 10) / 10) + '%';
-  const oroN = Number(MES_TIENDA.tickets_oro) || 0;
-  const plataN = Number(MES_TIENDA.tickets_plata) || 0;
-  const corte = mesCorteCorto_(MES_TIENDA.periodo);
-  const cajaMed = tieneMed
-    ? `<div class="mes-box">
-         <div class="mes-lbl">🏅 Tickets del mes</div>
-         <div class="mes-med">
-           <div class="mes-med-row oro"><span>🥇 Oro</span><span class="mes-med-n">${oroN}</span></div>
-           <div class="mes-med-row"><span>🥈 Plata</span><span class="mes-med-n">${plataN}</span></div>
-         </div>
-       </div>`
-    : '';
-  return `<div class="card mes-card">
-    <div class="mes-header"><span>📊 Acumulado del mes</span>${corte ? `<span class="mes-corte">${esc(corte)}</span>` : ''}</div>
-    <div class="mes-grid"${!tieneMed ? ' style="grid-template-columns:1fr"' : ''}>
-      <div class="mes-box">
-        <div class="mes-lbl">🛡️ Attach tienda</div>
-        <div class="mes-val" style="color:${col}">${attTxt}</div>
-        <div class="mes-sub">${eleg > 0 ? `${pzas} de ${eleg} piezas` : 'Sin piezas elegibles'}</div>
-      </div>
-      ${cajaMed}
-    </div>
-  </div>`;
 }
 
 function equipoHtml(){
@@ -3443,10 +3361,6 @@ function render(){
       <button class="btn-wa" onclick="resumenWA()">📲 Compartir resumen por WhatsApp</button>
     </div>`;
 
-    /* Acumulado del mes de tienda (attach + tickets Oro/Plata), justo debajo
-       del Assurant del día. Sin datos del mes no devuelve nada. */
-    html += mesTiendaHtml();
-
     /* El concurso, justo debajo del Assurant: las dos dicen cómo va la tienda
        hoy y se miran de un vistazo. Sin concurso vigente no devuelve nada y
        aquí no queda ni el hueco. */
@@ -4229,7 +4143,6 @@ async function refrescarNube(){
      — ese banner avisa de lo que hace falta para vender (stock, EOL,
      apartados), y una tienda sin concurso abierto no tiene nada que fallar. */
   cargarConcursoNube();
-  cargarMesTiendaNube();
   try{
     /* Supabase primero: un viaje y sin cola (~0,25 s contra ~7 s).
        El Apps Script queda de respaldo mientras dure la migración.
