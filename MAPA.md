@@ -3462,6 +3462,21 @@ dedo para dejar correr el `click`); (4) `asignarSerie` y `entregarApartado`
 regresan a `tablero.html#apartados` en vez de `#preventa`. Lo cubre el bloque
 17 de `pruebas/casos_tablero.js`.
 
+**Apertura en un toque desde Apartados *(29-dic-2026, v383)*.** Aun con `v378`,
+en piso hacía falta picar hasta 3 veces «✅ Entregar» por tres causas juntas:
+(1) `sw.js` buscaba `caches.match(e.request)` con todo y `?apartado=...`, así
+que nunca encontraba `./captura_series.html` y anulaba el tope de 2.5 s para
+señal floja — ahora normaliza la clave sin `?` para `destination === 'document'`
+(manteniendo internet primero y guardando solo respuestas `ok`); (2)
+`captura_series.html` cargaba `html5-qrcode.min.js` desde `unpkg.com` sin
+`defer`, frenando el primer pintado de la página aunque solo es un respaldo de
+lectura de foto; (3) `asignarSerie` y `entregarApartado` no mostraban aviso ni
+bloqueaban toques repetidos, de modo que un segundo toque ejecutaba
+`location.href` otra vez y cancelaba la navegación en curso — ahora muestran
+«Abriendo…», ignoran toques repetidos y pausan `renderDesdeNube` hasta
+`pageshow` (o 6 s). Lo cubren el bloque 17 de `pruebas/casos_tablero.js` y el
+bloque 7 de `pruebas/captura_apartado_y_precio.js`.
+
 ### Las tres cosas que, si se deshacen, no dan error
 
 1. **El candado `__sb` en `aplicarTodo`.** El Apps Script también devuelve

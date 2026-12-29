@@ -15,7 +15,7 @@
      letra) y el encabezado `.barra`. Va ANTES del <style> de esta página para
      que lo propio de Captura pueda afinarlo. -->
 <link rel="stylesheet" href="./estilo.css">
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 <script type="module">
   // Decodificador potente (ZXing-WASM) que localiza el código en fotos reales, también en iPhone
   try {
@@ -2391,7 +2391,7 @@ async function processImage(file){
   /* Respaldo de la librería vieja, sólo si no salió absolutamente nada.
      Sigue aquí porque es el único camino que no depende de ZXing, y un
      teléfono viejo donde el módulo no cargue todavía captura la venta. */
-  if(!r.upc && !r.serie){
+  if(!r.upc && !r.serie && typeof Html5Qrcode !== 'undefined'){
     try{
       const tmp = new Html5Qrcode('reader-file', { formatsToSupport: [
         Html5QrcodeSupportedFormats.CODE_128, Html5QrcodeSupportedFormats.CODE_39,

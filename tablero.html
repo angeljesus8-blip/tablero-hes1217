@@ -493,7 +493,8 @@
   .ap-serie { font-size:var(--t-sm); font-weight:700; color:var(--tinta); font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
               background:var(--fondo); border-radius:5px; padding:2px 6px; display:inline-block; margin-top:4px; letter-spacing:.3px; }
   .ap-acc { display:flex; gap:7px; margin-top:9px; }
-  .btn-ap { flex:1; border:none; border-radius:9px; padding:9px; font-family:inherit; font-size:var(--t-md); font-weight:700; cursor:pointer; }
+  .btn-ap { flex:1; border:none; border-radius:9px; padding:9px; font-family:inherit; font-size:var(--t-md); font-weight:700; cursor:pointer; touch-action:manipulation; }
+  .btn-ap:active:not(:disabled) { opacity:.82; transform:scale(.98); }
   .btn-ap.asignar { background:var(--atencion-bg); color:var(--atencion); }
   .btn-ap.entregar { background:var(--ok); color:var(--superficie); }
   .btn-ap.gris { background:var(--fondo); color:var(--tinta-3); flex:0 0 auto; padding:9px 12px; }
@@ -2516,8 +2517,8 @@ function cardApartado(a){
      queda como registro de consulta: su serie ya no se toca porque el equipo
      salió de la tienda y hay una venta apuntando a ella. */
   const acciones = !vivo ? '' : `<div class="ap-acc">
-      <button class="btn-ap asignar" onclick="asignarSerie('${a.id}')">${a.serie?'🔁 Cambiar serie':'📷 Asignar serie'}</button>
-      <button class="btn-ap entregar" onclick="entregarApartado('${a.id}')" ${a.serie?'':'disabled'}>✅ Entregar</button>
+      <button class="btn-ap asignar" onclick="asignarSerie('${a.id}',this)">${a.serie?'🔁 Cambiar serie':'📷 Asignar serie'}</button>
+      <button class="btn-ap entregar" onclick="entregarApartado('${a.id}',this)" ${a.serie?'':'disabled'}>✅ Entregar</button>
       <button class="btn-ap gris" onclick="cancelarApartado('${a.id}')" title="Cancelar apartado">✕</button>
     </div>`;
   return `<div class="card ap-card ${a.tipo==='traspaso'?'t-tras':'t-pre'}${a.diasTarde>0?' t-tarde':''}" style="padding:11px 14px">
@@ -2571,21 +2572,57 @@ function fechaCortaAp_(txt){
    tablero sería mantener dos lectores que se van a separar. */
 function _apPorId(id){ return APARTADOS.filter(function(a){ return String(a.id)===String(id); })[0]; }
 
-function asignarSerie(id){
-  const a = _apPorId(id); if(!a) return;
-  location.href = 'captura_series.html?apartado=' + encodeURIComponent(id) +
-                  '&accion=asignar&volver=tablero.html%23apartados';
+let _apNavegando = false;
+let _apNavTimer = null;
+let _apNavBtn = null;
+let _apNavTxt = '';
+function _apSoltarNav(){
+  _apNavegando = false;
+  if(_apNavTimer){ clearTimeout(_apNavTimer); _apNavTimer = null; }
+  if(_apNavBtn){
+    _apNavBtn.disabled = false;
+    if(_apNavTxt) _apNavBtn.textContent = _apNavTxt;
+    _apNavBtn = null;
+    _apNavTxt = '';
+  }
+}
+function _apIrACaptura(url, btn){
+  /* Un segundo toque mientras abre captura_series.html cancela la navegación
+     en curso y reinicia la descarga desde cero (29-dic-2026, v383). Bloquear
+     mientras navega + mostrar «Abriendo…» evita toques repetidos; `pageshow`
+     y el tope de 6 s restauran el botón si se regresa con «atrás» (bfcache)
+     o si la carga se interrumpe. */
+  if(_apNavegando) return false;
+  _apNavegando = true;
+  if(btn){
+    _apNavBtn = btn;
+    _apNavTxt = btn.textContent || '';
+    btn.disabled = true;
+    btn.textContent = 'Abriendo…';
+  }
+  _apNavTimer = setTimeout(_apSoltarNav, 6000);
+  location.href = url;
+  return true;
+}
+if(typeof window !== 'undefined' && window.addEventListener){
+  window.addEventListener('pageshow', _apSoltarNav);
 }
 
-function entregarApartado(id){
+function asignarSerie(id, btn){
+  const a = _apPorId(id); if(!a) return;
+  _apIrACaptura('captura_series.html?apartado=' + encodeURIComponent(id) +
+                '&accion=asignar&volver=tablero.html%23apartados', btn);
+}
+
+function entregarApartado(id, btn){
   const a = _apPorId(id); if(!a) return;
   if(!a.serie){ alert('Primero asigna la serie del equipo.'); return; }
   /* Se manda a escanear otra vez en vez de confirmar con un botón: la
      verificación no es que el asesor recuerde la serie, es que el aparato que
      tiene en la mano SEA el de este cliente. Con cinco Orange Ocean iguales en
      la bodega, confirmar de memoria es entregar la pieza de otro. */
-  location.href = 'captura_series.html?apartado=' + encodeURIComponent(id) +
-                  '&accion=entregar&volver=tablero.html%23apartados';
+  _apIrACaptura('captura_series.html?apartado=' + encodeURIComponent(id) +
+                '&accion=entregar&volver=tablero.html%23apartados', btn);
 }
 
 function cancelarApartado(id){
@@ -3339,6 +3376,7 @@ function _soltarRenderNube(){
   render();
 }
 function renderDesdeNube(){
+  if(_apNavegando) return false;
   if(_toqueEnCurso()){
     _renderNubePend = true;
     if(!_renderNubeTimer){
