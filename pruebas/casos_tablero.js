@@ -836,3 +836,73 @@ aplicarTodo(Object.assign(_deSupabase(JSON.parse(JSON.stringify(TIENDA))), { __s
   ok('las tarjetas de precio pintan el nombre con nomProd', app.innerHTML.indexOf('class="nom-modelo"') >= 0);
   filtroActivo = 'inicio'; render();
 }
+
+/* ── 17 · Apartados: sin perder el primer toque al dar Entregar (v378) ───
+   Al abrir el tablero o volver tras 5 min, las cargas de la nube repintaban
+   `#app.innerHTML` incluso cuando nada cambió o justo mientras el asesor tocaba
+   «✅ Entregar», borrando el botón antes del `click`. Además, asignar/entregar
+   mandaban de vuelta a `#preventa` en vez de `#apartados`. */
+{
+  const apOrig = APARTADOS.slice();
+  const hrefOrig = location.href;
+  filtroActivo = 'apartados'; busqueda = ''; render();
+
+  // Contar escrituras reales a `app.innerHTML`
+  let escrituras = 0;
+  let _val = app.innerHTML;
+  Object.defineProperty(app, 'innerHTML', {
+    configurable: true,
+    get(){ return _val; },
+    set(v){ escrituras++; _val = v; }
+  });
+
+  // 1. Mismo contenido desde la nube: no toca el DOM ni borra los botones.
+  renderDesdeNube();
+  ok('refresco sin cambios en Apartados no reemplaza app.innerHTML', escrituras === 0, 'escrituras=' + escrituras);
+  aplicarTodo(Object.assign(_deSupabase(JSON.parse(JSON.stringify(TIENDA))), { __sb:true }));
+  ok('aplicarTodo sin cambios en Apartados no reemplaza app.innerHTML', escrituras === 0, 'escrituras=' + escrituras);
+
+  // 2. Si SÍ cambia un apartado pero el dedo está tocando, el repintado espera.
+  APARTADOS = apOrig.concat([Object.assign({}, apOrig[1], { id:'99', cliente:'Cliente Cinco' })]);
+  _marcarInicioToque();
+  const pintoAhora = renderDesdeNube();
+  ok('con toque en curso, renderDesdeNube pospone el repintado',
+     pintoAhora === false && escrituras === 0 && _renderNubePend === true,
+     'pinto=' + pintoAhora + ' escrituras=' + escrituras);
+
+  // Al soltar el dedo sigue la ventana corta (350 ms) para que corra `click`.
+  _marcarFinToque();
+  _soltarRenderNube();
+  ok('recién soltado el dedo, sigue esperando para dejar correr click',
+     escrituras === 0 && _renderNubePend === true, 'escrituras=' + escrituras);
+
+  // Terminada la ventana de toque, aplica el repintado pendiente una sola vez.
+  _toqueHasta = Date.now() - 1;
+  _soltarRenderNube();
+  ok('al vencer la ventana del toque, aplica el repintado pendiente',
+     escrituras === 1 && _renderNubePend === false && app.innerHTML.indexOf('Cliente Cinco') >= 0,
+     'escrituras=' + escrituras);
+
+  // Restaurar propiedad simple de `app.innerHTML`
+  delete app.innerHTML;
+  app.innerHTML = _val;
+
+  // 3. `asignarSerie` y `entregarApartado` regresan a `#apartados` (no `#preventa`).
+  APARTADOS = apOrig;
+  asignarSerie('2');
+  ok('asignarSerie regresa a tablero.html#apartados',
+     String(location.href || '').indexOf('volver=tablero.html%23apartados') >= 0, location.href);
+  entregarApartado('2');
+  ok('entregarApartado regresa a tablero.html#apartados',
+     String(location.href || '').indexOf('accion=entregar&volver=tablero.html%23apartados') >= 0, location.href);
+
+  // 4. Preventa y Concurso no repintan Apartados si no corresponden a la sección.
+  ok('cargarConcursoNube solo repinta en Inicio sin búsqueda',
+     /filtroActivo\s*===\s*'inicio'\s*&&\s*!busqueda/.test(cargarConcursoNube.toString()));
+  ok('cargarPreventaNube no repinta Apartados',
+     /filtroActivo\s*===\s*'inicio'\s*\|\|\s*filtroActivo\s*===\s*'preventa'/.test(cargarPreventaNube.toString()));
+
+  location.href = hrefOrig;
+  filtroActivo = 'inicio'; busqueda = ''; render();
+}
+

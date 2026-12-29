@@ -1723,11 +1723,14 @@ async function cargarConcursoNube(){
   const nuevo = concursoArmar(per, per ? await sbCall('concurso_marcador', { p_token: GAS_TOKEN }) : null);
   if(nuevo === undefined) return;
   if(nuevo === null){
-    if(CONCURSO){ CONCURSO = null; render(); }
+    if(CONCURSO){
+      CONCURSO = null;
+      if(filtroActivo === 'inicio' && !busqueda) renderDesdeNube();
+    }
     return;
   }
   CONCURSO = nuevo;
-  render();
+  if(filtroActivo === 'inicio' && !busqueda) renderDesdeNube();
 }
 
 function concursoHtml(){
@@ -2420,14 +2423,23 @@ function buscarEnTodo(){
            + b.html).join('');
 }
 
+let _ultimaSecBar = null;
 function renderCabeceraSeccion(){
   const barra = document.getElementById('secBar');
   if(!barra) return;
-  if(filtroActivo === 'inicio' || busqueda){ barra.className = ''; barra.innerHTML = ''; return; }
+  if(filtroActivo === 'inicio' || busqueda){
+    if(_ultimaSecBar === '' && !barra.innerHTML) return;
+    _ultimaSecBar = '';
+    barra.className = ''; barra.innerHTML = '';
+    return;
+  }
   const f = FILTROS.find(x => x.id === filtroActivo);
-  barra.className = 'sec-bar';
-  barra.innerHTML = `<button class="sec-volver" onclick="irA('inicio')" aria-label="Volver al inicio">‹</button>
+  const html = `<button class="sec-volver" onclick="irA('inicio')" aria-label="Volver al inicio">‹</button>
     <span class="sec-tit">${f ? f.label : ''}</span>`;
+  if(_ultimaSecBar === html && barra.innerHTML) return;
+  _ultimaSecBar = html;
+  barra.className = 'sec-bar';
+  barra.innerHTML = html;
 }
 
 // Precio de venta de un artículo DENTRO de un combo:
@@ -2562,7 +2574,7 @@ function _apPorId(id){ return APARTADOS.filter(function(a){ return String(a.id)=
 function asignarSerie(id){
   const a = _apPorId(id); if(!a) return;
   location.href = 'captura_series.html?apartado=' + encodeURIComponent(id) +
-                  '&accion=asignar&volver=tablero.html%23preventa';
+                  '&accion=asignar&volver=tablero.html%23apartados';
 }
 
 function entregarApartado(id){
@@ -2573,7 +2585,7 @@ function entregarApartado(id){
      tiene en la mano SEA el de este cliente. Con cinco Orange Ocean iguales en
      la bodega, confirmar de memoria es entregar la pieza de otro. */
   location.href = 'captura_series.html?apartado=' + encodeURIComponent(id) +
-                  '&accion=entregar&volver=tablero.html%23preventa';
+                  '&accion=entregar&volver=tablero.html%23apartados';
 }
 
 function cancelarApartado(id){
@@ -2927,7 +2939,7 @@ async function cargarPreventaNube(){
     irA('preventa');
     return;
   }
-  render();
+  if(filtroActivo === 'inicio' || filtroActivo === 'preventa' || busqueda) renderDesdeNube();
 }
 
 async function cargarApartadosNube(){
@@ -2936,7 +2948,7 @@ async function cargarApartadosNube(){
   const filas = await sbCall('apartados_lista', { p_token: GAS_TOKEN });
   if(!Array.isArray(filas)){ marcarCarga('apartados', false); return; }
   APARTADOS = filas.map(_apartadoDeSupabase);
-  render();
+  renderDesdeNube();
   marcarCarga('apartados', true);
 }
 function cardBundle(x){
@@ -3287,7 +3299,76 @@ function seccionPreventa(){
   </div>` + lista.map(cardPreventa).join('');
 }
 
+let _ultimoAppHtml = null;
+function _pintarApp(html){
+  const el = document.getElementById('app');
+  if(!el) return;
+  // Si el HTML no cambió, no se reemplaza el DOM: así un refresco en segundo
+  // plano no borra los botones ni se traga un toque en curso.
+  if(_ultimoAppHtml === html && el.innerHTML) return;
+  _ultimoAppHtml = html;
+  el.innerHTML = html;
+}
+
+/* Repintado desde la nube sin cortar un toque (28-dic-2026, v378).
+   Al abrir el tablero o volver tras 5 min, las cargas de Supabase llegan
+   mientras el asesor ya está tocando un botón (p. ej. «✅ Entregar» en
+   Apartados). Si `innerHTML` reemplaza el botón entre pointerdown/touchstart y
+   click, el navegador descarta el clic y hay que picar una segunda vez.
+   Mientras el dedo esté abajo (tope 1.2 s) y 350 ms después de soltar para que
+   alcance a correr `click`, el repintado de la nube se pospone y corre solo al
+   terminar esa ventana. */
+let _dedoAbajo = false;
+let _toqueHasta = 0;
+let _renderNubePend = false;
+let _renderNubeTimer = null;
+function _toqueEnCurso(){
+  const ahora = Date.now();
+  if(_dedoAbajo && ahora < _toqueHasta) return true;
+  if(_dedoAbajo) _dedoAbajo = false;
+  return ahora < _toqueHasta;
+}
+function _soltarRenderNube(){
+  if(_renderNubeTimer){ clearTimeout(_renderNubeTimer); _renderNubeTimer = null; }
+  if(!_renderNubePend) return;
+  if(_toqueEnCurso()){
+    _renderNubeTimer = setTimeout(_soltarRenderNube, Math.max(50, _toqueHasta - Date.now() + 20));
+    return;
+  }
+  _renderNubePend = false;
+  render();
+}
+function renderDesdeNube(){
+  if(_toqueEnCurso()){
+    _renderNubePend = true;
+    if(!_renderNubeTimer){
+      _renderNubeTimer = setTimeout(_soltarRenderNube, Math.max(50, _toqueHasta - Date.now() + 20));
+    }
+    return false;
+  }
+  _renderNubePend = false;
+  render();
+  return true;
+}
+function _marcarInicioToque(){
+  _dedoAbajo = true;
+  _toqueHasta = Date.now() + 1200;
+}
+function _marcarFinToque(){
+  _dedoAbajo = false;
+  _toqueHasta = Date.now() + 350;
+  if(_renderNubePend){
+    if(_renderNubeTimer) clearTimeout(_renderNubeTimer);
+    _renderNubeTimer = setTimeout(_soltarRenderNube, 370);
+  }
+}
+if(typeof document !== 'undefined' && document.addEventListener){
+  ['pointerdown', 'touchstart'].forEach(ev => document.addEventListener(ev, _marcarInicioToque, { passive: true }));
+  ['pointerup', 'touchend', 'pointercancel', 'touchcancel'].forEach(ev => document.addEventListener(ev, _marcarFinToque, { passive: true }));
+}
+
 function render(){
+  _renderNubePend = false;
   // Cruzar la medianoche con la app abierta también cuenta como cambio de día.
   if(tocarDia()){ refiltrarCaches(); pintarUpdated(); }
   /* Aquí y no dentro de cada rama: es la ÚNICA puerta por la que se pinta algo,
@@ -3302,7 +3383,7 @@ function render(){
      buscando algo, lo que quiere es ENCONTRARLO, no seguir dentro de donde
      estaba. Al borrar la búsqueda se vuelve a la sección tal cual estaba. */
   if(busqueda){
-    document.getElementById('app').innerHTML = buscarEnTodo();
+    _pintarApp(buscarEnTodo());
     return;
   }
   const f = filtroActivo;
@@ -3523,7 +3604,7 @@ function render(){
   if(f==='inv')   html += seccion('📊 Inventario · existencias', inv, rowInv);
 
   if(!html.trim()) html = `<div class="empty">Sin resultados${busqueda?` para “${busqueda}”`:''}.</div>`;
-  document.getElementById('app').innerHTML = html;
+  _pintarApp(html);
 }
 
 document.getElementById('q').addEventListener('input', e=>{
@@ -3807,7 +3888,7 @@ async function cargarInventarioNube(){
   const bruto = await sbCall('tablero_todo', { p_token: GAS_TOKEN });
   if(_esObj(bruto) && Array.isArray(bruto.inventario) && bruto.inventario.length){
     aplicarInventario(_deSupabase(bruto).inventario);
-    calcDerivados(); render();
+    calcDerivados(); renderDesdeNube();
     marcarCarga('inventario', true);
     return;
   }
@@ -3839,7 +3920,7 @@ async function _piezaNube(clave, esValida, aplicar){
 
 async function cargarEolNube(){
   await _piezaNube('eol', Array.isArray, function(d){
-    aplicarEol(d); calcDerivados(); render();
+    aplicarEol(d); calcDerivados(); renderDesdeNube();
   });
 }
 
@@ -3859,7 +3940,7 @@ async function cargarPromosNube(manual){
      el parámetro porque el botón lo pasa y quitarlo de un lado sin el
      otro dejaría el `onclick` llamando con un argumento que nadie lee. */
   try{
-    await _piezaNube('promos', _esObj, function(d){ aplicarPromos(d); render(); });
+    await _piezaNube('promos', _esObj, function(d){ aplicarPromos(d); renderDesdeNube(); });
   } finally {
     _promosCargando = false;
     soltarBoton();
@@ -3867,11 +3948,11 @@ async function cargarPromosNube(manual){
 }
 
 async function cargarBundlesNube(){
-  await _piezaNube('bundles', Array.isArray, function(d){ aplicarBundles(d); render(); });
+  await _piezaNube('bundles', Array.isArray, function(d){ aplicarBundles(d); renderDesdeNube(); });
 }
 
 async function cargarAvisosNube(){
-  await _piezaNube('avisos', Array.isArray, function(d){ aplicarAvisos(d); render(); });
+  await _piezaNube('avisos', Array.isArray, function(d){ aplicarAvisos(d); renderDesdeNube(); });
 }
 
 /* Ventas del día de TODA la tienda, para el leaderboard de Assurant.
@@ -3895,7 +3976,7 @@ async function cargarVentasNube(){
   if(!Array.isArray(filas)){ marcarCarga('ventas', false); return; }
   if(aplicarVentas({ vend: _vendDeSupabase(filas) })){
     marcarCarga('ventas', true);
-    render();
+    renderDesdeNube();
   } else {
     marcarCarga('ventas', false);
   }
@@ -3977,7 +4058,7 @@ async function confirmarPuesto(){
     try{ localStorage.setItem('hes1217_empleado', JSON.stringify(YO)); }
     catch(e){ /* almacenamiento lleno o bloqueado: se vuelve a preguntar mañana */ }
   }
-  if(antes !== PUEDE_GESTIONAR) render();   // aparece o desaparece sin recargar
+  if(antes !== PUEDE_GESTIONAR) renderDesdeNube();   // aparece o desaparece sin recargar
 }
 
 /* Las escrituras de preventa llevan el token de tienda, el mismo secreto que
@@ -4125,7 +4206,7 @@ function aplicarTodo(d){
      la carga se marca fallida y el banner lo nombra. */
   marcarCarga('ventas', d.__sb ? aplicarVentas(d.ventas_hoy) : false);
   calcDerivados();
-  render();
+  renderDesdeNube();
   return true;
 }
 
@@ -4203,7 +4284,7 @@ function alVolver(){
   if(cambioDia){
     refiltrarCaches();   // vigencias al día aunque no haya red
     pintarUpdated();
-    render();
+    renderDesdeNube();
   }
   if(Date.now() - _ultimoIntento < ESPERA_MIN_MS) return;
   if(cambioDia || Date.now() - _ultimaCarga > REFRESCO_MS) refrescarNube();
