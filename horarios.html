@@ -42,65 +42,118 @@
   --turno-aus: #5b3f86; --turno-aus-bg: #efe9f7;
 }
 
-* { box-sizing: border-box; margin: 0; padding: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
 body {
   font-family: 'Montserrat', 'Segoe UI', sans-serif;
-  background: var(--superficie);
+  background: var(--fondo);
   color: var(--tinta);
-  padding: 14px;
+  min-height: 100vh;
+  padding: 0 0 36px;
 }
 
-/* El encabezado es el común de estilo.css (`.barra`). El margen negativo lo
-   lleva de orilla a orilla a pesar del padding del body. */
-.barra { margin: -14px -14px 0; }
+/* El encabezado es el común de estilo.css (`.barra`), pegado arriba de orilla a orilla. */
+.barra { margin: 0; }
 .barra-volver { display: none; }
 /* Campana de avisos (24-nov-2026). Apagada = gris; encendida = verde. */
 .btn-avisos { margin-left: auto; flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%;
-              border: 2px solid var(--tinta-3); background: var(--fondo); font-size: 18px;
-              cursor: pointer; line-height: 1; padding: 0; }
+              border: 1.5px solid var(--linea); background: var(--fondo); font-size: 18px;
+              cursor: pointer; line-height: 1; padding: 0; display: grid; place-items: center; }
 .btn-avisos.on   { border-color: var(--ok); background: var(--ok-bg); }
-.btn-avisos.alerta { border-color: var(--rojo); }
-.avisos-txt { margin: 8px 0 0; padding: 8px 12px; border-radius: 8px; font-size: 12px;
-              background: var(--fondo); color: var(--tinta-3); border-left: 4px solid var(--rojo); }
+.btn-avisos.alerta { border-color: var(--rojo); background: var(--alerta-bg); }
+.avisos-txt { max-width: 720px; margin: 10px auto 0; padding: 9px 13px; border-radius: var(--r-sm); font-size: var(--t-sm);
+              background: var(--superficie); color: var(--tinta-2); border: 1px solid var(--linea);
+              border-left: 3px solid var(--rojo); box-shadow: var(--sombra); line-height: 1.4; }
 .avisos-txt.on { border-left-color: var(--ok); }
-/* La semana, en su propio renglón bajo la barra: en la barra no cabía y en el
-   celular empujaba la página a 413 px de ancho (medido el 22-sep-2026). */
+
+/* ── Pestañas principales (29-dic-2026) ──
+   Mismo patrón que admin.html: una barra fija bajo el encabezado para separar
+   Horario, Hoy, Tareas y Solicitudes en vez de apilar 8 paneles juntos.
+   Solo se muestra si la tienda/rol tiene más de una pestaña activa. */
+.hor-tabs {
+  display: none;
+  position: sticky; top: 60px; z-index: 25;
+  background: var(--superficie);
+  border-bottom: 1.5px solid var(--linea);
+  padding: 0 8px;
+  overflow-x: auto;
+}
+.hor-tabs.activo { display: block; }
+.hor-tabs::-webkit-scrollbar { display: none; }
+.hor-tabs-in {
+  display: flex; max-width: 720px; margin: 0 auto; gap: 2px;
+}
+.hor-tab {
+  flex: 1 0 auto;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 12px 10px; border: none; background: none;
+  font-family: inherit; font-size: var(--t-sm); font-weight: 700;
+  color: var(--tinta-3); cursor: pointer;
+  border-bottom: 3px solid transparent; margin-bottom: -1.5px;
+  white-space: nowrap; transition: color .15s, border-color .15s;
+}
+.hor-tab:hover { color: var(--tinta); }
+.hor-tab.on { color: var(--rojo); border-bottom-color: var(--rojo); }
+.hor-tab-badge {
+  display: none; font-size: 10px; font-weight: 800; line-height: 1.35;
+  padding: 1px 6px; border-radius: var(--r-pill);
+  background: var(--alerta); color: #fff;
+}
+.hor-tab-badge.show { display: inline-block; }
+.hor-tab-badge.suave { background: var(--atencion-bg); color: var(--atencion); }
+
+/* Contenedor principal y paneles por pestaña */
+.hor-main { padding: 14px 12px 8px; }
+.hor-pane { display: none; max-width: 720px; margin: 0 auto; }
+.hor-pane.activo { display: block; }
+#pane-horario { max-width: 1180px; }
+body.solo-mi-horario #pane-horario { max-width: 680px; }
+.hor-pane-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 0 2px 12px;
+}
+.hor-pane-tit { font-size: var(--t-xs); font-weight: 800; color: var(--tinta-3);
+                text-transform: uppercase; letter-spacing: 0.7px; }
+
+/* La semana, en su propia tarjeta limpia arriba del horario. */
 .semana-nav {
-  display: flex; align-items: center; gap: 8px; margin: 10px 0 12px;
+  display: flex; align-items: center; gap: 8px; margin: 0 0 12px;
+  background: var(--superficie); border: 1px solid var(--linea);
+  border-radius: var(--r-md); padding: 6px; box-shadow: var(--sombra);
 }
 .semana-nav button {
-  flex-shrink: 0; width: 38px; height: 36px; border: 1.5px solid var(--linea);
-  background: var(--superficie); border-radius: var(--r-sm); cursor: pointer;
-  font-family: inherit; font-size: 16px; font-weight: 700; color: var(--tinta-2);
+  flex-shrink: 0; width: 38px; height: 38px; border: 1px solid var(--linea);
+  background: var(--fondo); border-radius: var(--r-sm); cursor: pointer;
+  font-family: inherit; font-size: 18px; font-weight: 700; color: var(--tinta-2);
+  display: grid; place-items: center; transition: background .12s;
 }
+.semana-nav button:hover { background: var(--linea); }
 .semana-badge {
   flex: 1; min-width: 0; text-align: center;
-  background: var(--fondo); border-radius: var(--r-sm);
-  padding: 8px 10px; font-size: var(--t-md); font-weight: 700; color: var(--tinta);
+  padding: 6px 8px; font-size: var(--t-md); font-weight: 800; color: var(--tinta);
   line-height: 1.3;
 }
 
 .wrapper-tabla {
   overflow-x: auto;
   border: 1px solid var(--linea);
-  border-radius: 0 0 8px 8px;
-  border-top: none;
-  box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+  border-radius: var(--r-md);
+  box-shadow: var(--sombra);
+  background: var(--superficie);
   margin-bottom: 14px;
 }
-table { border-collapse: collapse; width: 100%; min-width: 680px; background: #FFF; }
-th, td { border: 1px solid var(--linea); padding: 5px 6px; text-align: center; vertical-align: middle; font-size: 11px; line-height: 1.35; }
+table { border-collapse: collapse; width: 100%; min-width: 680px; background: var(--superficie); }
+th, td { border: 1px solid var(--linea); padding: 6px 7px; text-align: center; vertical-align: middle; font-size: 11px; line-height: 1.35; }
 /* Cabeceras claras: la tabla ya es densa, y con el azul y el rojo sólidos de
    antes lo que más gritaba era la estructura, no los turnos. */
-thead th { background: var(--fondo); color: var(--tinta); font-weight: 700; font-size: 11px; padding: 9px 5px; letter-spacing: 0.2px; }
-thead th.col-nombre { text-align: left; padding-left: 14px; min-width: 155px; font-size: 12px; }
-thead th small { display: block; font-weight: 500; font-size: 10px; color: var(--tinta-3); margin-top: 1px; }
+thead th { background: var(--fondo); color: var(--tinta); font-weight: 700; font-size: 11px; padding: 10px 6px; letter-spacing: 0.2px; }
+thead th.col-nombre { text-align: left; padding-left: 14px; min-width: 165px; font-size: 11.5px; }
+thead th small { display: block; font-weight: 500; font-size: 10px; color: var(--tinta-3); margin-top: 2px; }
 
-tr.fila-persona td { background: var(--superficie); color: var(--tinta); font-weight: 800; font-size: 11px; text-align: left; padding: 8px 14px; border-left: 4px solid var(--rojo); letter-spacing: 0.3px; }
+tr.fila-persona td { background: var(--superficie); color: var(--tinta); font-weight: 800; font-size: 11.5px; text-align: left; padding: 10px 14px; border-left: 4px solid var(--rojo); letter-spacing: 0.2px; }
 .hrs-sem { font-weight: 600; font-size: 11px; color: var(--tinta-2); }
 .hrs-exceso { color: var(--alerta); font-weight: 700; }
-td.lbl { background: var(--fondo); color: var(--tinta-2); font-size: 9px; font-style: italic; text-align: left; padding-left: 18px; border-right: 2px solid var(--linea); white-space: nowrap; }
+td.lbl { background: var(--fondo); color: var(--tinta-2); font-size: 9.5px; font-style: italic; text-align: left; padding-left: 18px; border-right: 2px solid var(--linea); white-space: nowrap; }
 
 tr.sep-rojo    td { background: var(--linea); height: 3px; padding: 0; border: none; }
 tr.sep-naranja td { background: var(--linea); height: 3px; padding: 0; border: none; }
@@ -115,18 +168,18 @@ tr.sep-naranja td { background: var(--linea); height: 3px; padding: 0; border: n
 .permiso      { background: var(--linea);       font-weight: 600; color: var(--tinta-2); }
 .capacitacion { background: var(--fondo);       font-weight: 600; color: var(--tinta); }
 .comida       { background: var(--fondo);       color: var(--tinta-2); font-size: 10px; }
-.ley-silla    { background: var(--fondo);       color: var(--tinta-3); font-size: 9px; }
-.vacante      { background: var(--tinta-2) !important; color: #fff !important; font-size: 9px; }
+.ley-silla    { background: var(--fondo);       color: var(--tinta-3); font-size: 9.5px; }
+.vacante      { background: var(--tinta-2) !important; color: #fff !important; font-size: 9.5px; }
 .ausente      { background: var(--turno-aus-bg); color: var(--turno-aus); font-weight: 600; }
-.vacio        { background: var(--superficie); color: var(--tinta-3); font-size: 9px; }
+.vacio        { background: var(--superficie); color: var(--tinta-3); font-size: 9.5px; }
 
-.leyenda { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; background: #FFF; border: 1px solid var(--linea); border-radius: 8px; box-shadow: 0 1px 5px rgba(0,0,0,0.06); margin-bottom: 10px; }
-.ley-item { display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 500; color: var(--tinta); }
-.ley-color { width: 16px; height: 16px; border-radius: 3px; border: 1px solid rgba(0,0,0,0.12); flex-shrink: 0; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 8px 12px; padding: 12px 14px; background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--r-md); box-shadow: var(--sombra); margin-bottom: 12px; }
+.ley-item { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 600; color: var(--tinta-2); }
+.ley-color { width: 15px; height: 15px; border-radius: 4px; border: 1px solid var(--linea); flex-shrink: 0; }
 
-.nota-pie { font-size: 10px; color: var(--tinta-2); padding: 4px 2px; margin-bottom: 4px; }
+.nota-pie { font-size: var(--t-xs); color: var(--tinta-2); padding: 4px 4px; margin-bottom: 8px; line-height: 1.45; }
 .nota-pie strong { color: var(--rojo); }
-.footer { font-size: 9px; color: var(--tinta-3); text-align: right; padding-top: 4px; }
+.footer { font-size: 10px; color: var(--tinta-3); text-align: center; padding: 14px 12px 4px; max-width: 720px; margin: 0 auto; }
 
 /* ── Vista de celular ──
    La tabla mide ~1050 px: un celular tiene 400. Antes solo se encogía la letra
@@ -148,8 +201,8 @@ body.solo-mi-horario .wrapper-tabla,
 body.solo-mi-horario .leyenda { display: none; }
 
 @media (max-width: 700px) {
-  body { padding: 8px; }
-  .barra { margin: -8px -8px 0; }
+  .hor-main { padding: 12px 10px 8px; }
+  .avisos-txt { margin: 8px 10px 0; }
 
   #vista-movil { display: block; }
   .wrapper-tabla, .leyenda, .nota-pie { display: none; }
@@ -164,94 +217,122 @@ body.solo-mi-horario .leyenda { display: none; }
 }
 
 .mv-card {
-  background: #fff; border: 1px solid var(--linea); border-radius: 10px;
-  box-shadow: 0 1px 5px rgba(0,0,0,0.06); margin-bottom: 12px; overflow: hidden;
+  background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--r-md);
+  box-shadow: var(--sombra); margin-bottom: 14px; overflow: hidden;
 }
-/* La tarjeta propia se marca con la raya roja de la cabecera, no con un marco:
-   el marco rojo de 2 px más la cabecera roja sólida era la pantalla entera en rojo. */
+/* La tarjeta propia se marca con un acento discreto en la cabecera, sin sobrecargar de rojo. */
 .mv-yo { border-color: var(--linea); }
 .mv-head {
-  background: var(--superficie); color: var(--tinta); padding: 11px 12px;
-  border-left: 4px solid var(--rojo); border-bottom: 1px solid var(--linea);
-  font-size: 12px; font-weight: 700; letter-spacing: 0.3px;
+  background: var(--superficie); color: var(--tinta); padding: 13px 14px;
+  border-left: 3px solid var(--rojo); border-bottom: 1px solid var(--linea);
+  font-size: var(--t-md); font-weight: 800; letter-spacing: 0.2px;
 }
-.mv-head small { display: block; font-weight: 500; color: var(--tinta-2); font-size: 11px; margin-top: 2px; letter-spacing: 0; }
+.mv-head small { display: block; font-weight: 500; color: var(--tinta-2); font-size: var(--t-sm); margin-top: 2px; letter-spacing: 0; }
 .mv-dia {
-  display: grid; grid-template-columns: 62px 1fr; align-items: center;
-  gap: 8px; padding: 8px 12px; border-top: 1px solid var(--linea);
+  display: grid; grid-template-columns: 52px 1fr; align-items: start;
+  gap: 10px; padding: 11px 14px; border-top: 1px solid var(--linea);
 }
 .mv-dia:first-of-type { border-top: none; }
-/* Hoy, en rojo tenue: el mismo que «HOY» en las tareas (regla 1: rojo = mira aquí). */
-.mv-hoy { background: var(--alerta-bg); }
-.mv-fecha { font-size: 11px; font-weight: 700; color: var(--tinta-2); line-height: 1.25; }
-.mv-fecha b { display: block; font-size: 13px; color: var(--tinta); }
+/* Hoy se resalta con su pastilla de fecha roja y acento lateral limpio (sin teñir todo el renglón). */
+.mv-hoy { background: var(--superficie); box-shadow: inset 3px 0 0 var(--rojo); }
+.mv-fecha {
+  text-align: center; background: var(--fondo); border-radius: var(--r-sm);
+  padding: 6px 4px; font-size: 10px; font-weight: 700; color: var(--tinta-3);
+  line-height: 1.2; letter-spacing: 0.3px;
+}
+.mv-fecha b { display: block; font-size: 15px; font-weight: 800; color: var(--tinta); margin-top: 2px; }
+.mv-hoy .mv-fecha { background: var(--rojo); color: #fff; }
+.mv-hoy .mv-fecha b { color: #fff; }
 .mv-turno {
-  border-radius: 6px; padding: 7px 10px; font-size: 13px; font-weight: 700;
+  border-radius: var(--r-sm); padding: 8px 10px; font-size: var(--t-md); font-weight: 700;
   text-align: center; line-height: 1.3;
 }
-.mv-extra { font-size: 11px; color: var(--tinta-2); margin-top: 4px; text-align: center; }
-.mv-extra span { display: inline-block; margin: 0 5px; }
+/* Comida, Ley Silla y tareas como etiquetas ordenadas con aire en vez de texto amontonado. */
+.mv-extra { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.mv-extra span {
+  display: inline-flex; align-items: center; gap: 3px;
+  background: var(--fondo); border: 1px solid var(--linea); border-radius: 6px;
+  padding: 3px 7px; font-size: 11px; font-weight: 600; color: var(--tinta-2); line-height: 1.25;
+}
 
-/* El resto del equipo: plegado, se abre al tocar */
-.mv-sec { font-size: 11px; font-weight: 700; color: var(--tinta-2);
-          text-transform: uppercase; letter-spacing: 0.5px; margin: 16px 2px 8px; }
-.mv-det { background: #fff; border: 1px solid var(--linea); border-radius: 10px;
-          margin-bottom: 8px; overflow: hidden; }
+/* El resto del equipo: plegado, mostrando de un vistazo su turno de hoy */
+.mv-sec { font-size: var(--t-xs); font-weight: 800; color: var(--tinta-3);
+          text-transform: uppercase; letter-spacing: 0.7px; margin: 16px 4px 8px; }
+.mv-det { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--r-md);
+          box-shadow: var(--sombra); margin-bottom: 10px; overflow: hidden; }
 .mv-det > summary {
-  padding: 11px 12px; font-size: 12px; font-weight: 700; color: var(--tinta);
+  padding: 12px 14px; font-size: var(--t-md); font-weight: 700; color: var(--tinta);
   cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px;
 }
 .mv-det > summary::-webkit-details-marker { display: none; }
-.mv-det > summary::before { content: '▸'; color: var(--rojo); font-size: 13px; }
-.mv-det[open] > summary::before { content: '▾'; }
-.mv-det > summary small { font-weight: 500; color: var(--tinta-2); }
+.mv-det > summary::before { content: '▸'; color: var(--tinta-3); font-size: 12px; flex-shrink: 0; }
+.mv-det[open] > summary::before { content: '▾'; color: var(--rojo); }
+.mv-det[open] > summary { border-bottom: 1px solid var(--linea); }
+.mv-det-info { flex: 1; min-width: 0; }
+.mv-det-nom { display: block; font-weight: 700; color: var(--tinta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mv-det > summary small { display: block; font-weight: 500; font-size: var(--t-xs); color: var(--tinta-3); margin-top: 1px; }
+.mv-hoy-chip {
+  flex-shrink: 0; font-size: 10.5px; font-weight: 700; padding: 4px 8px;
+  border-radius: var(--r-pill); max-width: 44%; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
 
 .mv-btn-tabla {
-  width: 100%; padding: 12px; margin-top: 6px;
-  background: #fff; color: var(--tinta);
-  border: 1.5px solid var(--linea); border-radius: 8px;
-  font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+  width: 100%; padding: 12px 14px; margin-top: 6px;
+  background: var(--superficie); color: var(--tinta);
+  border: 1.5px solid var(--linea); border-radius: var(--r-md);
+  box-shadow: var(--sombra);
+  font-family: inherit; font-size: var(--t-md); font-weight: 700; cursor: pointer;
 }
 .mv-btn-tabla:hover { background: var(--fondo); }
 
 /* ── A mi calendario (11-dic-2026) ── */
-.cal-det { border-top: 1px solid var(--linea); padding: 10px 12px; }
-.cal-propio { max-width: 520px; }
+.cal-det { border-top: 1px solid var(--linea); padding: 11px 14px; }
+.cal-propio { max-width: none; }
 .cal-propio .cal-det { border-top: 0; }
-.cal-det > summary { font-size: 13px; font-weight: 700; color: var(--tinta); cursor: pointer; list-style: none; padding: 4px 0; }
+.cal-propio-in { padding: 12px 14px; }
+.cal-det > summary { font-size: var(--t-md); font-weight: 700; color: var(--tinta); cursor: pointer; list-style: none; padding: 3px 0; display: flex; align-items: center; justify-content: space-between; }
 .cal-det > summary::-webkit-details-marker { display: none; }
-.cal-nota { font-size: 11px; color: var(--tinta-2); margin: 6px 0 8px; line-height: 1.4; }
+.cal-det > summary::after { content: '▸'; color: var(--tinta-3); font-size: 12px; }
+.cal-det[open] > summary::after { content: '▾'; }
+.cal-nota { font-size: var(--t-sm); color: var(--tinta-2); margin: 6px 0 8px; line-height: 1.45; }
 .cal-dia { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
 .cal-dia b { font-size: 11px; width: 52px; color: var(--tinta); }
-.cal-dia a { font-size: 11px; padding: 5px 8px; border: 1px solid var(--linea); border-radius: 6px; color: var(--azul); text-decoration: none; background: #fff; }
+.cal-dia a { font-size: 11px; padding: 5px 9px; border: 1px solid var(--linea); border-radius: 6px; color: var(--azul); text-decoration: none; background: var(--superficie); font-weight: 600; }
 
 /* El "volver" se inyecta fuera de #vista-movil (va encima de la tabla), así que
    se oculta a mano: en escritorio la tabla manda y no hay a dónde volver. */
 #mv-volver { display: none; }
 @media (max-width: 700px) { body.ver-tabla #mv-volver { display: block; } }
 
-/* ── Tareas de la semana ──
-   Vive FUERA de #vista-movil a propósito: esa capa se apaga en escritorio y el
-   checklist tiene que verse igual en el celular del asesor, en la tablet de
-   piso y en la computadora de la trastienda. Es lo único de esta página que
-   mira todo el mundo por el mismo sitio. */
+/* ── Paneles operativos (viven en sus pestañas: Hoy · Tareas · Solicitudes) ── */
 #panel-tareas { display: none; }
-/* ── Ley Silla confirmada (24-nov-2026) ── */
 #panel-ls { display: none; }
-/* ── Checadas (11-dic-2026) ── */
 #panel-ch { display: none; }
-.ch-box { border-top: 1px dashed var(--linea); padding-top: 8px; }
-.ch-tit { font-size: 11px; font-weight: 800; color: var(--tinta-2); letter-spacing: 0.3px; text-transform: uppercase; }
+#panel-hoy-mio { display: none; }
+.ch-box { border-top: 1px dashed var(--linea); padding-top: 10px; }
+.cal-propio-in .ch-box:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+.ch-tit { font-size: var(--t-xs); font-weight: 800; color: var(--tinta-3); letter-spacing: 0.4px; text-transform: uppercase; }
 .ls-btn.ch-sale { background: var(--rojo); }
 .ls-btn.armado { background: var(--naranja); }
-.ch-qr-nota { font-size: 12px; font-weight: 600; color: var(--azul); text-align: center; line-height: 1.4; }
+.ch-qr-nota { font-size: var(--t-sm); font-weight: 600; color: var(--azul); text-align: center; line-height: 1.45; }
 #panel-qr { display: none; }
-.ch-escanear { margin-top: 6px; }
-.ch-ir-equipo { margin-top: 8px; background: var(--azul); }
+.qr-det > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; padding: 13px 14px; font-size: var(--t-md); font-weight: 700; color: var(--tinta);
+}
+.qr-det > summary::-webkit-details-marker { display: none; }
+.qr-det > summary::after { content: '▸'; color: var(--tinta-3); font-size: 12px; flex-shrink: 0; }
+.qr-det[open] > summary::after { content: '▾'; }
+.qr-det[open] > summary { border-bottom: 1px solid var(--linea); }
+.qr-det-sub { font-size: var(--t-xs); font-weight: 600; color: var(--tinta-3); margin-left: auto; }
+.ch-escanear { margin-top: 6px; }
+.ls-btn.ch-ir-equipo { margin-top: 10px; background: var(--info-bg); color: var(--info); border: 1.5px solid var(--linea); }
+.cal-propio-in .ls-btn.ch-ir-equipo:first-child { margin-top: 0; }
 /* Panel del equipo por casillas (12-dic-2026). Colores: los de estilo.css. */
-.chq-res { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 10px 12px; background: var(--fondo); }
-.chq-n { background: var(--superficie); border-radius: 10px; padding: 8px 4px; text-align: center; border-top: 3px solid var(--linea); }
-.chq-n b { display: block; font-size: 20px; font-weight: 800; line-height: 1.1; color: var(--tinta); }
+.chq-res { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 12px 14px; background: var(--fondo); }
+.chq-n { background: var(--superficie); border-radius: var(--r-sm); padding: 9px 4px; text-align: center; border: 1px solid var(--linea); border-top: 3px solid var(--linea); }
+.chq-n b { display: block; font-size: 20px; font-weight: 800; line-height: 1.1; color: var(--tinta); font-variant-numeric: tabular-nums; }
 .chq-n b small { font-size: 12px; font-weight: 600; color: var(--tinta-3); }
 .chq-n span { font-size: 10.5px; color: var(--tinta-2); font-weight: 600; }
 .chq-n.k-ok { border-top-color: var(--ok); }   .chq-n.k-tarde { border-top-color: var(--atencion); }
@@ -305,123 +386,123 @@ body.solo-mi-horario .leyenda { display: none; }
   body.imprimiendo-qr #qr-hoja { position: static; }
   #qr-hoja .qr-botones { display: none; }
 }
-.ls-box { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
-.ls-btn { width: 100%; padding: 11px 10px; border: 0; border-radius: 8px; font: inherit;
-          font-size: 13px; font-weight: 700; cursor: pointer; background: var(--azul); color: #fff; }
+.ls-box { margin-top: 10px; display: flex; flex-direction: column; gap: 7px; }
+.ls-btn { width: 100%; padding: 11px 12px; border: 0; border-radius: var(--r-sm); font: inherit;
+          font-size: var(--t-md); font-weight: 700; cursor: pointer; background: var(--azul); color: #fff; }
 .ls-btn.regreso { background: var(--ok); }
 .ls-btn:disabled { opacity: 0.45; cursor: default; }
-.ls-hecho { font-size: 12px; font-weight: 600; color: var(--ok); text-align: center; }
-.ls-nota  { font-size: 11px; color: var(--tinta-2); text-align: center; }
-.ls-err   { font-size: 11px; font-weight: 600; color: var(--alerta); text-align: center; }
-.ls-fila  { padding: 9px 12px; border-top: 1px solid var(--linea); font-size: 12px; }
-.ls-nom   { font-weight: 700; color: var(--tinta); }
-.ls-per   { display: flex; align-items: center; gap: 8px; margin-top: 4px; color: var(--tinta-2); }
-.ls-per .ls-txt { flex: 1; line-height: 1.35; }
-.ls-per button { border: 1px solid var(--linea); background: var(--superficie); border-radius: 6px;
-                 font: inherit; font-size: 12px; padding: 3px 8px; cursor: pointer; }
-.ls-cap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 2px 26px; font-size: 11px; }
-.ls-cap input { font: inherit; font-size: 12px; padding: 3px 4px; }
-.ls-cap button { border: 0; border-radius: 6px; padding: 5px 10px; font: inherit; font-size: 12px;
+.ls-hecho { font-size: var(--t-sm); font-weight: 700; color: var(--ok); text-align: center; background: var(--ok-bg); padding: 7px 10px; border-radius: var(--r-sm); }
+.ls-nota  { font-size: var(--t-sm); color: var(--tinta-2); text-align: center; line-height: 1.4; }
+.ls-err   { font-size: var(--t-sm); font-weight: 600; color: var(--alerta); text-align: center; }
+.ls-fila  { padding: 12px 14px; border-top: 1px solid var(--linea); font-size: var(--t-sm); }
+.ls-nom   { font-size: var(--t-md); font-weight: 800; color: var(--tinta); margin-bottom: 4px; }
+.ls-per   { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 6px 8px; border-radius: var(--r-sm); background: var(--fondo); color: var(--tinta-2); }
+.ls-per .ls-txt { flex: 1; line-height: 1.4; }
+.ls-per button { border: 1px solid var(--linea); background: var(--superficie); border-radius: 7px;
+                 font: inherit; font-size: 12px; padding: 5px 9px; cursor: pointer; color: var(--tinta-2); }
+.ls-cap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 2px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--fondo); font-size: 11.5px; }
+.ls-cap input { font: inherit; font-size: 12px; padding: 5px 6px; border: 1px solid var(--linea); border-radius: 6px; background: var(--superficie); }
+.ls-cap button { border: 0; border-radius: 6px; padding: 6px 11px; font: inherit; font-size: 12px;
                  font-weight: 700; cursor: pointer; background: var(--azul); color: #fff; }
 .ls-cap button.gris { background: var(--tinta-3); }
 .tar-panel {
-  background: #FFF; border: 1px solid var(--linea); border-radius: 10px;
-  box-shadow: 0 1px 5px rgba(0,0,0,0.06); margin-bottom: 10px; overflow: hidden;
+  background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--r-md);
+  box-shadow: var(--sombra); margin-bottom: 14px; overflow: hidden;
 }
 .tar-head {
-  background: var(--superficie); color: var(--tinta); padding: 11px 12px;
-  border-left: 4px solid var(--azul); border-bottom: 1px solid var(--linea);
-  font-size: 12px; font-weight: 700; letter-spacing: 0.3px;
+  background: var(--superficie); color: var(--tinta); padding: 13px 14px;
+  border-left: 3px solid var(--azul); border-bottom: 1px solid var(--linea);
+  font-size: var(--t-md); font-weight: 800; letter-spacing: 0.15px;
 }
-.tar-head small { display: block; font-weight: 500; color: var(--tinta-2); font-size: 11px; margin-top: 2px; letter-spacing: 0; }
+.tar-head small { display: block; font-weight: 500; color: var(--tinta-2); font-size: var(--t-sm); margin-top: 3px; letter-spacing: 0; line-height: 1.35; }
 .tar-sec {
-  font-size: 10px; font-weight: 700; color: var(--tinta-2);
-  text-transform: uppercase; letter-spacing: 0.4px; padding: 9px 12px 3px;
-  background: var(--fondo);
+  font-size: var(--t-xs); font-weight: 800; color: var(--tinta-2);
+  text-transform: uppercase; letter-spacing: 0.5px; padding: 9px 14px 6px;
+  background: var(--fondo); border-top: 1px solid var(--linea);
 }
 /* El día de hoy se distingue de un vistazo: con la semana entera en pantalla,
    la línea que importa al entrar al turno es la de hoy. */
 .tar-sec-hoy { color: var(--rojo); background: var(--alerta-bg); }
-.tar-fila { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-top: 1px solid var(--linea); }
-.tar-ico  { font-size: 16px; flex-shrink: 0; }
-.tar-nom  { flex: 1; font-size: 12px; font-weight: 600; color: var(--tinta); line-height: 1.35; }
-.tar-quien { display: block; font-size: 11px; font-weight: 500; color: var(--tinta-2); margin-top: 2px; }
+.tar-fila { display: flex; align-items: center; gap: 11px; padding: 11px 14px; border-top: 1px solid var(--linea); }
+.tar-ico  { font-size: 17px; flex-shrink: 0; }
+.tar-nom  { flex: 1; font-size: var(--t-md); font-weight: 600; color: var(--tinta); line-height: 1.35; }
+.tar-quien { display: block; font-size: var(--t-sm); font-weight: 500; color: var(--tinta-2); margin-top: 2px; }
 .tar-yo   { color: var(--rojo); font-weight: 700; }
 .tar-chk  { width: 22px; height: 22px; flex-shrink: 0; cursor: pointer; accent-color: var(--rojo); }
 .tar-chk:disabled { cursor: default; opacity: 0.45; }
-.tar-ok   { font-size: 11px; font-weight: 700; color: var(--ok); flex-shrink: 0; }
+.tar-ok   { font-size: var(--t-xs); font-weight: 700; color: var(--ok); flex-shrink: 0; }
 .tar-hecha .tar-nom { color: var(--tinta-3); }
 .tar-hecha .tar-ico { opacity: 0.45; }
 /* La nota de quien no lleva horario en el planeador. No es una fila con
    casilla: nadie de la app puede marcar por ella. */
-.tar-nota { font-size: 11px; line-height: 1.5; color: var(--tinta);
-  padding: 9px 12px; border-top: 1px solid var(--linea); background: var(--atencion-bg); }
-.tar-nota strong { color: var(--naranja); }
-.tar-vacia { font-size: 11px; color: var(--tinta-2); padding: 10px 12px; }
+.tar-nota { font-size: var(--t-sm); line-height: 1.5; color: var(--tinta);
+  padding: 11px 14px; border-top: 1px solid var(--linea); background: var(--atencion-bg); }
+.tar-nota strong { color: var(--atencion); }
+.tar-vacia { font-size: var(--t-sm); color: var(--tinta-2); padding: 14px; line-height: 1.45; }
 /* Encargos: lo que gerencia asigna a mano. Misma fila que las de piso, con su
    propia casilla (`enc-chk`) para que no se confundan al marcarlas. */
 .enc-chk  { width: 22px; height: 22px; flex-shrink: 0; cursor: pointer; accent-color: var(--rojo); }
 .enc-chk:disabled { cursor: default; opacity: 0.45; }
-.tar-sec-atras { color: var(--naranja); background: var(--atencion-bg); }
+.tar-sec-atras { color: var(--atencion); background: var(--atencion-bg); }
 .enc-quitar { border: none; background: none; color: var(--tinta-3); font-size: 14px;
   cursor: pointer; padding: 0 2px; flex-shrink: 0; }
-.enc-form { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 9px 12px;
-  border-top: 1px solid var(--linea); }
+.enc-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 14px;
+  border-top: 1px solid var(--linea); background: var(--fondo); }
 .enc-form .enc-texto { grid-column: 1 / -1; }
-.enc-form .btn-primario { grid-column: 1 / -1; padding: 8px; border: none; border-radius: 6px;
-  font-family: inherit; font-weight: 700; font-size: 12px; cursor: pointer; }
-.enc-msg { grid-column: 1 / -1; font-size: 11px; color: var(--rojo); min-height: 0; }
+.enc-form .btn-primario { grid-column: 1 / -1; padding: 10px; border: none; border-radius: var(--r-sm);
+  font-family: inherit; font-weight: 700; font-size: var(--t-md); cursor: pointer; }
+.enc-msg { grid-column: 1 / -1; font-size: var(--t-sm); color: var(--rojo); min-height: 0; }
 /* En gris y no en azul: el azul de la tabla es «cierre», y una fila de tareas
    azul se leía como otro turno. */
-.tarea-td { background: var(--fondo); color: var(--tinta-2); font-size: 9px; font-weight: 600; }
+.tarea-td { background: var(--fondo); color: var(--tinta-2); font-size: 9.5px; font-weight: 600; }
 
 /* ── Solicitudes de cambio de horario (27-dic-2026 · solo 1217) ── */
 #panel-sol { display: none; }
 .sol-head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .sol-head-acc { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.sol-badge { font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); }
+.sol-badge { font-size: 10.5px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); }
 .sol-badge.hay { background: var(--alerta-bg); color: var(--alerta); }
-.sol-btn-head { border: 1px solid var(--linea); background: var(--superficie); color: var(--tinta); border-radius: 6px;
-  font: inherit; font-size: 11px; font-weight: 700; padding: 4px 9px; cursor: pointer; }
+.sol-btn-head { border: 1px solid var(--linea); background: var(--superficie); color: var(--tinta); border-radius: var(--r-sm);
+  font: inherit; font-size: var(--t-sm); font-weight: 700; padding: 6px 10px; cursor: pointer; }
 .sol-btn-head.prim { background: var(--azul); border-color: var(--azul); color: var(--superficie); }
-.sol-form { padding: 10px 12px; border-top: 1px solid var(--linea); background: var(--fondo);
-  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.sol-form label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 700; color: var(--tinta-2); }
+.sol-form { padding: 12px 14px; border-top: 1px solid var(--linea); background: var(--fondo);
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sol-form label { display: flex; flex-direction: column; gap: 4px; font-size: var(--t-sm); font-weight: 700; color: var(--tinta-2); }
 .sol-form .sol-full { grid-column: 1 / -1; }
-.sol-form input, .sol-form select, .sol-form textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 12px;
-  padding: 7px 8px; border: 1px solid var(--linea); border-radius: 6px; background: var(--superficie); color: var(--tinta); }
-.sol-form textarea { resize: vertical; min-height: 54px; }
-.sol-form-acc { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; }
-.sol-btn { border: 0; border-radius: 6px; padding: 8px 12px; font: inherit; font-size: 12px; font-weight: 700;
+.sol-form input, .sol-form select, .sol-form textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--t-md);
+  padding: 9px 10px; border: 1.5px solid var(--linea); border-radius: var(--r-sm); background: var(--superficie); color: var(--tinta); }
+.sol-form textarea { resize: vertical; min-height: 62px; }
+.sol-form-acc { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; }
+.sol-btn { border: 0; border-radius: var(--r-sm); padding: 9px 14px; font: inherit; font-size: var(--t-sm); font-weight: 700;
   cursor: pointer; background: var(--azul); color: var(--superficie); }
 .sol-btn:disabled { opacity: 0.5; cursor: default; }
 .sol-btn.ok { background: var(--ok); }
 .sol-btn.no { background: var(--alerta); }
-.sol-btn.sec { background: var(--superficie); color: var(--tinta-2); border: 1px solid var(--linea); }
-.sol-msg { grid-column: 1 / -1; font-size: 11px; font-weight: 600; color: var(--alerta); }
+.sol-btn.sec { background: var(--superficie); color: var(--tinta-2); border: 1.5px solid var(--linea); }
+.sol-msg { grid-column: 1 / -1; font-size: var(--t-sm); font-weight: 600; color: var(--alerta); }
 .sol-msg.ok { color: var(--ok); }
-.sol-lista { padding: 4px 10px 10px; }
-.sol-card { border: 1px solid var(--linea); border-left: 4px solid var(--tinta-3); border-radius: 9px;
-  padding: 9px 10px; margin-top: 8px; background: var(--superficie); }
+.sol-lista { padding: 6px 12px 12px; }
+.sol-card { border: 1px solid var(--linea); border-left: 4px solid var(--tinta-3); border-radius: var(--r-sm);
+  padding: 11px 12px; margin-top: 10px; background: var(--superficie); }
 .sol-card.est-pendiente { border-left-color: var(--atencion); }
 .sol-card.est-aprobada  { border-left-color: var(--ok); }
 .sol-card.est-rechazada { border-left-color: var(--alerta); }
 .sol-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-.sol-tit { font-size: 12.5px; font-weight: 800; color: var(--tinta); line-height: 1.3; }
-.sol-sub { font-size: 11px; color: var(--tinta-2); margin-top: 2px; }
-.sol-est { font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+.sol-tit { font-size: var(--t-md); font-weight: 800; color: var(--tinta); line-height: 1.3; }
+.sol-sub { font-size: var(--t-sm); color: var(--tinta-2); margin-top: 2px; }
+.sol-est { font-size: 10.5px; font-weight: 800; padding: 3px 9px; border-radius: 999px; white-space: nowrap;
   background: var(--fondo); color: var(--tinta-2); }
 .sol-est.est-pendiente { background: var(--atencion-bg); color: var(--atencion); }
 .sol-est.est-aprobada  { background: var(--ok-bg); color: var(--ok); }
 .sol-est.est-rechazada { background: var(--alerta-bg); color: var(--alerta); }
-.sol-det { font-size: 12px; color: var(--tinta); margin-top: 6px; line-height: 1.4; word-break: break-word; }
-.sol-resp { font-size: 11px; color: var(--tinta-2); margin-top: 6px; padding: 6px 8px; border-radius: 6px;
-  background: var(--fondo); line-height: 1.35; }
-.sol-acc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
-.sol-nota-inp { flex: 1 1 180px; min-width: 0; font: inherit; font-size: 12px; padding: 6px 8px;
-  border: 1px solid var(--linea); border-radius: 6px; background: var(--fondo); color: var(--tinta); box-sizing: border-box; }
+.sol-det { font-size: var(--t-md); color: var(--tinta); margin-top: 7px; line-height: 1.45; word-break: break-word; }
+.sol-resp { font-size: var(--t-sm); color: var(--tinta-2); margin-top: 7px; padding: 8px 10px; border-radius: var(--r-sm);
+  background: var(--fondo); line-height: 1.4; }
+.sol-acc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+.sol-nota-inp { flex: 1 1 180px; min-width: 0; font: inherit; font-size: var(--t-sm); padding: 8px 10px;
+  border: 1.5px solid var(--linea); border-radius: var(--r-sm); background: var(--fondo); color: var(--tinta); box-sizing: border-box; }
 .sol-hist-btn { display: block; width: 100%; border: 0; border-top: 1px solid var(--linea); background: var(--fondo);
-  color: var(--tinta-2); font: inherit; font-size: 11px; font-weight: 700; padding: 8px 12px; cursor: pointer; text-align: center; }
+  color: var(--tinta-2); font: inherit; font-size: var(--t-sm); font-weight: 700; padding: 10px 12px; cursor: pointer; text-align: center; }
 @media (max-width: 440px) { .sol-form { grid-template-columns: 1fr; } }
 
 /* ── Auth overlay ── */
@@ -498,25 +579,31 @@ body.modo-cambios { padding-bottom:76px; }
 .ltab { flex: 1; padding: 8px; border: 1.5px solid var(--linea); border-radius: 6px; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; background: #fff; color: var(--tinta-2); transition: all .15s; }
 .ltab.activo { background: var(--rojo); color: #fff; border-color: var(--rojo); }
 
-/* ── Barra de usuario ── */
+/* ── Barra de usuario (gerente) ── */
 #barra-usuario {
   display: none;
-  background: var(--fondo);
-  border-bottom: 1px solid var(--linea);
-  padding: 6px 20px;
-  font-size: 11px; color: var(--tinta-2);
-  justify-content: flex-end; align-items: center; gap: 14px;
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  border-radius: var(--r-md);
+  box-shadow: var(--sombra);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  font-size: var(--t-xs); color: var(--tinta-2);
+  justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
 }
 #barra-usuario.activo { display: flex; }
 #barra-usuario span { font-weight: 600; color: var(--tinta); }
 .btn-sm {
-  padding: 4px 12px; border-radius: 4px; font-family: inherit;
-  font-size: 11px; font-weight: 600; cursor: pointer; border: 1.5px solid;
+  padding: 7px 11px; border-radius: var(--r-sm); font-family: inherit;
+  font-size: var(--t-sm); font-weight: 700; cursor: pointer;
+  border: 1.5px solid var(--linea); background: var(--superficie); color: var(--tinta-2);
+  transition: background .12s, border-color .12s;
 }
-.btn-admin { border-color: var(--azul); color: var(--azul); background: #fff; }
-.btn-admin:hover { background: var(--azul); color: #fff; }
-.btn-logout { border-color: var(--rojo); color: var(--rojo); background: #fff; }
-.btn-logout:hover { background: var(--rojo); color: #fff; }
+.btn-sm:hover { background: var(--fondo); }
+.btn-admin { border-color: var(--azul); color: var(--azul); background: var(--superficie); }
+.btn-admin:hover { background: var(--info-bg); }
+.btn-logout { border-color: var(--linea); color: var(--alerta); background: var(--superficie); }
+.btn-logout:hover { background: var(--alerta-bg); border-color: var(--alerta); }
 
 /* ── Panel Admin (modal) ── */
 #modal-admin {
@@ -638,23 +725,31 @@ body.modo-cambios { padding-bottom:76px; }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
 
 /* ── Acciones del gerente ──
-   En escritorio, `contents` deja que los botones sigan siendo hijos directos de
-   la barra: el diseño de siempre, sin tocar nada. El botón "⚙ Acciones" sobra
-   ahí, así que se esconde. */
-#acciones-ger { display: contents; }
+   En escritorio se agrupan en principales (editar/guardar/cambiar días) y
+   secundarias (Excel/respaldo/salir). En celular se pliegan tras "⚙ Acciones". */
+.barra-u-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#acciones-ger { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.acc-grupo { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.acc-sec { padding-left: 8px; border-left: 1px solid var(--linea); }
 #btn-acciones { display: none; }
 
 @media (max-width: 700px) {
   #barra-usuario.activo { flex-direction: column; align-items: stretch; gap: 8px; }
+  .barra-u-top { width: 100%; }
   #sesion-txt {
-    font-size: 10px; text-align: center;
+    font-size: var(--t-xs); text-align: left; flex: 1; min-width: 0;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
-  #btn-acciones { display: block; width: 100%; padding: 9px; font-size: 12px; }
-  #acciones-ger { display: none; }
-  #acciones-ger.abierto { display: flex; flex-direction: column; gap: 6px; }
-  /* Botones a lo ancho: en un teléfono se tocan con el pulgar, no con puntería */
-  #acciones-ger .btn-sm { width: 100%; padding: 11px; font-size: 13px; }
+  #btn-acciones {
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    padding: 8px 12px; font-size: var(--t-sm); background: var(--fondo); color: var(--tinta);
+  }
+  #acciones-ger { display: none; padding-top: 8px; border-top: 1px solid var(--linea); }
+  #acciones-ger.abierto { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+  .acc-grupo { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+  .acc-sec { padding-left: 0; padding-top: 8px; border-left: 0; border-top: 1px dashed var(--linea); }
+  /* Botones cómodos para el pulgar en pantalla chica */
+  #acciones-ger .btn-sm { width: 100%; padding: 10px 8px; font-size: var(--t-sm); text-align: center; }
 }
 
 /* ── Piezas que antes se repetían como style="…" (22-sep-2026) ──────────
@@ -667,14 +762,19 @@ body.modo-cambios { padding-bottom:76px; }
 .t-12b { font-size: 12px; font-weight: 600; }
 .mb8 { margin-bottom: 8px; } .mb12 { margin-bottom: 12px; } .mt12 { margin-top: 12px; }
 .ml6 { margin-left: 6px; } .ml12 { margin-left: 12px; } .centro { text-align: center; }
-.aviso-vacio { text-align: center; padding: 60px 20px; color: var(--tinta-2); }
-.aviso-ico { font-size: 40px; margin-bottom: 12px; }
-.aviso-tit { font-size: 16px; font-weight: 700; color: var(--tinta); margin-bottom: 8px; }
-.aviso-caja { padding: 12px 14px; font-size: 13px; line-height: 1.5; color: var(--tinta-2); }
-.btn-sm.btn-lleno { border: none; color: #fff; }
-.btn-lleno.azul { background: var(--azul); } .btn-lleno.ok { background: var(--ok); }
-.btn-lleno.gris { background: var(--tinta-2); }
-.btn-lleno.naranja { background: var(--naranja); }
+.aviso-vacio {
+  text-align: center; padding: 40px 20px; color: var(--tinta-2);
+  background: var(--superficie); border: 1px solid var(--linea);
+  border-radius: var(--r-md); box-shadow: var(--sombra); margin-bottom: 14px;
+}
+.aviso-ico { font-size: 38px; margin-bottom: 10px; }
+.aviso-tit { font-size: var(--t-lg); font-weight: 800; color: var(--tinta); margin-bottom: 6px; }
+.aviso-caja { padding: 14px; font-size: var(--t-md); line-height: 1.5; color: var(--tinta-2); }
+.btn-sm.btn-lleno { border: 1.5px solid transparent; color: #fff; }
+.btn-lleno.azul { background: var(--azul); border-color: var(--azul); color: #fff; }
+.btn-lleno.ok { background: var(--ok-bg); color: var(--ok); border-color: var(--linea); }
+.btn-lleno.gris { background: var(--fondo); color: var(--tinta-2); border-color: var(--linea); }
+.btn-lleno.naranja { background: var(--atencion-bg); color: var(--atencion); border-color: var(--linea); }
 .btn-sm.btn-peligro { background: var(--superficie); color: var(--alerta); border: 1.5px solid var(--alerta); }
 </style>
 </head>
@@ -768,114 +868,131 @@ body.modo-cambios { padding-bottom:76px; }
   <button id="btn-avisos" class="btn-avisos" onclick="tocarCampana()" style="display:none"
           aria-label="Avisos al celular" title="Avisos al celular">🔕</button>
 </header>
-<div id="avisos-txt" class="avisos-txt" style="display:none"></div>
 
-<nav class="semana-nav" aria-label="Semana">
-  <button onclick="navSemana(-1)" aria-label="Semana anterior" id="btn-sem-ant">‹</button>
-  <div class="semana-badge" id="badge-semana">—</div>
-  <button onclick="navSemana(1)" aria-label="Semana siguiente" id="btn-sem-sig">›</button>
+<!-- Pestañas principales (29-dic-2026): separan Horario, Hoy, Tareas y Solicitudes -->
+<nav class="hor-tabs" id="hor-tabs" aria-label="Secciones del horario">
+  <div class="hor-tabs-in">
+    <button type="button" class="hor-tab on" data-htab="horario" id="htab-horario" onclick="cambiarHorTab_('horario')">📅 Horario</button>
+    <button type="button" class="hor-tab" data-htab="hoy" id="htab-hoy" onclick="cambiarHorTab_('hoy')" style="display:none">🕘 Hoy</button>
+    <button type="button" class="hor-tab" data-htab="tareas" id="htab-tareas" onclick="cambiarHorTab_('tareas')" style="display:none">🧽 Tareas</button>
+    <button type="button" class="hor-tab" data-htab="sol" id="htab-sol" onclick="cambiarHorTab_('sol')" style="display:none">📥 Solicitudes <span class="hor-tab-badge" id="htab-sol-badge"></span></button>
+  </div>
 </nav>
 
-<!-- Barra de usuario (gerente).
-     En el celular no caben siete botones en una línea: con flex-end los de la
-     izquierda —Editar datos y Guardar semana— quedaban cortados FUERA de la
-     pantalla, imposibles de tocar. Ahí se pliegan tras "⚙ Acciones". -->
-<div id="barra-usuario">
-  <span id="sesion-txt">Sesión: <span id="usuario-email"></span></span>
-  <button class="btn-sm" id="btn-acciones" onclick="toggleAcciones()" aria-expanded="false">⚙ Acciones</button>
-  <div id="acciones-ger">
-    <button class="btn-sm btn-admin" onclick="abrirAdmin()">✎ Editar datos</button>
-    <button class="btn-sm btn-lleno azul" id="btn-guardar-sem" onclick="guardarSemana()" style="display:none">💾 Guardar semana</button>
-    <button class="btn-sm btn-lleno naranja" id="btn-cambiar-dias" onclick="toggleModoCambios(true)" style="display:none" title="Activa el cambio de un solo día: sin esto, tocar el horario no cambia nada">✏️ Cambiar días</button>
-    <button class="btn-sm btn-lleno gris" id="btn-desbloquear-sem" onclick="desbloquearSemana()" style="display:none">🔓 Desbloquear</button>
-    <button class="btn-sm btn-lleno ok" id="btn-exportar" onclick="exportarExcel()" style="display:none">⬇ Excel</button>
-    <button class="btn-sm" onclick="respaldoBajar()" title="Descarga equipo, historial, excepciones y semanas guardadas en un archivo">🗄️ Respaldo</button>
-    <button class="btn-sm" onclick="document.getElementById('inp-respaldo').click()" title="Restaura un respaldo descargado antes">↥ Restaurar</button>
-    <input type="file" id="inp-respaldo" accept="application/json,.json" style="display:none" onchange="respaldoSubir(this)">
-    <button class="btn-sm btn-logout" onclick="doLogout()">Cerrar sesión</button>
-  </div>
-</div>
+<div id="avisos-txt" class="avisos-txt" style="display:none"></div>
 
-<div class="aviso-vacio" id="sin-asignar" style="display:none">
-  <div class="aviso-ico">📋</div>
-  <div class="aviso-tit" id="sin-asignar-tit">Horario aún sin asignar</div>
-  <div style="font-size:12px;" id="sin-asignar-sub">Configura las excepciones en <strong>📅 Próx. semana</strong> para generar este horario.</div>
-</div>
+<main class="hor-main">
+  <!-- ── Pestaña 1 · Horario ── -->
+  <section class="hor-pane activo" id="pane-horario">
+    <nav class="semana-nav" aria-label="Semana">
+      <button onclick="navSemana(-1)" aria-label="Semana anterior" id="btn-sem-ant">‹</button>
+      <div class="semana-badge" id="badge-semana">—</div>
+      <button onclick="navSemana(1)" aria-label="Semana siguiente" id="btn-sem-sig">›</button>
+    </nav>
 
-<!-- Leer y NO poder no es lo mismo que no haber horario (14-sep-2026).
-     Cuando la RLS no autoriza, Supabase no devuelve error: devuelve cero filas.
-     Antes eso llegaba a `init()` como cuatro `null`, `aplicarEquipo(null)` caía
-     en EQUIPO_DEFAULT y la app PINTABA un horario salido del motor de rotación,
-     con nombres de plantilla y rotulado «● Semana actual». Un horario inventado
-     que se lee como el de verdad es peor que una pantalla que se explica. -->
-<div class="aviso-vacio" id="sin-permiso" style="display:none">
-  <div class="aviso-ico">🔒</div>
-  <div class="aviso-tit">No pude leer el horario de esta tienda</div>
-  <div style="font-size:12px;line-height:1.6;">La sesión abierta en este navegador no administra la tienda
-    <strong id="sp-tienda"></strong>.<br>Entra con tu número de empleado para ver el tuyo.</div>
-  <button onclick="doLogout()" style="margin-top:18px;padding:10px 18px;border:0;border-radius:8px;
-    background:var(--rojo);color:#fff;font-family:inherit;font-weight:600;cursor:pointer;">Cerrar sesión y entrar de nuevo</button>
-</div>
+    <!-- Barra de usuario (gerente).
+         En el celular los botones se pliegan tras "⚙ Acciones" y se agrupan
+         en acciones principales (editar/guardar/cambiar días) y secundarias. -->
+    <div id="barra-usuario">
+      <div class="barra-u-top">
+        <span id="sesion-txt">Sesión: <span id="usuario-email"></span></span>
+        <button class="btn-sm" id="btn-acciones" onclick="toggleAcciones()" aria-expanded="false">⚙ Acciones</button>
+      </div>
+      <div id="acciones-ger">
+        <div class="acc-grupo acc-pri">
+          <button class="btn-sm btn-admin" onclick="cerrarAcciones_();abrirAdmin()">✎ Editar datos</button>
+          <button class="btn-sm btn-lleno azul" id="btn-guardar-sem" onclick="cerrarAcciones_();guardarSemana()" style="display:none">💾 Guardar semana</button>
+          <button class="btn-sm btn-lleno naranja" id="btn-cambiar-dias" onclick="cerrarAcciones_();toggleModoCambios(true)" style="display:none" title="Activa el cambio de un solo día: sin esto, tocar el horario no cambia nada">✏️ Cambiar días</button>
+          <button class="btn-sm btn-lleno gris" id="btn-desbloquear-sem" onclick="cerrarAcciones_();desbloquearSemana()" style="display:none">🔓 Desbloquear</button>
+        </div>
+        <div class="acc-grupo acc-sec">
+          <button class="btn-sm btn-lleno ok" id="btn-exportar" onclick="cerrarAcciones_();exportarExcel()" style="display:none">⬇ Excel</button>
+          <button class="btn-sm" onclick="cerrarAcciones_();respaldoBajar()" title="Descarga equipo, historial, excepciones y semanas guardadas en un archivo">🗄️ Respaldo</button>
+          <button class="btn-sm" onclick="cerrarAcciones_();document.getElementById('inp-respaldo').click()" title="Restaura un respaldo descargado antes">↥ Restaurar</button>
+          <input type="file" id="inp-respaldo" accept="application/json,.json" style="display:none" onchange="respaldoSubir(this)">
+          <button class="btn-sm btn-logout" onclick="doLogout()">Cerrar sesión</button>
+        </div>
+      </div>
+    </div>
 
-<!-- Vista de celular: la llena renderMovil() con los MISMOS datos de la tabla -->
-<!-- «Pasar a mi calendario» de gerencia con PIN (11-dic-2026). Fuera de
-     #vista-movil porque esa capa se apaga en escritorio. La llena renderMovil(). -->
-<div id="cal-propio"></div>
-<div id="vista-movil"></div>
+    <div class="aviso-vacio" id="sin-asignar" style="display:none">
+      <div class="aviso-ico">📋</div>
+      <div class="aviso-tit" id="sin-asignar-tit">Horario aún sin asignar</div>
+      <div style="font-size:12px;" id="sin-asignar-sub">Configura las excepciones en <strong>📅 Próx. semana</strong> para generar este horario.</div>
+    </div>
 
-<!-- Solicitudes de cambio de horario (solo 1217). Equipo pide y ve estado;
-     gerente y subgerente ven la bandeja y aprueban/rechazan. -->
-<div id="panel-sol"></div>
+    <!-- Leer y NO poder no es lo mismo que no haber horario (14-sep-2026). -->
+    <div class="aviso-vacio" id="sin-permiso" style="display:none">
+      <div class="aviso-ico">🔒</div>
+      <div class="aviso-tit">No pude leer el horario de esta tienda</div>
+      <div style="font-size:12px;line-height:1.6;">La sesión abierta en este navegador no administra la tienda
+        <strong id="sp-tienda"></strong>.<br>Entra con tu número de empleado para ver el tuyo.</div>
+      <button onclick="doLogout()" style="margin-top:18px;padding:10px 18px;border:0;border-radius:8px;
+        background:var(--rojo);color:#fff;font-family:inherit;font-weight:600;cursor:pointer;">Cerrar sesión y entrar de nuevo</button>
+    </div>
 
-<!-- Checklist de piso. Lo llena renderTareas() con el reparto que sale del
-     MISMO horario que se acaba de pintar. Nace oculto: en las tiendas que no
-     son la 1217 no se enciende nunca. -->
-<div id="panel-tareas"></div>
+    <!-- Vista de celular: la llena renderMovil() con los MISMOS datos de la tabla -->
+    <div id="vista-movil"></div>
 
-<!-- Ley Silla de hoy (gerente): plan contra lo que marcó cada asesor. Lo llena
-     renderPanelLs_(); fuera de #vista-movil por lo mismo que las tareas. -->
-<div id="panel-ls"></div>
+    <div class="wrapper-tabla" id="wrapper-tabla">
+    <table>
+      <thead>
+        <tr>
+          <th class="col-nombre">EMPLEADO / TURNO</th>
+          <th>Dom<br><small id="f0"></small></th>
+          <th>Lun<br><small id="f1"></small></th>
+          <th>Mar<br><small id="f2"></small></th>
+          <th>Mié<br><small id="f3"></small></th>
+          <th>Jue<br><small id="f4"></small></th>
+          <th>Vie<br><small id="f5"></small></th>
+          <th>Sáb<br><small id="f6"></small></th>
+        </tr>
+      </thead>
+      <tbody id="cuerpo"></tbody>
+    </table>
+    </div>
 
-<!-- Checadas de hoy (gerencia): plan publicado contra la hora en que checó cada
-     quien. Solo lectura. Lo llena renderPanelCh_(). -->
-<div id="panel-ch"></div>
+    <div class="nota-pie" id="nota-pie"></div>
 
-<!-- QR del checador (gerencia): cuál está vigente y generar uno nuevo para imprimir. -->
-<div id="panel-qr"></div>
+    <div class="leyenda">
+      <div class="ley-item"><div class="ley-color descanso"></div>Descanso</div>
+      <div class="ley-item"><div class="ley-color apertura"></div>Apertura</div>
+      <div class="ley-item"><div class="ley-color cierre"></div>Cierre</div>
+      <div class="ley-item"><div class="ley-color doble"></div>Turno Doble</div>
+      <div class="ley-item"><div class="ley-color comp"></div>Compensación</div>
+      <div class="ley-item" id="ley-especial" style="display:none"><div class="ley-color especial"></div>Horario especial</div>
+      <div class="ley-item"><div class="ley-color comida"></div>Comida</div>
+      <div class="ley-item"><div class="ley-color ley-silla"></div>Ley Silla</div>
+      <div class="ley-item"><div class="ley-color ausente"></div>Vacaciones / Ausente</div>
+    </div>
+  </section>
 
-<div class="wrapper-tabla" id="wrapper-tabla">
-<table>
-  <thead>
-    <tr>
-      <th class="col-nombre">EMPLEADO / TURNO</th>
-      <th>Dom<br><small id="f0"></small></th>
-      <th>Lun<br><small id="f1"></small></th>
-      <th>Mar<br><small id="f2"></small></th>
-      <th>Mié<br><small id="f3"></small></th>
-      <th>Jue<br><small id="f4"></small></th>
-      <th>Vie<br><small id="f5"></small></th>
-      <th>Sáb<br><small id="f6"></small></th>
-    </tr>
-  </thead>
-  <tbody id="cuerpo"></tbody>
-</table>
-</div>
+  <!-- ── Pestaña 2 · Hoy (checadas, Ley Silla de hoy y QR) ── -->
+  <section class="hor-pane" id="pane-hoy">
+    <!-- «Pasar a mi calendario» y checadas propias de gerencia con PIN. -->
+    <div id="cal-propio"></div>
+    <!-- Vista enfocada de HOY para asesores/apoyo (turno, comida, Ley Silla y checadas). -->
+    <div id="panel-hoy-mio"></div>
+    <!-- Checadas de hoy (gerencia): plan publicado contra la hora en que checó cada quien. -->
+    <div id="panel-ch"></div>
+    <!-- Ley Silla de hoy (gerente): plan contra lo que marcó cada asesor. -->
+    <div id="panel-ls"></div>
+    <!-- QR del checador (gerencia): plegable si ya hay uno vigente. -->
+    <div id="panel-qr"></div>
+  </section>
 
-<div class="nota-pie" id="nota-pie"></div>
+  <!-- ── Pestaña 3 · Tareas y encargos ── -->
+  <section class="hor-pane" id="pane-tareas">
+    <div id="panel-tareas"></div>
+  </section>
 
-<div class="leyenda">
-  <div class="ley-item"><div class="ley-color descanso"></div>Descanso</div>
-  <div class="ley-item"><div class="ley-color apertura"></div>Apertura</div>
-  <div class="ley-item"><div class="ley-color cierre"></div>Cierre</div>
-  <div class="ley-item"><div class="ley-color doble"></div>Turno Doble</div>
-  <div class="ley-item"><div class="ley-color comp"></div>Compensación</div>
-  <div class="ley-item" id="ley-especial" style="display:none"><div class="ley-color especial"></div>Horario especial</div>
-  <div class="ley-item"><div class="ley-color comida"></div>Comida</div>
-  <div class="ley-item"><div class="ley-color ley-silla"></div>Ley Silla</div>
-  <div class="ley-item"><div class="ley-color ausente"></div>Vacaciones / Ausente</div>
-</div>
+  <!-- ── Pestaña 4 · Solicitudes de cambio (solo 1217) ── -->
+  <section class="hor-pane" id="pane-sol">
+    <div id="panel-sol"></div>
+  </section>
 
-<div class="footer" id="pie"></div>
+  <div class="footer" id="pie"></div>
+</main>
 
 <script>
 // ============================================================
@@ -1274,6 +1391,90 @@ function fijarSesion(tienda, opciones) {
   if (h) h.textContent = 'HES ' + _tienda.store_id + (_tienda.nombre ? ' · ' + _tienda.nombre : '');
   prepararAvisos_();
   _sol.lista = []; _sol.cargado = false; _sol.sinSql = false; _sol.error = ''; _sol.aviso = ''; _sol.formAbierto = false;
+  actualizarHorTabs_();
+}
+
+/* ── Pestañas principales (29-dic-2026) ─────────────────────────────────────
+   Separa la pantalla en Horario · Hoy · Tareas · Solicitudes en vez de apilar
+   todos los paneles juntos. En tiendas sin paneles extra (planeador público),
+   la barra ni se muestra y queda solo el horario. */
+const HOR_TAB_KEY = 'hor_tab';
+const HOR_TABS = ['horario', 'hoy', 'tareas', 'sol'];
+let _horTab = 'horario';
+
+function hoyTabDisponible_() {
+  if (avisosSincronizables_() || checadaPosible_() || leySillaPosible_()) return true;
+  if (_tienda && _tienda.store_id === TIENDA_TAREAS && (quienSoy() || externoDe_(miClaveTareas_()))) return true;
+  return false;
+}
+function tareasTabDisponible_() {
+  return !!(_tienda && _tienda.store_id === TIENDA_TAREAS);
+}
+function solTabDisponible_() {
+  return !!(solicitudesPosible_() && !_sol.sinSql);
+}
+function horTabPermitida_(tab) {
+  if (tab === 'horario') return true;
+  if (tab === 'hoy')     return hoyTabDisponible_();
+  if (tab === 'tareas')  return tareasTabDisponible_();
+  if (tab === 'sol')     return solTabDisponible_();
+  return false;
+}
+function actualizarHorTabs_() {
+  const disp = {
+    horario: true,
+    hoy:     hoyTabDisponible_(),
+    tareas:  tareasTabDisponible_(),
+    sol:     solTabDisponible_(),
+  };
+  let visibles = 0;
+  HOR_TABS.forEach(t => {
+    if (disp[t]) visibles++;
+    const btn = document.getElementById('htab-' + t);
+    if (btn) btn.style.display = disp[t] ? '' : 'none';
+  });
+  const barra = document.getElementById('hor-tabs');
+  if (barra) barra.classList.toggle('activo', visibles > 1);
+
+  // Globito de pendientes en la pestaña de Solicitudes
+  const badge = document.getElementById('htab-sol-badge');
+  if (badge) {
+    const pend = (_sol.lista || []).filter(x => x.estado === 'pendiente').length;
+    badge.textContent = pend > 0 ? String(pend) : '';
+    badge.classList.toggle('show', pend > 0);
+    badge.classList.toggle('suave', !_puedeEditar);
+  }
+
+  if (!disp[_horTab]) _horTab = 'horario';
+  HOR_TABS.forEach(t => {
+    const btn  = document.getElementById('htab-' + t);
+    const pane = document.getElementById('pane-' + t);
+    if (btn)  btn.classList.toggle('on', t === _horTab);
+    if (pane) pane.classList.toggle('activo', t === _horTab);
+  });
+}
+function cambiarHorTab_(tab, sinGuardar) {
+  const destino = horTabPermitida_(tab) ? tab : 'horario';
+  _horTab = destino;
+  actualizarHorTabs_();
+  if (!sinGuardar) {
+    try { sessionStorage.setItem(HOR_TAB_KEY, destino); } catch (e) {}   // sin sessionStorage solo no recuerda la pestaña al recargar
+    if (typeof window.scrollTo === 'function') window.scrollTo(0, 0);
+  }
+  if (destino === 'hoy') {
+    if (typeof renderPanelHoyMio_ === 'function') renderPanelHoyMio_();
+    if (avisosSincronizables_()) { renderPanelCh_(); renderPanelLs_(); }
+  } else if (destino === 'sol') {
+    if (typeof renderPanelSol_ === 'function') renderPanelSol_();
+  }
+}
+function restaurarHorTabInicial_() {
+  actualizarHorTabs_();
+  // Si entró con un escaneo reciente del QR del checador, cae directo a Hoy para checar.
+  if (qrPendiente_() && hoyTabDisponible_()) { cambiarHorTab_('hoy', true); return; }
+  let guardada = '';
+  try { guardada = sessionStorage.getItem(HOR_TAB_KEY) || ''; } catch (e) {}   // sin sessionStorage arranca en Horario
+  if (guardada && horTabPermitida_(guardada)) cambiarHorTab_(guardada, true);
 }
 
 /* ── Avisos al celular (OneSignal) · 24-nov-2026 ─────────────────────────────
@@ -1918,6 +2119,7 @@ function qrGuardarEscaneo_(c) {
   catch (e) { _ch.qrError = 'Este navegador no deja guardar el escaneo: usa la cámara del teléfono.'; }
   _ch.qrRevisado = null; _ch.qrVigente = null;
   repintarCh_();
+  if (hoyTabDisponible_()) cambiarHorTab_('hoy');
 }
 function cargarJsQr_() {
   if (window.jsQR) return Promise.resolve();
@@ -2309,6 +2511,7 @@ async function chMarcar_(tipo) {
 /* Panel de gerencia: quien tiene turno HOY (gerentes incluidos), plan contra
    checadas. Solo lectura: aquí no se corrige nada. */
 function irAChecadasEquipo() {
+  if (hoyTabDisponible_()) cambiarHorTab_('hoy');
   renderPanelCh_(true);
   const cont = document.getElementById('panel-ch');
   if (cont) cont.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2422,13 +2625,18 @@ async function renderPanelQr_(forzar) {
   const vig = i && i.version
     ? `Vigente: <b>QR v${i.version}</b> · desde ${escH_(new Date(i.creado).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}`
     : 'Todavía no hay QR: genera uno, imprímelo y pégalo bajo el reloj checador.';
-  cont.innerHTML = `<div class="tar-panel"><div class="tar-head">🔳 QR del checador
-      <small>Va pegado bajo el reloj checador. Un QR impreso se puede fotografiar: cámbialo seguido.</small></div>
-    <div class="qr-acc"><div class="ls-nota">${vig}</div>
+  const abierto = !i || !i.version || _qr.armado || !!_qr.error;
+  const sub = i && i.version ? `QR v${i.version}` : 'Sin QR';
+  cont.innerHTML = `<div class="tar-panel"><details class="qr-det"${abierto ? ' open' : ''}>
+    <summary><span>🔳 QR del checador</span><span class="qr-det-sub">${escH_(sub)}</span></summary>
+    <div class="qr-acc">
+      <div class="ls-nota">Va pegado bajo el reloj checador. Un QR impreso se puede fotografiar: cámbialo seguido.</div>
+      <div class="ls-nota">${vig}</div>
       ${_qr.error ? `<div class="ls-err">${escH_(_qr.error)}</div>` : ''}
       <button class="ls-btn${_qr.armado ? ' armado' : ''}" onclick="qrGenerarTocar()">${_qr.armado
         ? 'Toca otra vez: el QR pegado dejará de servir'
-        : (i && i.version ? '🔄 Generar QR nuevo' : '🔳 Generar QR')}</button></div></div>`;
+        : (i && i.version ? '🔄 Generar QR nuevo' : '🔳 Generar QR')}</button>
+    </div></details></div>`;
   cont.style.display = 'block';   // '' no basta: el CSS lo oculta por id (regla r_ocultos)
 }
 function qrGenerarTocar() {
@@ -2713,7 +2921,9 @@ function pintarPanelSol_() {
   const cont = document.getElementById('panel-sol');
   if (!cont) return;
   if (!solicitudesPosible_() || _sol.sinSql) {
-    cont.style.display = 'none'; cont.innerHTML = ''; return;
+    cont.style.display = 'none'; cont.innerHTML = '';
+    actualizarHorTabs_();
+    return;
   }
   cont.style.display = 'block';
   const lista = _sol.lista || [];
@@ -2752,6 +2962,7 @@ function pintarPanelSol_() {
     }
     html += `</div>`;
     cont.innerHTML = html;
+    actualizarHorTabs_();
     return;
   }
 
@@ -2778,6 +2989,7 @@ function pintarPanelSol_() {
   }
   html += `</div>`;
   cont.innerHTML = html;
+  actualizarHorTabs_();
 }
 async function cargarSolicitudes_(forzar) {
   if (!solicitudesPosible_()) { pintarPanelSol_(); return; }
@@ -3058,6 +3270,7 @@ function mostrarHorarioEquipo(data) {
   };
   renderSemana();
   cargarLsMias_();
+  restaurarHorTabInicial_();
 }
 
 /* ── Datos Supabase ──
@@ -3789,6 +4002,7 @@ async function mostrarApp(quienDice) {
   document.getElementById('usuario-email').textContent =
     quienDice || (await _sb.auth.getUser()).data.user?.email || '';
   await init();
+  restaurarHorTabInicial_();
 }
 
 // ============================================================
@@ -5106,6 +5320,7 @@ function renderTareas() {
   if (fPara) fPara.addEventListener('change', () => { _encForm.para = fPara.value; });
   if (fTxt)  fTxt.addEventListener('input',  () => { _encForm.texto = fTxt.value; });
   if (fBtn)  fBtn.addEventListener('click', guardarEncargo_);
+  actualizarHorTabs_();
 }
 
 /* ── La palomita ──
@@ -5251,6 +5466,7 @@ function pintarBarraCambios_() {
 function toggleModoCambios(on) {
   if (on && !_puedeEditar) return;
   _modoCambios = !!on;
+  if (_modoCambios && _horTab !== 'horario') cambiarHorTab_('horario');
   if (!on) cerrarCambioDia();
   pintarBarraCambios_();
   document.body.classList.toggle('modo-cambios', _modoCambios);
@@ -5652,11 +5868,105 @@ function hoyAparte_() {
       </div>
     </div>`;
 }
+// Pastilla compacta del turno de hoy para el resumen plegado de cada persona del equipo.
+function resumenHoyChip_(p, dias, domingo, hoyISO, lsSem) {
+  let dHoy = -1;
+  for (let d = 0; d < 7; d++) {
+    const f = new Date(domingo); f.setDate(f.getDate() + d);
+    if (fechaLocal_(f) === hoyISO) { dHoy = d; break; }
+  }
+  if (dHoy < 0 || !dias[dHoy] || !dias[dHoy][p]) return '';
+  const inf = infoTurno(p, dias[dHoy][p], dHoy, _cierreActual, lsSem[dHoy]?.[p]);
+  if (!inf || !inf.label) return '';
+  const mHora = /(\d{1,2}:\d{2}\s*[–-]\s*\d{1,2}:\d{2})/.exec(inf.label);
+  const corto = mHora ? mHora[1] : inf.label;
+  return `<span class="mv-hoy-chip ${inf.cls || ''}" title="Hoy: ${escH_(inf.label)}">${escH_(corto)}</span>`;
+}
+
+// Tarjeta enfocada de HOY para la pestaña «🕘 Hoy» del equipo (asesores y apoyo).
+function renderPanelHoyMio_() {
+  const cont = document.getElementById('panel-hoy-mio');
+  if (!cont) return;
+  if (_puedeEditar) { cont.innerHTML = ''; cont.style.display = 'none'; return; }
+  const yo = quienSoy();
+  const ext = !yo ? externoDe_(miClaveTareas_()) : null;
+  if (!yo && !ext) { cont.innerHTML = ''; cont.style.display = 'none'; return; }
+
+  const hoyTxt = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
+  const h = hoyEnHorario_();
+  if (yo) {
+    if (!h || !h.dias[h.d] || !h.dias[h.d][yo]) {
+      cont.innerHTML = `<div class="mv-card mv-yo">
+        <div class="mv-head">HOY<small>${escH_(hoyTxt)}</small></div>
+        <div class="aviso-caja">La semana de hoy todavía no está publicada. Cuando gerencia la publique verás aquí tu turno y tus checadas.</div>
+      </div>`;
+      cont.style.display = 'block';
+      return;
+    }
+    const esp = _espActual;
+    let inf, com, ch;
+    try {
+      _espActual = _cache.excepciones?.[`semana_${semanaCorrida_(domingoDeSemanaDe(new Date()))}`]?.turno_especial ?? {};
+      const comidasHoy = calcularComidas(h.dias, h.cierre);
+      const lsHoy = calcularLeySilla(h.dias, comidasHoy, h.cierre);
+      inf = infoTurno(yo, h.dias[h.d][yo], h.d, h.cierre, lsHoy[h.d][yo]);
+      com = comidasHoy[h.d][yo] || '';
+      ch  = checadaPosible_() ? chBloque_(yo) : '';
+    } finally { _espActual = esp; }
+    const ls = leySillaPosible_() && (inf.ls1 || inf.ls2 || inf.ls3) ? lsBloqueQr_(inf) : '';
+    const extras = [];
+    if (com)     extras.push(`🍽 ${com}`);
+    if (inf.ls1) extras.push(`🪑 ${inf.ls1}`);
+    if (inf.ls2) extras.push(`🪑 ${inf.ls2}`);
+    if (inf.ls3) extras.push(`🪑 ${inf.ls3}`);
+    tareasDe_(yo, h.d).forEach(t =>
+      extras.push(`${t.icono} ${t.nombre}${tareaHecha_(t.id, t.dia) ? ' ✓' : ''}`));
+    encargosDe_(yo, h.d).forEach(e =>
+      extras.push(`📌 ${escH_(e.texto)}${e.hecha ? ' ✓' : ''}`));
+    const eq = EQUIPO[yo];
+    cont.innerHTML = `<div class="mv-card mv-yo">
+      <div class="mv-head">HOY · ${escH_(hoyTxt)}<small>${escH_(eq.nombre)} — ${escH_(eq.cargo)}</small></div>
+      <div class="mv-dia mv-hoy">
+        <div class="mv-fecha">${DIAS_CORTOS[h.d]}<b>${h.fecha.slice(-2)}</b></div>
+        <div>
+          <div class="mv-turno ${inf.cls || ''}">${inf.label || '—'}</div>
+          ${extras.length ? `<div class="mv-extra">${extras.map(x => `<span>${x}</span>`).join('')}</div>` : ''}
+          ${ch}
+          ${ls}
+        </div>
+      </div>
+    </div>`;
+    cont.style.display = 'block';
+    return;
+  }
+
+  // Apoyo externo
+  const dHoy = new Date().getDay();
+  const viene = ext.dias.indexOf(dHoy) >= 0;
+  const extras = tareasDe_(ext.key, dHoy).map(t =>
+    `${t.icono} ${t.nombre}${tareaHecha_(t.id, t.dia) ? ' ✓' : ''}`)
+    .concat(encargosDe_(ext.key, dHoy).map(e =>
+      `📌 ${escH_(e.texto)}${e.hecha ? ' ✓' : ''}`));
+  cont.innerHTML = `<div class="mv-card mv-yo">
+    <div class="mv-head">HOY · ${escH_(hoyTxt)}<small>${escH_(ext.nombre)} — Apoyo</small></div>
+    <div class="mv-dia mv-hoy">
+      <div class="mv-fecha">${DIAS_CORTOS[dHoy]}<b>${String(new Date().getDate()).padStart(2,'0')}</b></div>
+      <div>
+        <div class="mv-turno ${viene ? 'apertura' : ''}">${viene ? 'EN TIENDA' : 'DESCANSO'}</div>
+        ${extras.length ? `<div class="mv-extra">${extras.map(x => `<span>${x}</span>`).join('')}</div>` : ''}
+      </div>
+    </div>
+  </div>`;
+  cont.style.display = 'block';
+}
+
 // Repinta las tarjetas. Sin semana pintada (aún no se publica), solo la de hoy.
 function repintarMovil_() {
   if (_pintado) return renderMovil(_pintado.dias, _pintado.comidas, _pintado.domingo, _pintado.leySilla);
   const cont = document.getElementById('vista-movil');
   if (cont && !_puedeEditar) cont.innerHTML = hoyAparte_();
+  renderPanelHoyMio_();
+  actualizarHorTabs_();
 }
 
 function renderMovil(dias, comidas, domingo, leySilla) {
@@ -5684,17 +5994,24 @@ function renderMovil(dias, comidas, domingo, leySilla) {
   const ext = !yo ? externoDe_(miClaveTareas_()) : null;
   if (ext) html += mvCardExterno_(ext, domingo, hoyISO);
 
-  /* Sin `yo` —el gerente que entró por correo— no hay a quién destacar, así que
-     el equipo entero va desplegado en vez de plegado: si no, abriría a una
-     pantalla vacía. */
+  /* El equipo va plegado por defecto con su turno de hoy en el renglón cerrado:
+     de un vistazo se ve quién abre, cierra o descansa hoy, y al tocar una
+     persona se despliega su semana completa sin llenar la pantalla de 45 filas. */
   const resto = veElEquipo_() ? PERSONAS.filter(p => p !== yo && !EQUIPO[p].vacante) : [];
   if (resto.length) {
-    html += `<div class="mv-sec">${yo ? 'El equipo' : 'Horario de la semana'}</div>`;
+    html += `<div class="mv-sec">${yo ? 'El equipo' : 'Equipo · toca para ver su semana'}</div>`;
     resto.forEach(p => {
       const eq = EQUIPO[p];
       const bh = badgeHorasAsesor_(p, dias, comidas, domingo);
-      html += `<details class="mv-det"${yo ? '' : ' open'}>
-        <summary>${eq.nombre} <small>· ${eq.cargo}${bh ? ' · ' + bh : ''}</small></summary>
+      const chipHoy = resumenHoyChip_(p, dias, domingo, hoyISO, lsSem);
+      html += `<details class="mv-det">
+        <summary>
+          <span class="mv-det-info">
+            <span class="mv-det-nom">${eq.nombre}</span>
+            <small>${eq.cargo}${bh ? ' · ' + bh : ''}</small>
+          </span>
+          ${chipHoy}
+        </summary>
         ${mvDias(p, dias, comidas, domingo, hoyISO, lsSem)}
       </details>`;
     });
@@ -5728,7 +6045,7 @@ function renderMovil(dias, comidas, domingo, leySilla) {
 
   cont.innerHTML = html;
 
-  // Gerencia con PIN: su propio bloque, fuera de la vista de celular.
+  // Gerencia con PIN: su propio bloque, en la pestaña «Hoy».
   const cp = document.getElementById('cal-propio');
   if (cp) {
     const g = !yo ? yoCalendario_() : null;
@@ -5736,12 +6053,15 @@ function renderMovil(dias, comidas, domingo, leySilla) {
     // Sus checadas de hoy, del horario publicado (no de la semana que esté viendo).
     const c = g && checadaPosible_() ? chBloque_(g) : '';
     /* 12-dic-2026, Ángel: «solo veo las mías, necesito las de todo el equipo».
-       El panel del equipo vive más abajo (después de tu semana): se llega de un toque. */
+       El panel del equipo vive justo debajo en la pestaña Hoy: se llega de un toque. */
     const ir = avisosSincronizables_()
       ? `<button class="ls-btn ch-ir-equipo" onclick="irAChecadasEquipo()">👥 Ver checadas del equipo</button>` : '';
-    cp.innerHTML = (c || ir ? `<div class="mv-card cal-propio">${c}${ir}</div>` : '')
+    cp.innerHTML = (c || ir ? `<div class="mv-card cal-propio"><div class="cal-propio-in">${c}${ir}</div></div>` : '')
                  + (b ? `<div class="mv-card cal-propio">${b}</div>` : '');
   }
+
+  renderPanelHoyMio_();
+  actualizarHorTabs_();
 }
 
 function verTablaCompleta(si) {
@@ -6304,7 +6624,13 @@ function toggleAcciones() {
   const btn  = document.getElementById('btn-acciones');
   const abierto = caja.classList.toggle('abierto');
   btn.setAttribute('aria-expanded', abierto ? 'true' : 'false');
-  btn.textContent = abierto ? '✕ Cerrar acciones' : '⚙ Acciones';
+  btn.textContent = abierto ? '✕ Cerrar' : '⚙ Acciones';
+}
+function cerrarAcciones_() {
+  const caja = document.getElementById('acciones-ger');
+  const btn  = document.getElementById('btn-acciones');
+  if (caja) caja.classList.remove('abierto');
+  if (btn) { btn.setAttribute('aria-expanded', 'false'); btn.textContent = '⚙ Acciones'; }
 }
 
 function pedirLogin() {

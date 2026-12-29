@@ -3733,6 +3733,18 @@ manual pasa de 46 h; tabla y tarjetas muestran el total semanal (`badgeHorasAses
 Comidas, Ley Silla, avisos, calendario, Excel y `TURNOS_QUE_ABREN` consumen `infoTurno`
 y el historial guarda `comp_apertura`/`comp_cierre` bajo su rol original. Lo cubre
 `pruebas/horario_limite_46h.js`.
+**Rediseño en 4 pestañas y orden visual** *(29-dic-2026, v382)*. Para quitar el
+amontonamiento de los 8 bloques apilados, `horarios.html` separa la vista en
+4 pestañas fijas bajo el encabezado (`#hor-tabs`: **📅 Horario**, **🕘 Hoy**,
+**🧽 Tareas** y **📥 Solicitudes** con globito de pendientes), ocultas en
+tiendas sin paneles extra (`planeador-odemas`). En **Horario**, la tabla de
+escritorio queda arriba de inmediato y en celular el equipo sale plegado con su
+turno de hoy en una pastilla (`.mv-hoy-chip`); en **Hoy** viven las checadas
+propias (`#cal-propio` / `#panel-hoy-mio`), checadas del equipo, Ley Silla de
+hoy y el QR del checador plegable si ya hay uno vigente. Un escaneo de QR
+vigente abre directo en **Hoy** y `✏️ Cambiar días` regresa a **Horario**. Todos
+los paneles conservan su `id` y `style.display` para mantener compatibilidad con
+las pruebas y `r_ocultos`, usando solo variables de `estilo.css`.
 ⚠️ Pendiente al volver a la PC: sincronizar el cambio en `horario-semanal/horario_semanal.html`
 (`planeador-odemas`) antes de correr `deploy.ps1`.
 
