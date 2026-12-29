@@ -48,11 +48,11 @@ const FILA_ASESOR = [{
 const RESUMEN_OK = {
   ok: true,
   dias: 30,
-  total_visitas: 5,
+  total_visitas: 4,
   activos_que_entraron: 2,
   total_activos: 3,
   por_persona: [
-    { empno: '900003', nombre: 'CARO ASESORA', puesto: 'Asesor de Tienda', visitas: 4, dias_distintos: 3, ultima_vez: '2026-12-29T16:10:00Z' },
+    { empno: '900003', nombre: 'CARO ASESORA', puesto: 'Asesor de Tienda', visitas: 3, dias_distintos: 3, ultima_vez: '2026-12-29T16:10:00Z' },
     { empno: '900002', nombre: 'BENI SUBGER',  puesto: 'Subgerente de Tienda', visitas: 1, dias_distintos: 1, ultima_vez: '2026-12-28T18:00:00Z' },
     { empno: '900004', nombre: 'DANI ASESOR',  puesto: 'Asesor de Tienda', visitas: 0, dias_distintos: 0, ultima_vez: null }
   ],
@@ -174,10 +174,10 @@ function abrirAdmin(opts){
        JSON.stringify(ll));
     ok('la tarjeta es visible para el gerente', ent.el('comisVisitasCard').style.display === '');
     const resTxt = ent.htmlDe('comisVisitasResumen');
-    ok('pinta resumen (5 visitas, 2 de 3 activos)', /5<\/b> visitas/.test(resTxt) && /2 de 3/.test(resTxt), resTxt);
+    ok('pinta resumen diario (4 días revisados, 2 de 3 activos)', /4<\/b> días revisados/.test(resTxt) && /2 de 3/.test(resTxt) && /máx\. 1 al día/.test(resTxt), resTxt);
     const listTxt = ent.htmlDe('comisVisitasLista');
-    ok('pinta a quien sí entró (4 visitas · 3 días)', /CARO ASESORA/.test(listTxt) && /4 visitas/.test(listTxt) && /3 días/.test(listTxt), listTxt);
-    ok('marca con clase cero a quien no ha entrado (DANI ASESOR)', /DANI ASESOR/.test(listTxt) && /vis-pill cero/.test(listTxt) && /Sin entrar/.test(listTxt), listTxt);
+    ok('pinta a quien sí entró (3 días · Última)', /CARO ASESORA/.test(listTxt) && /3 días/.test(listTxt) && /Última:/.test(listTxt), listTxt);
+    ok('marca con clase cero a quien no ha entrado (DANI ASESOR · 0 días)', /DANI ASESOR/.test(listTxt) && /vis-pill cero/.test(listTxt) && /0 días/.test(listTxt) && /Sin entrar/.test(listTxt), listTxt);
     ok('muestra desplegable de últimas entradas', ent.el('comisVisitasRecWrap').style.display === '' && /BENI SUBGER/.test(ent.htmlDe('comisVisitasRecientes')));
 
     // Cambiar a 7 días
