@@ -216,14 +216,35 @@ body { font-family:'Montserrat',sans-serif; background:var(--fondo); color:var(-
 .vis-dias{ display:flex; gap:5px; }
 .vis-d{ border:1px solid var(--borde); background:var(--superficie); color:var(--tinta-2); border-radius:8px; padding:4px 9px; font-family:inherit; font-size:11.5px; font-weight:700; cursor:pointer; }
 .vis-d.on{ background:var(--rojo); border-color:var(--rojo); color:var(--superficie); }
-.vis-row{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 0; border-bottom:1px solid var(--linea); flex-wrap:wrap; }
+.vis-ley{ display:flex; flex-wrap:wrap; gap:8px; font-size:10.5px; color:var(--tinta-2); margin:6px 0 8px; }
+.vis-ley span{ display:inline-flex; align-items:center; gap:4px; }
+.vis-dot{ display:inline-grid; place-items:center; width:16px; height:16px; border-radius:5px; font-size:10px; font-weight:800; }
+.vis-dot.ok{ background:var(--ok-bg); color:var(--ok); }
+.vis-dot.falto{ background:var(--alerta-bg); color:var(--alerta); }
+.vis-dot.pend{ background:var(--atencion-bg); color:var(--atencion); }
+.vis-dot.desc{ background:var(--fondo); color:var(--tinta-3); border:1px solid var(--linea); }
+.vis-row{ padding:10px 0; border-bottom:1px solid var(--linea); }
 .vis-row:last-child{ border-bottom:none; }
+.vis-top{ display:flex; align-items:flex-start; justify-content:space-between; gap:8px; flex-wrap:wrap; }
 .vis-nom b{ display:block; font-size:13px; color:var(--tinta); }
 .vis-nom span{ font-size:11px; color:var(--tinta-3); }
 .vis-stat{ text-align:right; font-variant-numeric:tabular-nums; }
 .vis-pill{ display:inline-block; font-size:11px; font-weight:800; padding:2px 8px; border-radius:var(--r-pill); background:var(--ok-bg); color:var(--ok); }
 .vis-pill.cero{ background:var(--alerta-bg); color:var(--alerta); }
-.vis-meta{ font-size:11px; color:var(--tinta-2); margin-top:2px; }
+.vis-pill.pend{ background:var(--atencion-bg); color:var(--atencion); }
+.vis-pill.neu{ background:var(--fondo); color:var(--tinta-2); }
+.vis-grid{ display:flex; flex-wrap:wrap; gap:4px; margin-top:7px; }
+.vis-dia{ min-width:42px; padding:4px 3px; border-radius:7px; text-align:center; line-height:1.15; font-variant-numeric:tabular-nums; }
+.vis-dia .vd-f{ display:block; font-size:9.5px; font-weight:600; opacity:.85; }
+.vis-dia .vd-m{ display:block; font-size:12px; font-weight:800; margin-top:1px; }
+.vis-dia.ok{ background:var(--ok-bg); color:var(--ok); }
+.vis-dia.falto{ background:var(--alerta-bg); color:var(--alerta); }
+.vis-dia.pend{ background:var(--atencion-bg); color:var(--atencion); }
+.vis-dia.desc{ background:var(--fondo); color:var(--tinta-3); border:1px solid var(--linea); }
+.vis-dia.sin{ background:var(--fondo); color:var(--tinta-3); opacity:.75; }
+.vis-meta{ font-size:11px; color:var(--tinta-2); margin-top:6px; }
+.vis-meta.alerta{ color:var(--alerta); font-weight:700; }
+.vis-meta.pend{ color:var(--atencion); font-weight:600; }
 .vis-rec{ display:flex; justify-content:space-between; gap:8px; font-size:11.5px; padding:5px 0; border-bottom:1px solid var(--linea); color:var(--tinta-2); }
 .vis-rec:last-child{ border-bottom:none; }
 .f1{ flex:1; } .centro{ text-align:center; } .suave{ color:var(--tinta-3); } .clic{ cursor:pointer; }
@@ -538,12 +559,18 @@ body { font-family:'Montserrat',sans-serif; background:var(--fondo); color:var(-
       <div class="vis-head">
         <h2>👀 Quién consulta comisiones</h2>
         <div class="vis-dias" id="comisVisitasDias">
-          <button type="button" class="vis-d" data-dias="7" onclick="cargarVisitasComisiones(7)">7 d</button>
+          <button type="button" class="vis-d on" data-dias="7" onclick="cargarVisitasComisiones(7)">7 d</button>
           <button type="button" class="vis-d" data-dias="15" onclick="cargarVisitasComisiones(15)">15 d</button>
-          <button type="button" class="vis-d on" data-dias="30" onclick="cargarVisitasComisiones(30)">30 d</button>
+          <button type="button" class="vis-d" data-dias="30" onclick="cargarVisitasComisiones(30)">30 d</button>
         </div>
       </div>
       <p class="note" id="comisVisitasResumen">Cargando…</p>
+      <div class="vis-ley" id="comisVisitasLey" style="display:none">
+        <span><i class="vis-dot ok">✓</i>Entró</span>
+        <span><i class="vis-dot falto">✗</i>Faltó (trabajó)</span>
+        <span><i class="vis-dot pend">⏳</i>Hoy pendiente</span>
+        <span><i class="vis-dot desc">D</i>Descanso</span>
+      </div>
       <div id="comisVisitasLista"></div>
       <details class="mt8" id="comisVisitasRecWrap" style="display:none">
         <summary class="pie-chico clic">🕒 Ver últimos días revisados</summary>
@@ -4673,7 +4700,20 @@ async function cargarComisionesCloud(){
 /* ── Estadística de quién consulta comisiones (29-dic-2026) ──────────────
    Solo GERENTE (sin subgerente). Quien decide es `es_gerente_` en el servidor:
    si responde `{ok:false, error:'solo_gerente'}` la tarjeta se queda oculta. */
-let _visitasDias = 30;
+let _visitasDias = 7;
+const VIS_DIAS_SEM_ = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const VIS_MESES_ = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+function fmtDiaCorto_(ymd){
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(ymd || ''));
+  if(!m) return String(ymd || '—');
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return VIS_DIAS_SEM_[d.getDay()] + ' ' + Number(m[3]);
+}
+function fmtDiaMes_(ymd){
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(ymd || ''));
+  if(!m) return String(ymd || '—');
+  return Number(m[3]) + ' ' + VIS_MESES_[Number(m[2]) - 1];
+}
 function _esGerenteLocal_(){
   try{
     const e = JSON.parse(localStorage.getItem('hes1217_empleado') || 'null');
@@ -4736,26 +4776,114 @@ async function cargarVisitasComisiones(dias){
       return;
     }
     card.style.display = '';
+    const leyEl = document.getElementById('comisVisitasLey');
     const totVis = Number(d.total_visitas) || 0;
     const entraron = Number(d.activos_que_entraron) || 0;
     const totAct = Number(d.total_activos) || 0;
     const dVent = Number(d.dias) || _visitasDias;
-    resEl.innerHTML = `Últimos <b>${dVent} días</b>: entraron <b>${entraron} de ${totAct}</b> integrantes activos · <b>${totVis}</b> ${totVis===1?'día revisado':'días revisados'} en total (máx. 1 al día por persona).`;
+    const totFaltas = Number(d.total_faltas) || 0;
+    const totPend = Number(d.total_pendientes_hoy) || 0;
+    const totEval = Number(d.total_laborales_evaluados) || 0;
+    const totCump = Number(d.total_laborales_cumplidos) || 0;
+    const desdeTxt = d.desde ? ` (desde ${escHtml(fmtDiaMes_(d.desde))})` : '';
+    const tieneCalendario = Array.isArray(d.por_persona) && d.por_persona.some(p => Array.isArray(p.dias_detalle));
+
+    if(leyEl) leyEl.style.display = tieneCalendario ? '' : 'none';
+    if(tieneCalendario){
+      const partes = [];
+      if(totEval > 0) partes.push(`<b>${totCump} de ${totEval}</b> días laborales revisados`);
+      if(totFaltas > 0) partes.push(`<b class="t-rojo">${totFaltas} ${totFaltas===1?'falta':'faltas'}</b>`);
+      else if(totEval > 0) partes.push(`<b class="t-ok">0 faltas</b>`);
+      if(totPend > 0) partes.push(`<b>${totPend}</b> pendiente${totPend===1?'':'s'} hoy`);
+      if(!partes.length) partes.push(`<b>${totVis}</b> ${totVis===1?'día revisado':'días revisados'}`);
+      resEl.innerHTML = `Últimos <b>${dVent} días</b>${desdeTxt}: ${partes.join(' · ')}.`;
+    }else{
+      resEl.innerHTML = `Últimos <b>${dVent} días</b>: entraron <b>${entraron} de ${totAct}</b> integrantes activos · <b>${totVis}</b> ${totVis===1?'día revisado':'días revisados'} en total (máx. 1 al día por persona).`;
+    }
 
     const personas = Array.isArray(d.por_persona) ? d.por_persona : [];
     if(!personas.length){
       listEl.innerHTML = '<p class="vacio-chico">Sin integrantes activos para mostrar.</p>';
     }else{
       listEl.innerHTML = personas.map(p => {
+        const det = Array.isArray(p.dias_detalle) ? p.dias_detalle : null;
         const dRev = Number(p.dias_distintos != null ? p.dias_distintos : p.visitas) || 0;
-        const pillCls = dRev > 0 ? 'vis-pill' : 'vis-pill cero';
-        const pillTxt = dRev + (dRev === 1 ? ' día' : ' días');
-        const meta = dRev > 0
-          ? `Última: ${escHtml(fmtFechaVisita_(p.ultima_vez))}`
-          : 'Sin entrar en este periodo';
+        const faltas = Number(p.faltas) || 0;
+        const pendHoy = !!p.pendiente_hoy;
+        const evalLab = Number(p.laborales_evaluados) || 0;
+        const cumpLab = Number(p.laborales_cumplidos) || 0;
+        const conHor = !!p.tiene_horario;
+
+        let pillCls = 'vis-pill', pillTxt = dRev + (dRev === 1 ? ' día' : ' días');
+        if(det){
+          if(faltas > 0){
+            pillCls = 'vis-pill cero';
+            pillTxt = (evalLab > 0 ? `${cumpLab}/${evalLab} · ` : '') + faltas + (faltas === 1 ? ' falta' : ' faltas');
+          }else if(pendHoy){
+            pillCls = 'vis-pill pend';
+            pillTxt = evalLab > 0 ? `${cumpLab}/${evalLab} · hoy ⏳` : 'Hoy pendiente';
+          }else if(conHor && evalLab > 0){
+            pillCls = 'vis-pill';
+            pillTxt = `${cumpLab}/${evalLab} al corriente`;
+          }else if(dRev > 0){
+            pillCls = 'vis-pill';
+            pillTxt = dRev + (dRev === 1 ? ' día' : ' días');
+          }else if(conHor){
+            pillCls = 'vis-pill neu';
+            pillTxt = 'Descanso';
+          }else{
+            pillCls = 'vis-pill neu';
+            pillTxt = 'Sin horario';
+          }
+        }else if(dRev === 0){
+          pillCls = 'vis-pill cero';
+        }
+
+        let gridHtml = '';
+        let footCls = 'vis-meta';
+        let footTxt = dRev > 0 ? `Última revisión: ${escHtml(fmtFechaVisita_(p.ultima_vez))}` : 'Sin entrar en este periodo';
+        if(det && det.length){
+          const faltados = [];
+          gridHtml = '<div class="vis-grid">' + det.map(x => {
+            const et = fmtDiaCorto_(x.dia);
+            let cls = 'sin', ico = '—', tip = et + ': sin horario en planeador';
+            if(x.estado === 'entro'){
+              cls = 'ok'; ico = '✓';
+              tip = et + ': entró' + (x.visto_en ? ' (' + fmtFechaVisita_(x.visto_en) + ')' : '');
+            }else if(x.estado === 'falto'){
+              cls = 'falto'; ico = '✗';
+              tip = et + ': trabajó' + (x.turno ? ' (' + x.turno + ')' : '') + ' y NO entró';
+              faltados.push(et);
+            }else if(x.estado === 'pendiente'){
+              cls = 'pend'; ico = '⏳';
+              tip = et + ': trabaja hoy' + (x.turno ? ' (' + x.turno + ')' : '') + ' y aún no entra';
+            }else if(x.estado === 'descanso'){
+              cls = 'desc'; ico = 'D';
+              tip = et + ': ' + (x.turno || 'descanso');
+            }
+            return `<span class="vis-dia ${cls}" title="${escHtml(tip)}"><span class="vd-f">${escHtml(et)}</span><span class="vd-m">${ico}</span></span>`;
+          }).join('') + '</div>';
+
+          if(faltados.length){
+            footCls = 'vis-meta alerta';
+            footTxt = 'Faltó revisar: ' + escHtml(faltados.join(', '));
+          }else if(pendHoy){
+            footCls = 'vis-meta pend';
+            footTxt = 'Trabaja hoy y aún no revisa' + (p.ultima_vez ? ' · última: ' + escHtml(fmtFechaVisita_(p.ultima_vez)) : '');
+          }else if(conHor && evalLab > 0){
+            footTxt = 'Al corriente en sus días laborales' + (p.ultima_vez ? ' · última: ' + escHtml(fmtFechaVisita_(p.ultima_vez)) : '');
+          }else if(!conHor && dRev === 0){
+            footTxt = 'Sin turno en planeador · sin entradas en este periodo';
+          }
+        }
+
         return `<div class="vis-row">`
+          + `<div class="vis-top">`
           + `<div class="vis-nom"><b>${escHtml(p.nombre || p.empno || '—')}</b><span>${escHtml(p.puesto || '')}</span></div>`
-          + `<div class="vis-stat"><span class="${pillCls}">${pillTxt}</span><div class="vis-meta">${meta}</div></div>`
+          + `<div class="vis-stat"><span class="${pillCls}">${pillTxt}</span></div>`
+          + `</div>`
+          + gridHtml
+          + `<div class="${footCls}">${footTxt}</div>`
           + `</div>`;
       }).join('');
     }

@@ -47,18 +47,52 @@ const FILA_ASESOR = [{
 
 const RESUMEN_OK = {
   ok: true,
-  dias: 30,
-  total_visitas: 4,
+  dias: 7,
+  desde: '2026-12-27',
+  hasta: '2026-12-29',
+  inicio_registro: '2026-12-27',
+  total_visitas: 3,
+  total_faltas: 1,
+  total_pendientes_hoy: 1,
+  total_laborales_evaluados: 4,
+  total_laborales_cumplidos: 3,
   activos_que_entraron: 2,
   total_activos: 3,
   por_persona: [
-    { empno: '900003', nombre: 'CARO ASESORA', puesto: 'Asesor de Tienda', visitas: 3, dias_distintos: 3, ultima_vez: '2026-12-29T16:10:00Z' },
-    { empno: '900002', nombre: 'BENI SUBGER',  puesto: 'Subgerente de Tienda', visitas: 1, dias_distintos: 1, ultima_vez: '2026-12-28T18:00:00Z' },
-    { empno: '900004', nombre: 'DANI ASESOR',  puesto: 'Asesor de Tienda', visitas: 0, dias_distintos: 0, ultima_vez: null }
+    {
+      empno: '900004', nombre: 'DANI ASESOR', puesto: 'Asesor de Tienda',
+      visitas: 1, dias_distintos: 1, faltas: 1, laborales_cumplidos: 1, laborales_evaluados: 2,
+      pendiente_hoy: true, tiene_horario: true, ultima_vez: '2026-12-27T16:10:00Z',
+      dias_detalle: [
+        { dia: '2026-12-27', estado: 'entro',     turno: 'apertura', visto_en: '2026-12-27T16:10:00Z' },
+        { dia: '2026-12-28', estado: 'falto',     turno: 'cierre',   visto_en: null },
+        { dia: '2026-12-29', estado: 'pendiente', turno: 'cierre',   visto_en: null }
+      ]
+    },
+    {
+      empno: '900003', nombre: 'CARO ASESORA', puesto: 'Asesor de Tienda',
+      visitas: 2, dias_distintos: 2, faltas: 0, laborales_cumplidos: 2, laborales_evaluados: 2,
+      pendiente_hoy: false, tiene_horario: true, ultima_vez: '2026-12-29T16:10:00Z',
+      dias_detalle: [
+        { dia: '2026-12-27', estado: 'entro',    turno: 'cierre',   visto_en: '2026-12-27T15:00:00Z' },
+        { dia: '2026-12-28', estado: 'descanso', turno: 'descanso', visto_en: null },
+        { dia: '2026-12-29', estado: 'entro',    turno: 'apertura', visto_en: '2026-12-29T16:10:00Z' }
+      ]
+    },
+    {
+      empno: '900005', nombre: 'LUIS ASESOR', puesto: 'Asesor de Tienda',
+      visitas: 0, dias_distintos: 0, faltas: 0, laborales_cumplidos: 0, laborales_evaluados: 0,
+      pendiente_hoy: false, tiene_horario: false, ultima_vez: null,
+      dias_detalle: [
+        { dia: '2026-12-27', estado: 'sin_horario', turno: null, visto_en: null },
+        { dia: '2026-12-28', estado: 'sin_horario', turno: null, visto_en: null },
+        { dia: '2026-12-29', estado: 'sin_horario', turno: null, visto_en: null }
+      ]
+    }
   ],
   recientes: [
     { empno: '900003', nombre: 'CARO ASESORA', puesto: 'Asesor de Tienda', visto_en: '2026-12-29T16:10:00Z', via: 'pin' },
-    { empno: '900002', nombre: 'BENI SUBGER',  puesto: 'Subgerente de Tienda', visto_en: '2026-12-28T18:00:00Z', via: 'pin' }
+    { empno: '900004', nombre: 'DANI ASESOR',  puesto: 'Asesor de Tienda', visto_en: '2026-12-27T16:10:00Z', via: 'pin' }
   ]
 };
 
@@ -104,7 +138,7 @@ function abrirAdmin(opts){
         if(fn === 'comisiones_visitas_resumen'){
           if(opts.modo === 'pgrst202') return { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.comisiones_visitas_resumen' } };
           if(opts.modo === 'subgerente') return { data: { ok: false, error: 'solo_gerente' }, error: null };
-          return { data: Object.assign({}, RESUMEN_OK, { dias: args.p_dias || 30 }), error: null };
+          return { data: Object.assign({}, RESUMEN_OK, { dias: args.p_dias || 7 }), error: null };
         }
         return { data: [], error: null };
       }
@@ -130,7 +164,6 @@ function abrirAdmin(opts){
     ok('primero pide comisiones_lista', /comisiones_lista$/.test((llamadas[0] || {}).url || ''), JSON.stringify(llamadas));
     const vis = llamadas.filter(x => /comisiones_visita_registrar$/.test(x.url));
     ok('registra 1 visita con p_store y p_token', vis.length === 1 && vis[0].body.p_store === '1217' && vis[0].body.p_token === TOKEN, JSON.stringify(vis));
-    // Volver a invocar en la misma apertura no duplica la petición
     ent.correr('registrarVisitaComisiones_()');
     const vis2 = llamadas.filter(x => /comisiones_visita_registrar$/.test(x.url));
     ok('no duplica el registro en la misma apertura', vis2.length === 1, 'total=' + vis2.length);
@@ -162,28 +195,37 @@ function abrirAdmin(opts){
     ok('y no aparece aviso de error', !ent.els.avisoNube || !ent.els.avisoNube.textContent);
   }
 
-  /* ── 5 · Admin (gerente) ve tarjeta, 0 visitas, recientes y filtros ── */
+  /* ── 5 · Admin (gerente) ve calendario día por día, faltas y descansos */
   {
     const { ent, llamadas } = abrirAdmin({ quien: GERENTE, modo: 'gerente' });
     ok('admin.html arranca', !ent.err, ent.err);
     await ent.correr('cargarComisionesCloud()');
     await esperar();
     const ll = llamadas.find(x => x.fn === 'comisiones_visitas_resumen');
-    ok('Admin llama comisiones_visitas_resumen con llave y 30 días',
-       ll && ll.args.p_store === '1217' && ll.args.p_token === TOKEN && ll.args.p_dias === 30,
+    ok('Admin llama comisiones_visitas_resumen con llave y 7 días por defecto',
+       ll && ll.args.p_store === '1217' && ll.args.p_token === TOKEN && ll.args.p_dias === 7,
        JSON.stringify(ll));
     ok('la tarjeta es visible para el gerente', ent.el('comisVisitasCard').style.display === '');
     const resTxt = ent.htmlDe('comisVisitasResumen');
-    ok('pinta resumen diario (4 días revisados, 2 de 3 activos)', /4<\/b> días revisados/.test(resTxt) && /2 de 3/.test(resTxt) && /máx\. 1 al día/.test(resTxt), resTxt);
+    ok('pinta resumen laboral (3 de 4, 1 falta, 1 pendiente hoy, desde 27 dic)',
+       /3 de 4<\/b> días laborales/.test(resTxt) && /1 falta/.test(resTxt) && /1<\/b> pendiente hoy/.test(resTxt) && /27 dic/.test(resTxt),
+       resTxt);
     const listTxt = ent.htmlDe('comisVisitasLista');
-    ok('pinta a quien sí entró (3 días · Última)', /CARO ASESORA/.test(listTxt) && /3 días/.test(listTxt) && /Última:/.test(listTxt), listTxt);
-    ok('marca con clase cero a quien no ha entrado (DANI ASESOR · 0 días)', /DANI ASESOR/.test(listTxt) && /vis-pill cero/.test(listTxt) && /0 días/.test(listTxt) && /Sin entrar/.test(listTxt), listTxt);
-    ok('muestra desplegable de últimas entradas', ent.el('comisVisitasRecWrap').style.display === '' && /BENI SUBGER/.test(ent.htmlDe('comisVisitasRecientes')));
+    ok('marca falta roja en el día trabajado sin revisión (Lun 28) y hoy pendiente (Mar 29)',
+       /DANI ASESOR/.test(listTxt) && /vis-dia falto/.test(listTxt) && /Faltó revisar: Lun 28/.test(listTxt) && /vis-dia pend/.test(listTxt),
+       listTxt);
+    ok('marca descanso en gris (D) sin contar falta (CARO ASESORA al corriente)',
+       /CARO ASESORA/.test(listTxt) && /2\/2 al corriente/.test(listTxt) && /vis-dia desc/.test(listTxt),
+       listTxt);
+    ok('marca sin horario sin inventar falta (LUIS ASESOR)',
+       /LUIS ASESOR/.test(listTxt) && /Sin horario/.test(listTxt) && /vis-dia sin/.test(listTxt),
+       listTxt);
+    ok('muestra desplegable de últimos días revisados', ent.el('comisVisitasRecWrap').style.display === '' && /DANI ASESOR/.test(ent.htmlDe('comisVisitasRecientes')));
 
-    // Cambiar a 7 días
-    await ent.correr('cargarVisitasComisiones(7)');
-    const ll7 = llamadas.filter(x => x.fn === 'comisiones_visitas_resumen').pop();
-    ok('al tocar 7 d vuelve a pedir con p_dias=7', ll7 && ll7.args.p_dias === 7 && /7 días/.test(ent.htmlDe('comisVisitasResumen')));
+    // Cambiar a 30 días
+    await ent.correr('cargarVisitasComisiones(30)');
+    const ll30 = llamadas.filter(x => x.fn === 'comisiones_visitas_resumen').pop();
+    ok('al tocar 30 d vuelve a pedir con p_dias=30', ll30 && ll30.args.p_dias === 30 && /30 días/.test(ent.htmlDe('comisVisitasResumen')));
   }
 
   /* ── 6 · Admin (subgerente): tarjeta oculta por respuesta del servidor */
