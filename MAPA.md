@@ -3449,6 +3449,19 @@ Ojo al comparar con el POS: ahí el ticket se cobró semanas antes, así que est
 piezas caen en meses distintos en un reporte y en el otro. Es esperado, no un
 descuadre.
 
+**Sin perder el primer toque al dar «Entregar» *(28-dic-2026, v378)*.** Al
+abrir el tablero o volver tras 5 min, `refrescarNube()` lanza en paralelo
+`cargarTodoSupabase`, `cargarPreventaNube` y `cargarConcursoNube`, y cada una
+reemplazaba `#app.innerHTML`. Si el asesor tocaba «✅ Entregar» justo en medio
+de uno de esos repintados, el botón desaparecía antes del `click` y había que
+picar dos veces. Ahora: (1) `_pintarApp` y `renderCabeceraSeccion` no tocan el
+DOM si el HTML no cambió; (2) `cargarPreventaNube` y `cargarConcursoNube` no
+repintan secciones que no los muestran (como Apartados); (3) `renderDesdeNube`
+pospone el repintado mientras haya un toque en curso (y 350 ms tras soltar el
+dedo para dejar correr el `click`); (4) `asignarSerie` y `entregarApartado`
+regresan a `tablero.html#apartados` en vez de `#preventa`. Lo cubre el bloque
+17 de `pruebas/casos_tablero.js`.
+
 ### Las tres cosas que, si se deshacen, no dan error
 
 1. **El candado `__sb` en `aplicarTodo`.** El Apps Script también devuelve
