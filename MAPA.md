@@ -6442,14 +6442,14 @@ Muestra en cada tarjeta de `comisiones.html` cada comisión junto a su propia m�
 - **Orden en tarjeta (`comisiones.html`, v377):** `💵 Comisión por venta` debajo de la venta y meta → `🛡️ Extracobertura` con `💵 Comisión por seguros (7%)` dentro del mismo bloque → `💰 Total estimado` (suma de ambas) → Medallero. `calcularComision_(e, ventaTienda)` y `cardEmpleado(e, ventaTiendaOrIdx, arr)` mantienen compatibilidad con `.map(cardEmpleado)` en `pruebas/pantalla_390.js` y usan solo variables de `estilo.css`.
 - **Prueba:** `pruebas/comisiones_solo_mia.js` (bloque 10).
 
-## Estadística de visitas a Comisiones — solo gerente *(29-dic-2026, v379)*
+## Estadística de visitas a Comisiones — solo gerente *(29-dic-2026, v379 · conteo diario v380)*
 
 Registra quién abre `comisiones.html` y muestra el resumen en **Admin → 💰 Comisiones** únicamente al **gerente** (sin subgerente ni asesores):
 
 - **Por qué NO vive dentro de `comisiones_lista`:** `admin.html` también llama `comisiones_lista` al abrir su pestaña, y además es `STABLE`. El registro corre aparte desde `comisiones.html` después de consultar las comisiones.
 - **Base (`SQL Celular/comisiones_visitas.sql`, deshacer en `deshacer_comisiones_visitas.sql`):**
   - Tabla privada `public.comisiones_visitas` (`store_id`, `empno`, `via`, `visto_en`) con RLS activada y sin permisos directos desde la API.
-  - `comisiones_visita_registrar(p_store, p_token)`: identifica a la persona en el servidor (`sesion_empno_` o `auth.uid()` / cuenta dueña) con anti-rebote de 5 minutos.
+  - `comisiones_visita_registrar(p_store, p_token)`: identifica a la persona en el servidor (`sesion_empno_` o `auth.uid()` / cuenta dueña) y registra **máximo 1 visita al día** en hora de Puebla (`dia date` + índice único `comisiones_visitas_una_por_dia_uidx`, `SQL Celular/comisiones_visitas_diarias.sql`).
   - `comisiones_visitas_resumen(p_store, p_token, p_dias)`: protegida con `es_gerente_(p_store, p_token)` (gerente activo con Admin o cuenta dueña; subgerente recibe `{ok:false, error:'solo_gerente'}`). Devuelve todos los integrantes activos (incluidos los de 0 visitas), visitas, días distintos en zona `America/Mexico_City`, última visita y últimas 30 entradas.
 - **Pantallas:**
   - `comisiones.html`: `registrarVisitaComisiones_()` dispara el registro en segundo plano tras `comisionesDeSupabase()` sin bloquear ni mostrar avisos si falla o falta el SQL.

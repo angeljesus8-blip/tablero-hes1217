@@ -546,7 +546,7 @@ body { font-family:'Montserrat',sans-serif; background:var(--fondo); color:var(-
       <p class="note" id="comisVisitasResumen">Cargando…</p>
       <div id="comisVisitasLista"></div>
       <details class="mt8" id="comisVisitasRecWrap" style="display:none">
-        <summary class="pie-chico clic">🕒 Ver últimas entradas</summary>
+        <summary class="pie-chico clic">🕒 Ver últimos días revisados</summary>
         <div id="comisVisitasRecientes" class="mt6"></div>
       </details>
     </div>
@@ -4740,19 +4740,18 @@ async function cargarVisitasComisiones(dias){
     const entraron = Number(d.activos_que_entraron) || 0;
     const totAct = Number(d.total_activos) || 0;
     const dVent = Number(d.dias) || _visitasDias;
-    resEl.innerHTML = `Últimos <b>${dVent} días</b>: <b>${totVis}</b> visita${totVis===1?'':'s'} · entraron <b>${entraron} de ${totAct}</b> integrantes activos (recargas en menos de 5 min cuentan como 1).`;
+    resEl.innerHTML = `Últimos <b>${dVent} días</b>: entraron <b>${entraron} de ${totAct}</b> integrantes activos · <b>${totVis}</b> ${totVis===1?'día revisado':'días revisados'} en total (máx. 1 al día por persona).`;
 
     const personas = Array.isArray(d.por_persona) ? d.por_persona : [];
     if(!personas.length){
       listEl.innerHTML = '<p class="vacio-chico">Sin integrantes activos para mostrar.</p>';
     }else{
       listEl.innerHTML = personas.map(p => {
-        const v = Number(p.visitas) || 0;
-        const dd = Number(p.dias_distintos) || 0;
-        const pillCls = v > 0 ? 'vis-pill' : 'vis-pill cero';
-        const pillTxt = v + ' visita' + (v === 1 ? '' : 's');
-        const meta = v > 0
-          ? `${dd} día${dd===1?'':'s'} · última: ${escHtml(fmtFechaVisita_(p.ultima_vez))}`
+        const dRev = Number(p.dias_distintos != null ? p.dias_distintos : p.visitas) || 0;
+        const pillCls = dRev > 0 ? 'vis-pill' : 'vis-pill cero';
+        const pillTxt = dRev + (dRev === 1 ? ' día' : ' días');
+        const meta = dRev > 0
+          ? `Última: ${escHtml(fmtFechaVisita_(p.ultima_vez))}`
           : 'Sin entrar en este periodo';
         return `<div class="vis-row">`
           + `<div class="vis-nom"><b>${escHtml(p.nombre || p.empno || '—')}</b><span>${escHtml(p.puesto || '')}</span></div>`
