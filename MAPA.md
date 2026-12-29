@@ -6390,3 +6390,17 @@ Permite registrar devoluciones desde `captura_series.html` sin borrar ventas pas
   - `venta_editar` ajusta `inventario_corte` con el signo correcto al cambiar el SKU de una devolución.
 - **Comisiones del mes:** no se tocan (desde el 27-dic salen de Ventas Semanales, que ya descuenta devoluciones del POS).
 - **Prueba:** `pruebas/captura_devoluciones.js`.
+
+## Medallero Oro y Plata en Comisiones *(28-dic-2026, v373)*
+
+Muestra los tickets **Oro** y **Plata** (cantidad y monto total del ticket sin IVA, `÷ 1.16`) dentro de las tarjetas de **asesor y subgerente** en `comisiones.html`, alimentados desde el cierre diario de **Ventas Semanales** (Cloudflare Worker v33).
+
+- **Regla (CEA 167 + criterio de tienda):**
+  - **Oro:** Producto Core + Accesorio Huawei + Garantía + (Accesorio TechSmart `43739`/SSD/RAM y/o Servicio).
+  - **Plata:** Producto Core + 2 de esas 3 capas (incluye `Core + Garantía + 43739/Servicio`).
+  - Se ignoran devoluciones (`neta < 0`) y, si un ticket tuviera dos empleados, se acredita al vendedor del Producto Core.
+- **Base (`SQL Celular/comisiones_oro_plata.sql`, deshacer en `deshacer_comisiones_oro_plata.sql`):**
+  - Columnas `tickets_oro`, `oro_monto`, `tickets_plata`, `plata_monto` en `public.comisiones` (`NULL` = sin dato, no se pinta).
+  - `comisiones_de_ventas_guardar` guarda los 4 campos cuando el Worker los manda; `comisiones_lista` los devuelve manteniendo el candado por persona/gerencia; `carga_comisiones` conserva el medallero previo por `empno` al cuadrar con Sonar.
+- **Pantalla (`comisiones.html`):** `muestraMedallero_(puesto)` pinta el bloque **🏅 Medallero (sin IVA)** solo en tarjetas de asesor y subgerente cuando llegan datos no nulos; en gerente se oculta.
+- **Prueba:** `pruebas/comisiones_solo_mia.js` (bloque 9).
