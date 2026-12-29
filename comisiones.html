@@ -66,15 +66,15 @@
   .med-cnt { font-size:var(--t-lg); font-weight:800; color:var(--tinta); margin-top:2px; font-variant-numeric:tabular-nums; }
   .med-mto { font-size:var(--t-sm); color:var(--tinta-2); font-weight:600; margin-top:1px; font-variant-numeric:tabular-nums; }
 
-  .comis { margin-top:10px; padding-top:10px; border-top:1px dashed var(--linea); }
-  .comis-top { display:flex; align-items:baseline; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
-  .comis-top .extra-head { margin-bottom:0; }
-  .comis-tot { font-size:var(--t-xl); font-weight:800; color:var(--ok); font-variant-numeric:tabular-nums; }
-  .comis-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .comis-box { background:var(--fondo); border:1px solid var(--linea); border-radius:var(--r-sm); padding:8px 10px; }
-  .comis-lbl { font-size:var(--t-xs); font-weight:700; color:var(--tinta-2); }
-  .comis-val { font-size:var(--t-lg); font-weight:800; color:var(--tinta); margin-top:2px; font-variant-numeric:tabular-nums; }
-  .comis-sub { font-size:var(--t-xs); color:var(--tinta-3); font-weight:600; margin-top:1px; font-variant-numeric:tabular-nums; }
+  .comis-linea { display:flex; align-items:baseline; justify-content:space-between; gap:8px; flex-wrap:wrap;
+    margin-top:8px; padding:7px 10px; background:var(--fondo); border:1px solid var(--linea); border-radius:var(--r-sm); }
+  .comis-linea-lbl { font-size:var(--t-sm); font-weight:700; color:var(--tinta-2); }
+  .comis-linea-lbl span { font-size:var(--t-xs); font-weight:600; color:var(--tinta-3); }
+  .comis-linea-val { font-size:var(--t-lg); font-weight:800; color:var(--ok); font-variant-numeric:tabular-nums; }
+  .comis-total { display:flex; align-items:baseline; justify-content:space-between; gap:8px; flex-wrap:wrap;
+    margin-top:10px; padding:9px 12px; background:var(--ok-bg); border-radius:var(--r-sm); }
+  .comis-total-lbl { font-size:var(--t-sm); font-weight:800; color:var(--ok); text-transform:uppercase; letter-spacing:.3px; }
+  .comis-total-val { font-size:var(--t-xl); font-weight:800; color:var(--ok); font-variant-numeric:tabular-nums; }
 
   footer { text-align:center; font-size:10px; color:var(--tinta-3); margin-top:24px; padding:0 16px; }
 </style>
@@ -283,9 +283,9 @@ function muestraMedallero_(puesto){
    - Gerente:    0.31% de la venta total de la tienda
    - Seguros:    7% del valor de la garantía vendida sin IVA */
 const TASA_VENTA_ = {
-  asesor:     { factor: 0.0074, etiqueta: '0.74% de venta',  esTienda: false },
-  subgerente: { factor: 0.0093, etiqueta: '0.93% de venta',  esTienda: false },
-  gerente:    { factor: 0.0031, etiqueta: '0.31% de tienda', esTienda: true }
+  asesor:     { factor: 0.0074, etiqueta: '0.74%',        esTienda: false },
+  subgerente: { factor: 0.0093, etiqueta: '0.93%',        esTienda: false },
+  gerente:    { factor: 0.0031, etiqueta: '0.31% tienda', esTienda: true }
 };
 const TASA_SEGURO_ = 0.07;
 
@@ -328,24 +328,22 @@ function cardEmpleado(e, ventaTiendaOrIdx, arr){
         ? ventaTiendaOrIdx
         : (D.empleados || []).reduce((s, x) => s + (Number(x && x.venta) || 0), 0));
   const c = calcularComision_(e, ventaTienda);
-  const comision = c
-    ? `<div class="comis">
-        <div class="comis-top">
-          <div class="extra-head">💵 Comisión estimada</div>
-          <div class="comis-tot">${money(c.total)}</div>
-        </div>
-        <div class="comis-grid">
-          <div class="comis-box">
-            <div class="comis-lbl">Por venta</div>
-            <div class="comis-val">${money(c.porVenta)}</div>
-            <div class="comis-sub">${c.etiquetaVenta}</div>
-          </div>
-          <div class="comis-box">
-            <div class="comis-lbl">Por seguros</div>
-            <div class="comis-val">${c.tieneGar ? money(c.porSeguros) : '—'}</div>
-            <div class="comis-sub">7% de garantía</div>
-          </div>
-        </div>
+  const comisVenta = c
+    ? `<div class="comis-linea">
+        <div class="comis-linea-lbl">💵 Comisión por venta <span>(${c.etiquetaVenta})</span></div>
+        <div class="comis-linea-val">${money(c.porVenta)}</div>
+      </div>`
+    : '';
+  const comisSeguro = c
+    ? `<div class="comis-linea">
+        <div class="comis-linea-lbl">💵 Comisión por seguros <span>(7%)</span></div>
+        <div class="comis-linea-val">${c.tieneGar ? money(c.porSeguros) : '—'}</div>
+      </div>`
+    : '';
+  const comisTotal = c
+    ? `<div class="comis-total">
+        <div class="comis-total-lbl">💰 Total estimado</div>
+        <div class="comis-total-val">${money(c.total)}</div>
       </div>`
     : '';
   const extra = (e.garantiaPct == null)
@@ -356,6 +354,7 @@ function cardEmpleado(e, ventaTiendaOrIdx, arr){
           <div class="extra-pct" style="color:${garantiaColor(e.garantiaPct)}">${e.garantiaPct}%</div>
           <div class="extra-det">${e.garantiaPzas} de ${e.garantiaElegible} piezas elegibles<br>${money(e.garantiaMonto)} en extracobertura</div>
         </div>
+        ${comisSeguro}
       </div>`;
   let medallero = '';
   if (muestraMedallero_(e.puesto) && (e.ticketsOro != null || e.ticketsPlata != null)) {
@@ -385,8 +384,9 @@ function cardEmpleado(e, ventaTiendaOrIdx, arr){
     </div>
     <div class="venta-row"><span class="venta">${money(e.venta)}</span><span class="venta-lbl">venta para comisión</span></div>
     <div class="meta">${alcanceBadge(e.alcance)}<span class="badge">${e.pptoPct}% de aplicación</span></div>
-    ${comision}
+    ${comisVenta}
     ${extra}
+    ${comisTotal}
     ${medallero}
   </div>`;
 }

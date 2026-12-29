@@ -317,10 +317,16 @@ async function abrir(quien, servidor, cacheVieja, sesion){
       await esperar();
       const txt = r.pantalla();
       // CARO ASESORA: venta 100,000 × 0.74% = 740.00; gar_monto 9,494 × 7% = 664.58; total = 1,404.58
-      ok('asesor ve bloque Comisión estimada', txt.indexOf('Comisión estimada') >= 0, txt.slice(0, 300));
-      ok('asesor ve comisión por venta ($740.00)', txt.indexOf('$740.00') >= 0 && txt.indexOf('0.74% de venta') >= 0);
-      ok('asesor ve comisión por seguros ($664.58)', txt.indexOf('$664.58') >= 0 && txt.indexOf('7% de garantía') >= 0);
-      ok('asesor ve total estimado ($1,404.58)', txt.indexOf('$1,404.58') >= 0);
+      const iVenta  = txt.indexOf('Comisión por venta');
+      const iExtra  = txt.indexOf('Extracobertura');
+      const iSeguro = txt.indexOf('Comisión por seguros');
+      const iTotal  = txt.indexOf('Total estimado');
+      ok('asesor ve comisión por venta ($740.00 · 0.74%)',
+         iVenta >= 0 && txt.indexOf('$740.00') >= 0 && txt.indexOf('(0.74%)') >= 0);
+      ok('asesor ve comisión por seguros ($664.58 · 7%) junto a Extracobertura',
+         iExtra >= 0 && iSeguro > iExtra && txt.indexOf('$664.58') >= 0 && txt.indexOf('(7%)') >= 0);
+      ok('el orden es venta -> Extracobertura + seguros -> Total estimado ($1,404.58)',
+         iVenta < iExtra && iExtra < iSeguro && iSeguro < iTotal && txt.indexOf('$1,404.58') >= 0);
     }
   }
   {
@@ -330,21 +336,22 @@ async function abrir(quien, servidor, cacheVieja, sesion){
       const txt = r.pantalla();
       // Subgerente: 150,000 × 0.93% = 1,395.00; seg 7,000 × 7% = 490.00; total = 1,885.00
       ok('subgerente usa 0.93% ($1,395.00) + seguros ($490.00) = $1,885.00',
-         txt.indexOf('$1,395.00') >= 0 && txt.indexOf('0.93% de venta') >= 0
+         txt.indexOf('$1,395.00') >= 0 && txt.indexOf('(0.93%)') >= 0
          && txt.indexOf('$490.00') >= 0 && txt.indexOf('$1,885.00') >= 0);
       // Gerente: venta total tienda = 200k + 150k + 100k + 90k = 540,000 × 0.31% = 1,674.00
       // + sus propios seguros 9,000 × 7% = 630.00 => total = 2,304.00 (NO 620.00 sobre su venta individual)
       ok('gerente usa 0.31% de venta total de tienda ($1,674.00, no $620.00)',
-         txt.indexOf('$1,674.00') >= 0 && txt.indexOf('0.31% de tienda') >= 0 && txt.indexOf('$620.00') < 0);
+         txt.indexOf('$1,674.00') >= 0 && txt.indexOf('(0.31% tienda)') >= 0 && txt.indexOf('$620.00') < 0);
       ok('gerente suma sus seguros ($630.00) => total $2,304.00',
          txt.indexOf('$630.00') >= 0 && txt.indexOf('$2,304.00') >= 0);
 
       // Casos borde en la función de tarjeta: garantía null, puesto desconocido y .map(cardEmpleado)
-      const sinGar = r.ent.caja.cardEmpleado({ nombre:'TEST ASESOR', puesto:'Asesor de Tienda', venta:100000, pptoPct:35, alcance:80, garantiaMonto:null }, 100000);
+      const sinGar = r.ent.caja.cardEmpleado({ nombre:'TEST ASESOR', puesto:'Asesor de Tienda', venta:100000, pptoPct:35, alcance:80, garantiaPct:20, garantiaPzas:1, garantiaElegible:5, garantiaMonto:null }, 100000);
       ok('con garantía null muestra — y total solo por venta ($740.00)',
          sinGar.indexOf('$740.00') >= 0 && sinGar.indexOf('>—<') >= 0);
-      const otroPuesto = r.ent.caja.cardEmpleado({ nombre:'TEST OTRO', puesto:'Técnico', venta:50000, pptoPct:0, alcance:0, garantiaMonto:1000 }, 50000);
-      ok('puesto sin tasa no pinta Comisión estimada', otroPuesto.indexOf('Comisión estimada') < 0);
+      const otroPuesto = r.ent.caja.cardEmpleado({ nombre:'TEST OTRO', puesto:'Técnico', venta:50000, pptoPct:0, alcance:0, garantiaPct:20, garantiaPzas:1, garantiaElegible:5, garantiaMonto:1000 }, 50000);
+      ok('puesto sin tasa no pinta comisiones',
+         otroPuesto.indexOf('Comisión por venta') < 0 && otroPuesto.indexOf('Comisión por seguros') < 0 && otroPuesto.indexOf('Total estimado') < 0);
       const porMap = [
         { nombre:'G', puesto:'Gerente de Tienda', venta:100000, pptoPct:10, alcance:100, garantiaMonto:0 },
         { nombre:'A', puesto:'Asesor de Tienda',  venta:400000, pptoPct:35, alcance:100, garantiaMonto:0 }
