@@ -57,6 +57,15 @@
   .extra-det { font-size:11.5px; color:var(--tinta-2); line-height:1.4; }
   .extra-none { font-size:12px; color:var(--tinta-3); }
 
+  .medallero { margin-top:10px; padding-top:10px; border-top:1px dashed var(--linea); }
+  .med-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .med-box { background:var(--fondo); border:1px solid var(--linea); border-radius:var(--r-sm); padding:8px 10px; }
+  .med-box.oro { background:var(--atencion-bg); }
+  .med-lbl { font-size:var(--t-xs); font-weight:700; color:var(--tinta-2); }
+  .med-box.oro .med-lbl { color:var(--atencion); }
+  .med-cnt { font-size:var(--t-lg); font-weight:800; color:var(--tinta); margin-top:2px; font-variant-numeric:tabular-nums; }
+  .med-mto { font-size:var(--t-sm); color:var(--tinta-2); font-weight:600; margin-top:1px; font-variant-numeric:tabular-nums; }
+
   footer { text-align:center; font-size:10px; color:var(--tinta-3); margin-top:24px; padding:0 16px; }
 </style>
 </head>
@@ -251,6 +260,12 @@ function garantiaColor(pct){
   return 'var(--alerta)';
 }
 
+function muestraMedallero_(puesto){
+  const p = String(puesto || '').toLowerCase()
+              .normalize('NFD').replace(new RegExp('[\\u0300-\\u036f]','g'), '').trim();
+  return p.indexOf('asesor') === 0 || p.indexOf('subgerente') === 0;
+}
+
 function cardEmpleado(e){
   const extra = (e.garantiaPct == null)
     ? `<div class="extra"><div class="extra-head">🛡️ Extracobertura</div><div class="extra-none">Sin datos en este periodo.</div></div>`
@@ -261,6 +276,28 @@ function cardEmpleado(e){
           <div class="extra-det">${e.garantiaPzas} de ${e.garantiaElegible} piezas elegibles<br>${money(e.garantiaMonto)} en extracobertura</div>
         </div>
       </div>`;
+  let medallero = '';
+  if (muestraMedallero_(e.puesto) && (e.ticketsOro != null || e.ticketsPlata != null)) {
+    const oroN = Number(e.ticketsOro) || 0;
+    const oroM = Number(e.oroMonto) || 0;
+    const plataN = Number(e.ticketsPlata) || 0;
+    const plataM = Number(e.plataMonto) || 0;
+    medallero = `<div class="medallero">
+        <div class="extra-head">🏅 Medallero (sin IVA)</div>
+        <div class="med-grid">
+          <div class="med-box oro">
+            <div class="med-lbl">🥇 Oro</div>
+            <div class="med-cnt">${oroN} ticket${oroN===1?'':'s'}</div>
+            <div class="med-mto">${money(oroM)}</div>
+          </div>
+          <div class="med-box">
+            <div class="med-lbl">🥈 Plata</div>
+            <div class="med-cnt">${plataN} ticket${plataN===1?'':'s'}</div>
+            <div class="med-mto">${money(plataM)}</div>
+          </div>
+        </div>
+      </div>`;
+  }
   return `<div class="card">
     <div class="top">
       <div><h3>${esc(e.nombre)}</h3><div class="puesto">${esc(e.puesto)}</div></div>
@@ -268,6 +305,7 @@ function cardEmpleado(e){
     <div class="venta-row"><span class="venta">${money(e.venta)}</span><span class="venta-lbl">venta para comisión</span></div>
     <div class="meta">${alcanceBadge(e.alcance)}<span class="badge">${e.pptoPct}% de aplicación</span></div>
     ${extra}
+    ${medallero}
   </div>`;
 }
 
@@ -442,7 +480,11 @@ async function comisionesDeSupabase(){
                  garantiaPct: k.gar_pct==null ? null : Number(k.gar_pct),
                  garantiaPzas: k.gar_pzas==null ? null : Number(k.gar_pzas),
                  garantiaElegible: k.gar_elegible==null ? null : Number(k.gar_elegible),
-                 garantiaMonto: k.gar_monto==null ? null : Number(k.gar_monto) };
+                 garantiaMonto: k.gar_monto==null ? null : Number(k.gar_monto),
+                 ticketsOro: k.tickets_oro==null ? null : Number(k.tickets_oro),
+                 oroMonto: k.oro_monto==null ? null : Number(k.oro_monto),
+                 ticketsPlata: k.tickets_plata==null ? null : Number(k.tickets_plata),
+                 plataMonto: k.plata_monto==null ? null : Number(k.plata_monto) };
       }))
     };
   }catch(e){ return null; }

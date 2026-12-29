@@ -43,13 +43,17 @@ const ASESOR  = { empno:'900003', nombre:'CARO ASESORA', puesto:'Asesor de Tiend
 /* Lo que devuelve la RPC. Cuatro personas: el caso que hay que apagar. */
 const FILAS_TODAS = [
   { empno:'900001', nombre:'ANA GERENTE',  puesto:'Gerente de Tienda',    venta:200000, ppto_pct:35, alcance:120,
-    gar_pct:30, gar_pzas:6, gar_elegible:20, gar_monto:9000, periodo:'AGO', periodo_gar:'AGO', actualizado:'2026-09-06T16:00:00Z' },
+    gar_pct:30, gar_pzas:6, gar_elegible:20, gar_monto:9000, periodo:'AGO', periodo_gar:'AGO', actualizado:'2026-09-06T16:00:00Z',
+    tickets_oro:2, oro_monto:40000, tickets_plata:3, plata_monto:25000 },
   { empno:'900002', nombre:'BENI SUBGER',  puesto:'Subgerente de Tienda', venta:150000, ppto_pct:35, alcance:90,
-    gar_pct:25, gar_pzas:4, gar_elegible:16, gar_monto:7000, periodo:'AGO', periodo_gar:'AGO', actualizado:'2026-09-06T16:00:00Z' },
+    gar_pct:25, gar_pzas:4, gar_elegible:16, gar_monto:7000, periodo:'AGO', periodo_gar:'AGO', actualizado:'2026-09-06T16:00:00Z',
+    tickets_oro:0, oro_monto:0, tickets_plata:3, plata_monto:15400.75 },
   { empno:'900003', nombre:'CARO ASESORA', puesto:'Asesor de Tienda',     venta:100000, ppto_pct:35, alcance:60,
-    gar_pct:50, gar_pzas:6, gar_elegible:12, gar_monto:9494, periodo:'AGO', periodo_gar:'AGO', actualizado:'2026-09-06T16:00:00Z' },
+    gar_pct:50, gar_pzas:6, gar_elegible:12, gar_monto:9494, periodo:'AGO', periodo_gar:'AGO', actualizado:'2026-09-06T16:00:00Z',
+    tickets_oro:1, oro_monto:18500.50, tickets_plata:2, plata_monto:11200.25 },
   { empno:'900004', nombre:'DANI ASESOR',  puesto:'Asesor de Tienda',     venta:90000,  ppto_pct:35, alcance:55,
-    gar_pct:20, gar_pzas:2, gar_elegible:10, gar_monto:3000, periodo:'AGO', periodo_gar:'AGO', actualizado:'2026-09-06T16:00:00Z' }
+    gar_pct:20, gar_pzas:2, gar_elegible:10, gar_monto:3000, periodo:'AGO', periodo_gar:'AGO', actualizado:'2026-09-06T16:00:00Z',
+    tickets_oro:null, oro_monto:null, tickets_plata:null, plata_monto:null }
 ];
 
 const AJENOS = ['ANA GERENTE', 'BENI SUBGER', 'DANI ASESOR'];
@@ -273,6 +277,36 @@ async function abrir(quien, servidor, cacheVieja, sesion){
       ok('y no se pinta nada de lo que traía',
          AJENOS.concat('CARO ASESORA').every(n => r.pantalla().indexOf(n) < 0),
          r.pantalla().slice(0, 200));
+    }
+  }
+
+  /* ── 9 · Medallero Oro y Plata: solo asesores y subgerentes ────────── */
+  {
+    const r = await abrir(ASESOR, 'nuevo', false);
+    if(!r.error){
+      await esperar();
+      const txt = r.pantalla();
+      ok('asesor ve su bloque Medallero', txt.indexOf('Medallero') >= 0, txt.slice(0, 300));
+      ok('asesor ve su conteo de Oro (1 ticket)', txt.indexOf('1 ticket') >= 0, txt.slice(0, 300));
+      ok('asesor ve su monto de Oro', txt.indexOf('18,500.50') >= 0, txt.slice(0, 300));
+      ok('asesor ve su conteo de Plata (2 tickets)', txt.indexOf('2 tickets') >= 0, txt.slice(0, 300));
+      ok('asesor ve su monto de Plata', txt.indexOf('11,200.25') >= 0, txt.slice(0, 300));
+      ok('asesor NO ve montos de Medallero del subgerente', txt.indexOf('15,400.75') < 0);
+    }
+  }
+  {
+    // El gerente ve el medallero de asesores y subgerente, pero NO en su propia tarjeta
+    // ni en un asesor que todavía trae null (sin sincronizar).
+    const r = await abrir(GERENTE, 'nuevo', false);
+    if(!r.error){
+      await esperar();
+      const txt = r.pantalla();
+      ok('gerente ve Medallero de subgerente (15,400.75)', txt.indexOf('15,400.75') >= 0);
+      ok('gerente ve Medallero de asesora (18,500.50)', txt.indexOf('18,500.50') >= 0);
+      ok('en la tarjeta del gerente NO se pinta Medallero (40,000.00)', txt.indexOf('40,000.00') < 0);
+      const bloques = (txt.match(/Medallero/g) || []).length;
+      ok('solo 2 tarjetas pintan Medallero (asesora y subgerente; gerente y null no)',
+         bloques === 2, 'bloques=' + bloques);
     }
   }
 
