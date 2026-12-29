@@ -1538,6 +1538,8 @@ SESION_NO_SE_PRUEBA = {
     'tarea_hecha_gerencia': 'si el permiso fallara ESCRIBIRÍA de verdad; misma puerta (es_gerencia_) que tareas_hechas_gerencia_lista, que sí se prueba',
     'checador_qr_generar': 'si el permiso fallara RETIRARÍA el QR pegado en la tienda; misma puerta (es_gerencia_) que checador_qr_info y checadas_equipo, que sí se prueban',
     'solicitud_horario_crear': 'función de equipo (asesor y subgerente SÍ pueden crear); usa es_gerente_ solo para excluir al gerente',
+    'venta_guardar': 'función de equipo para ventas normales; solo exige es_gerencia_ cuando p_tipo = devolucion y si fallara escribiría una fila real',
+    'venta_buscar_serie': 'pendiente de ejecutar supabase_devoluciones.sql en Supabase; usa la misma puerta es_gerencia_ que el resto (agregar a auditoria_con_sesion.mjs tras ejecutar el SQL)',
 }
 
 def r_auditoria_sesion():
@@ -2124,7 +2126,7 @@ def r_pruebas():
                'horario_cierre_dia.js', 'horario_cambio_anio.js', 'horario_calendario.js', 'captura_foto_serie.js',
                'captura_apartado_y_precio.js',
                'horario_checadas.js', 'horario_sabado_tarde.js', 'horario_silla_comida.js',
-               'horario_solicitudes.js', 'horario_limite_46h.js')
+               'horario_solicitudes.js', 'horario_limite_46h.js', 'captura_devoluciones.js')
 
     # La lista de arriba es explícita a propósito —así falta un archivo y se
     # nota—, pero eso deja el hueco contrario: una prueba escrita y no añadida

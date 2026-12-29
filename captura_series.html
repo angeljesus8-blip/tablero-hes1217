@@ -463,6 +463,31 @@
      esta lista conviven. */
   .vd-ent.vd-cobro{ color:var(--ok); background:var(--ok-bg); }
   .vd-fila.cobro{ background:var(--ok-bg); }
+  .vd-ent.vd-dev{ color:var(--alerta); background:var(--alerta-bg); }
+  .vd-fila.devolucion{ background:var(--alerta-bg); }
+  .vd-fila.devolucion .precio{ color:var(--alerta); }
+  .item.dev{ border-left:4px solid var(--rojo); background:var(--alerta-bg); }
+  .dev-badge{ display:inline-block; font-size:10px; font-weight:800; background:var(--alerta-bg);
+    color:var(--alerta); border:1px solid var(--rojo); padding:1px 6px; border-radius:6px; margin-left:6px; }
+  .dev-banner{ display:none; align-items:center; justify-content:space-between; gap:10px;
+    background:var(--alerta-bg); border:1.5px solid var(--rojo); color:var(--alerta);
+    border-radius:12px; padding:10px 12px; margin-bottom:12px; font-size:12.5px; font-weight:700; line-height:1.35; }
+  .dev-banner.show{ display:flex; }
+  .dev-banner button{ border:1px solid var(--rojo); background:#fff; color:var(--alerta);
+    font:inherit; font-size:11.5px; font-weight:800; padding:6px 10px; border-radius:8px; cursor:pointer; flex-shrink:0; }
+  .btn-dev-toggle{ width:100%; margin-top:12px; background:var(--alerta-bg); color:var(--alerta);
+    border:1.5px dashed var(--rojo); font-size:13.5px; padding:12px; }
+  .btn.btn-dev-add{ background:var(--rojo); color:#fff; }
+  .dev-info{ display:none; margin:-4px 0 12px; padding:9px 12px; border-radius:9px;
+    font-size:12px; line-height:1.45; border-left:4px solid var(--azul); background:var(--info-bg); color:var(--info); }
+  .dev-info.show{ display:block; }
+  .dev-info.ok{ border-left-color:var(--ok); background:var(--ok-bg); color:var(--ok); }
+  .dev-info.warn{ border-left-color:var(--naranja); background:var(--atencion-bg); color:var(--atencion); }
+  .dev-info.err{ border-left-color:var(--rojo); background:var(--alerta-bg); color:var(--alerta); }
+  .dev-buscar-row{ display:none; justify-content:flex-end; margin:-6px 0 10px; }
+  .dev-buscar-row.show{ display:flex; }
+  .dev-buscar-btn{ border:1px solid var(--azul); background:var(--info-bg); color:var(--info);
+    font:inherit; font-size:12px; font-weight:700; padding:5px 10px; border-radius:8px; cursor:pointer; }
   /* Venta con varios artículos: cabecera y un filete a la izquierda que los ata
      visualmente. Las de un solo artículo no llevan cabecera — seria ruido en la
      mayoria de las filas. */
@@ -728,6 +753,11 @@
     </div>
   </div>
 
+  <div class="dev-banner" id="devBanner">
+    <span>↩️ Modo devolución · descuenta venta y Assurant del día y regresa +1 a stock</span>
+    <button type="button" id="btnSalirDev" onclick="salirModoDevolucion()">Cancelar</button>
+  </div>
+
   <!-- ── Paso 1 ──
        SIN VISOR (21-sep-2026, el mismo día que nació). Se dibujó un marco con
        esquinas rojas y un icono de código de barras, y Ángel lo tumbó con la
@@ -739,8 +769,8 @@
        El paso 1 es ahora lo que de verdad hace: decir qué escanear, el botón,
        y lo que llevas hoy a la vista sin desplazar. -->
   <div id="paso1">
-    <h2 class="paso-t">Escanea el código de barras</h2>
-    <p class="paso-s">De ahí salen la serie, el SKU y el precio.</p>
+    <h2 class="paso-t" id="paso1Tit">Escanea el código de barras</h2>
+    <p class="paso-s" id="paso1Sub">De ahí salen la serie, el SKU y el precio.</p>
 
     <button class="btn btn-foto" id="btnPhoto">📸 Tomar foto</button>
     <div class="cap-foto">
@@ -748,19 +778,25 @@
       <button class="btn btn-ghost f1" id="btnMano">✏️ Escribir a mano</button>
     </div>
     <p class="scan-hint" id="hint">Que el código llene la foto · con buena luz</p>
+    <!-- Solo gerencia (PUEDE_EDITAR): entra en modo devolución. -->
+    <button type="button" class="btn btn-dev-toggle" id="btnDevolucion" style="display:none" onclick="entrarModoDevolucion()">↩️ Registrar devolución</button>
   </div>
 
   <!-- ── Paso 2 ── -->
   <div class="card card-captura" id="paso2" style="display:none">
     <div class="paso2-cab">
       <button class="volver" id="btnVolver1" aria-label="Volver a tomar la foto">‹</button>
-      <h2 class="paso-t m0">¿Es esto lo que vendiste?</h2>
+      <h2 class="paso-t m0" id="paso2Tit">¿Es esto lo que vendiste?</h2>
     </div>
 
     <div class="field serie">
       <label>Número de serie</label>
       <input type="text" id="serie" placeholder="Escanea o escribe aquí…" autocomplete="off">
     </div>
+    <div class="dev-buscar-row" id="devBuscarRow">
+      <button type="button" class="dev-buscar-btn" id="btnBuscarDev" onclick="buscarSerieDevolucion_()">🔍 Buscar venta original</button>
+    </div>
+    <div class="dev-info" id="devInfo" aria-live="polite"></div>
     <div class="row2">
       <div class="field">
         <label>SKU</label>
@@ -778,6 +814,11 @@
       <!-- Cómo se llama para el cliente. El campo de arriba es lo que se guarda. -->
       <div class="desc-cliente" id="descCliente" aria-live="polite"></div>
     </div>
+    <!-- En modo devolución, gerencia confirma a qué asesor se descuenta la venta. -->
+    <div class="field" id="devVendWrap" style="display:none">
+      <label>Asesor de la venta original</label>
+      <select id="devVend" class="campo-chico"></select>
+    </div>
     <!-- Solo aparece si ESTE SKU es EOL y le queda pieza de piso teniendo
          además cajas nuevas. Ver `EOL_EXHIB`. -->
     <label class="exh-check" id="exhWrap">
@@ -787,7 +828,7 @@
     <!-- Para subir una venta de días anteriores (15-oct-2026). Arranca en hoy y
          vuelve a hoy después de cada venta. Ver `fechaDeLaVenta_`. -->
     <div class="field">
-      <label>Fecha de la venta</label>
+      <label id="lblFechaVenta">Fecha de la venta</label>
       <input type="date" id="fechaVenta" onchange="marcarFechaVenta(true)">
       <div class="fecha-aviso" id="fechaAviso"></div>
     </div>
@@ -993,7 +1034,7 @@ function saveSbPend(){ try{ localStorage.setItem(SBQKEY, JSON.stringify(sbPend))
 const MIGKEY = 'hes1217_cola_a_supabase';
 
 function _sbCuerpo(row){
-  return {
+  const obj = {
     p_store: String(SB_STORE),
     p_serie: String(row.serie || ''),
     p_sku:   String(row.sku || ''),
@@ -1024,6 +1065,10 @@ function _sbCuerpo(row){
        `accesorios` sí lo guarda desde agosto. Ver supabase_venta_capturado_por.sql. */
     p_quien: MI_EMPNO || null
   };
+  // Solo se manda `p_tipo` en devoluciones: las ventas normales usan el DEFAULT
+  // 'venta' y siguen entrando aunque aún no se haya aplicado supabase_devoluciones.sql.
+  if(row.tipo === 'devolucion') obj.p_tipo = 'devolucion';
+  return obj;
 }
 
 /* true si quedó guardada (o ya estaba). false si hay que reintentarla. */
@@ -1043,7 +1088,7 @@ async function _sbInsertar(cuerpo){
        rechazaría la llamada entera por un parámetro que la función no tiene. */
     cuerpo._envios = (cuerpo._envios || 0) + 1; saveSbPend();
     const envio = Object.assign({}, cuerpo, { p_token: GAS_TOKEN });
-    delete envio._nueva; delete envio._envios;
+    delete envio._nueva; delete envio._envios; delete envio._rechazo;
     const r = await fetch(SB_URL_CS + '/rest/v1/rpc/venta_guardar', {
       method:'POST',
       headers:{ apikey:SB_KEY_CS, Authorization:'Bearer '+SB_KEY_CS, 'Content-Type':'application/json' },
@@ -1058,6 +1103,20 @@ async function _sbInsertar(cuerpo){
        Hasta el 11-dic-2026 las dos se tomaban por «ok» y el asesor veía
        «Agregada ✓» de una venta que no existía. */
     if(d && d.ok === true) return (d.duplicada === true && cuerpo._nueva === true && cuerpo._envios === 1) ? 'repetida' : true;
+    // Devolución rechazada por permiso o porque aún no se pega supabase_devoluciones.sql:
+    // no se arregla reintentando; se quita de la cola y se avisa claro.
+    if(cuerpo.p_tipo === 'devolucion'){
+      if(r.status === 404 || (d && d.code === 'PGRST202')){
+        cuerpo._rechazo = 'Falta ejecutar supabase_devoluciones.sql en Supabase para activar devoluciones.';
+        window._sbFallos.push({ serie:cuerpo.p_serie, motivo:'sql devoluciones pendiente' });
+        return 'rechazada';
+      }
+      if(d && /gerencia|inválido/i.test(String(d.error || ''))){
+        cuerpo._rechazo = String(d.error);
+        window._sbFallos.push({ serie:cuerpo.p_serie, motivo:String(d.error) });
+        return 'rechazada';
+      }
+    }
     // 'sin serie' no se arregla reintentando: se anota y se deja ir.
     if(d && d.error === 'sin serie'){ window._sbFallos.push({ serie:cuerpo.p_serie, motivo:'sin serie' }); return true; }
     window._sbFallos.push({ serie:cuerpo.p_serie, motivo:(d && d.error) || ('HTTP '+r.status) });
@@ -1124,8 +1183,9 @@ async function flushSupabase(){
       const foto = (id && photoMap[id]) ? photoMap[id] : null;
       if(foto) delete photoMap[id];
       sbPend.shift(); saveSbPend();
-      // Repetida: la venta no se guardó, así que su foto tampoco se sube (quedaría suelta).
+      // Repetida o rechazada: no se guardó en la base, así que se quita local y no sube foto.
       if(res === 'repetida') ventaRepetida_(cuerpo);
+      else if(res === 'rechazada') ventaRechazada_(cuerpo);
       else if(foto) Promise.resolve(foto).then(function(dataUrl){ if(dataUrl) subirFoto(id, dataUrl); });
       avisoPendientes(sbPend.length ? sbPend.length + ' venta(s) por guardar…' : '');
     }
@@ -1376,7 +1436,9 @@ const hoyStr = () => new Date().toLocaleDateString('es-MX');
 function render(){
   const hoy = hoyStr();
   const today = items.filter(i => i.fecha === hoy);   // la pantalla solo muestra HOY
-  $('count').textContent = today.length;
+  const ventasHoy = today.filter(i => i.tipo !== 'devolucion');
+  const devsHoy = today.filter(i => i.tipo === 'devolucion');
+  $('count').textContent = ventasHoy.length;
 
   /* Cuántas de las de hoy llevan seguro, junto al nombre del asesor.
      Es un RECUENTO de lo capturado en este teléfono, no el Assurant de la
@@ -1386,8 +1448,10 @@ function render(){
      la misma pregunta, y el de piso ganaría por estar más a mano. */
   const vs = $('vendSeguros');
   if(vs){
-    const con = today.filter(function(i){ return i.seguro === true; }).length;
-    vs.textContent = today.length ? (con + ' de ' + today.length + ' con seguro') : '';
+    const con = ventasHoy.filter(function(i){ return i.seguro === true; }).length;
+    const baseTxt = ventasHoy.length ? (con + ' de ' + ventasHoy.length + ' con seguro') : '';
+    const devTxt = devsHoy.length ? (devsHoy.length + (devsHoy.length === 1 ? ' devolución' : ' devoluciones')) : '';
+    vs.textContent = [baseTxt, devTxt].filter(Boolean).join(' · ');
   }
   // Nota del histórico (todo lo que va en el Excel)
   const dias = new Set(items.map(i => i.fecha)).size;
@@ -1395,24 +1459,30 @@ function render(){
     ? `Histórico: <b>${items.length}</b> capturas en <b>${dias}</b> día(s) · todas van en el Excel`
     : '';
   const seen = {};
-  today.forEach(i => seen[i.serie] = (seen[i.serie]||0)+1);
+  today.forEach(i => {
+    const k = (i.tipo || 'venta') + '|' + i.serie;
+    seen[k] = (seen[k]||0)+1;
+  });
   if(!today.length){ $('lista').innerHTML = '<p class="empty">Aún no hay series capturadas hoy.</p>'; return; }
   $('lista').innerHTML = today.map((i)=>{
     const idx = items.indexOf(i);   // índice real en el histórico
-    const dup = seen[i.serie] > 1;
+    const esDev = i.tipo === 'devolucion';
+    const dup = seen[(i.tipo || 'venta') + '|' + i.serie] > 1;
     /* El nombre va en su renglón y en lenguaje de cliente; la descripción del
        sistema ya no se repite aquí: el SKU identifica el producto y el cotejo
        contra el POS se hace en «Ventas», que sí la enseña. Un renglón más por
        captura habría sacado la lista del día de la pantalla. */
     const nom = nomLineaCS(i.desc);
-    const sub = [i.sku && ('SKU '+i.sku), i.precio && ('$'+i.precio), i.vend]
+    const precioFmt = i.precio ? ((esDev ? '−$' : '$') + i.precio) : '';
+    const sub = [i.sku && ('SKU '+i.sku), precioFmt, i.vend]
                 .filter(Boolean).join(' · ');
     const segBadge = i.seguro === true  ? '<span class="seg-badge">🛡️ Assurant</span>'
                    : i.seguro === false ? '<span class="seg-badge no">sin seguro</span>'
                    : '';
-    return `<div class="item ${dup?'dup':''}">
+    const devBadge = esDev ? '<span class="dev-badge">↩️ devolución</span>' : '';
+    return `<div class="item ${dup?'dup':''} ${esDev?'dev':''}">
       <div class="item-info">
-        <div class="serie">${esc(i.serie)}${dup?'<span class="dup-tag">REPETIDO</span>':''}${segBadge}</div>
+        <div class="serie">${esc(i.serie)}${devBadge}${dup?'<span class="dup-tag">REPETIDO</span>':''}${segBadge}</div>
         ${nom?`<div class="item-nom">${esc(nom)}</div>`:''}
         ${sub?`<div class="sub">${esc(sub)}</div>`:''}
       </div>
@@ -1573,8 +1643,11 @@ window.marcarFechaVenta = function(porElAsesor){
   const otroDia = _fechaElegida && f.value && f.value !== hoyISO();
   if(otroDia){
     const p = f.value.split('-');
-    av.innerHTML = 'Se guarda como venta del <b>' + Number(p[2]) + '/' + Number(p[1]) + '</b>.'
-      + '<br>El precio que puso la app es el de <b>hoy</b>: compruébalo contra el ticket.';
+    const esDev = (typeof _modoDevolucion !== 'undefined') && _modoDevolucion;
+    av.innerHTML = 'Se guarda como ' + (esDev ? 'devolución' : 'venta') + ' del <b>' + Number(p[2]) + '/' + Number(p[1]) + '</b>.'
+      + (esDev
+          ? '<br>Comprueba que el precio y el asesor coincidan con el ticket de devolución.'
+          : '<br>El precio que puso la app es el de <b>hoy</b>: compruébalo contra el ticket.');
   }
   av.classList.toggle('show', !!otroDia);
 };
@@ -1597,12 +1670,181 @@ fechaVentaAHoy();   // el <input> está arriba del script: ya existe
 // Datos capturados al hacer clic, antes del modal
 let _pendingVenta = null;
 
+/* ==========================================================
+   MODO DEVOLUCIÓN — solo gerencia (28-dic-2026)
+   ==========================================================
+   Registra devoluciones en `public.ventas` con `tipo = 'devolucion'`.
+   Al escanear o escribir la serie consulta `venta_buscar_serie` para
+   autollenar SKU, descripción, precio original, asesor y pista de seguro.
+   Si no se encuentra venta previa (venta vieja o de otra tienda), deja
+   llenar todo a mano. Siempre vuelve al modo normal tras guardar o cancelar. */
+let _modoDevolucion = false;
+let _devVentaOrig = null;
+let _devUltSerie = '';
+let _devBusqGen = 0;
+
+function llenarDevVend_(elegido){
+  const sel = $('devVend');
+  if(!sel) return;
+  const base = (typeof VENDEDORES !== 'undefined' && Array.isArray(VENDEDORES)) ? VENDEDORES.slice() : [];
+  if(currentVend && base.indexOf(currentVend) < 0) base.unshift(currentVend);
+  const objetivo = elegido || sel.value || currentVend || '';
+  if(objetivo && base.indexOf(objetivo) < 0) base.unshift(objetivo);
+  sel.innerHTML = base.map(function(n){
+    return '<option value="' + esc(n) + '"' + (n === objetivo ? ' selected' : '') + '>' + esc(n) + '</option>';
+  }).join('');
+  sel.value = objetivo;
+}
+
+function pintarDevInfo_(html, clase){
+  const box = $('devInfo');
+  if(!box) return;
+  if(!html){
+    box.innerHTML = '';
+    box.className = 'dev-info';
+    return;
+  }
+  box.innerHTML = html;
+  box.className = 'dev-info show' + (clase ? ' ' + clase : '');
+}
+
+function pintarModoDevolucion_(){
+  const on = _modoDevolucion === true;
+  if($('devBanner')) $('devBanner').classList.toggle('show', on);
+  if($('btnDevolucion')) $('btnDevolucion').style.display = (!on && !AP_MODO && PUEDE_EDITAR) ? '' : 'none';
+  if($('paso1Tit')) $('paso1Tit').textContent = on ? 'Escanea el equipo devuelto' : 'Escanea el código de barras';
+  if($('paso1Sub')) $('paso1Sub').textContent = on
+    ? 'Buscaremos su venta para autollenar SKU, precio, asesor y seguro.'
+    : 'De ahí salen la serie, el SKU y el precio.';
+  if($('paso2Tit')) $('paso2Tit').textContent = on ? '¿Es este el equipo devuelto?' : '¿Es esto lo que vendiste?';
+  if($('lblFechaVenta')) $('lblFechaVenta').textContent = on ? 'Fecha de la devolución' : 'Fecha de la venta';
+  if($('devBuscarRow')) $('devBuscarRow').classList.toggle('show', on);
+  if($('devVendWrap')) $('devVendWrap').style.display = on ? '' : 'none';
+  if($('exhWrap') && on){
+    $('exhChk').checked = false;
+    $('exhWrap').classList.remove('show');
+  }
+  const bAdd = $('btnAdd');
+  if(bAdd){
+    bAdd.textContent = on ? '↩️ Registrar devolución' : '＋ Agregar al reporte';
+    bAdd.classList.toggle('btn-dev-add', on);
+  }
+  if(!on){
+    _devVentaOrig = null;
+    _devUltSerie = '';
+    pintarDevInfo_('');
+  }
+}
+
+window.entrarModoDevolucion = function(){
+  if(AP_MODO) return;
+  if(!PUEDE_EDITAR){
+    toast('Solo gerencia puede registrar devoluciones', 'warn');
+    return;
+  }
+  _modoDevolucion = true;
+  _devVentaOrig = null;
+  _devUltSerie = '';
+  llenarDevVend_(currentVend);
+  pintarModoDevolucion_();
+  marcarFechaVenta(false);
+  toast('Modo devolución activado', 'warn');
+};
+
+window.salirModoDevolucion = function(){
+  _modoDevolucion = false;
+  _devBusqGen++;
+  pintarModoDevolucion_();
+  marcarFechaVenta(false);
+  if($('sku') && $('sku').value.trim()) refrescarExhibicion($('sku').value.trim());
+};
+
+window.buscarSerieDevolucion_ = async function(serieForzada){
+  if(!_modoDevolucion) return;
+  const serie = String(serieForzada != null ? serieForzada : ($('serie') ? $('serie').value : '')).trim();
+  if(!serie){
+    pintarDevInfo_('Escribe o escanea la serie para buscar la venta original.', 'warn');
+    return;
+  }
+  _devUltSerie = serie.toUpperCase();
+  const gen = ++_devBusqGen;
+  _devVentaOrig = null;
+  pintarDevInfo_('Buscando venta original de <b>' + esc(serie) + '</b>…');
+  try{
+    const d = await sbCallCS('venta_buscar_serie', { p_token: GAS_TOKEN, p_serie: serie }, 10000);
+    if(gen !== _devBusqGen || !_modoDevolucion) return;
+    if(!d){
+      pintarDevInfo_('No se pudo consultar la venta original (sin conexión o SQL pendiente). Puedes llenar los datos a mano.', 'warn');
+      return;
+    }
+    if(d.ok !== true){
+      pintarDevInfo_(esc(d.error || 'No se pudo consultar la venta original.') + ' Puedes llenar los datos a mano.', 'err');
+      return;
+    }
+    if(!d.encontrada || !d.venta){
+      pintarDevInfo_('No encontramos una venta previa de esta serie en la tienda. Llena SKU, precio y asesor a mano.', 'warn');
+      return;
+    }
+    const vo = d.venta;
+    _devVentaOrig = vo;
+    if(vo.sku) $('sku').value = String(vo.sku);
+    if(vo.descripcion){ $('desc').value = String(vo.descripcion); pintarNombreCS(); }
+    if(vo.precio != null && Number(vo.precio) > 0) $('precio').value = String(vo.precio);
+    if(vo.vendedor) llenarDevVend_(String(vo.vendedor));
+    setRecon(true); setPromo(false);
+    const segTxt = vo.con_seguro === true
+      ? ('🛡️ Assurant' + (vo.seguro_anios ? ' (' + vo.seguro_anios + (vo.seguro_anios === 1 ? ' año' : ' años') + ')' : ''))
+      : (vo.con_seguro === false ? 'sin seguro' : 'seguro sin dato');
+    const diaTxt = vo.dia_venta ? fechaCortaCS_(vo.dia_venta) : '';
+    const precioTxt = (vo.precio != null && Number(vo.precio) > 0) ? ('$' + Number(vo.precio).toLocaleString('es-MX')) : '';
+    let msg = '✓ <b>Venta original encontrada</b>'
+      + (diaTxt ? ' (' + esc(diaTxt) + ')' : '')
+      + ' · ' + [precioTxt, vo.vendedor ? esc(vo.vendedor) : '', segTxt].filter(Boolean).join(' · ');
+    let cls = 'ok';
+    if(d.ya_devuelta){
+      msg += '<br>⚠️ <b>Atención:</b> ya existe una devolución posterior de esta serie'
+        + (d.ultima_devolucion ? ' (' + esc(fechaCortaCS_(d.ultima_devolucion)) + ')' : '') + '.';
+      cls = 'err';
+    }
+    pintarDevInfo_(msg, cls);
+  }catch(e){
+    if(gen !== _devBusqGen || !_modoDevolucion) return;
+    pintarDevInfo_('No se pudo buscar la venta original. Puedes llenar los datos a mano.', 'warn');
+  }
+};
+
+function configurarModalSeguro_(esDev){
+  const q = $('segQ'), h = $('segH'), k = $('segKpi');
+  if(!q || !h || !k) return;
+  if(esDev){
+    q.textContent = '¿La devolución incluye';
+    h.textContent = 'seguro Assurant?';
+    if(_devVentaOrig && _devVentaOrig.con_seguro === true){
+      const an = _devVentaOrig.seguro_anios;
+      k.textContent = 'Venta original: 🛡️ con Assurant' + (an ? ' (' + an + (an === 1 ? ' año)' : ' años)') : '');
+    }else if(_devVentaOrig && _devVentaOrig.con_seguro === false){
+      k.textContent = 'Venta original: sin seguro';
+    }else{
+      k.textContent = 'Confirma si también se devolvió el seguro';
+    }
+  }else{
+    q.textContent = '¿El equipo va';
+    h.textContent = 'con seguro Assurant?';
+    k.textContent = 'KPI crítico · meta >25%';
+  }
+}
+
 $('btnAdd').onclick = () => {
   /* En modo apartado (asignar o entregar) esta pantalla NO crea ventas
      normales por ningún camino (26-dic-2026): aquí solo se liga la serie
      al apartado, y la venta en `ventas` la crea `apartado_entregar` al
      entregar el equipo. */
   if(AP_MODO) return;
+  if(_modoDevolucion && !PUEDE_EDITAR){
+    toast('Solo gerencia puede registrar devoluciones', 'warn');
+    salirModoDevolucion();
+    return;
+  }
   /* Con el modal del seguro abierto, un segundo «Agregar» (Enter otra vez en
      el campo de serie, o doble toque) pisaba `_pendingVenta` y tiraba la foto
      de la primera (22-sep-2026). La venta ya está esperando su respuesta. */
@@ -1619,17 +1861,22 @@ $('btnAdd').onclick = () => {
   }
   const fecha = fechaDeLaVenta_();
   if(!fecha){ $('fechaVenta').focus(); return; }
+  const esDev = _modoDevolucion === true;
+  const tipoCap = esDev ? 'devolucion' : 'venta';
   /* Antes de abrir el seguro, dos cosas que guardarían mal la venta sin que
      nada lo dijera (11-dic-2026):
-       · la misma serie ya capturada hoy desde este teléfono: el servidor
-         descartaría ésta respondiendo «ok» (ver `_sbInsertar`);
+       · la misma serie ya capturada hoy desde este teléfono con el mismo tipo:
+         el servidor descartaría ésta respondiendo «ok» (ver `_sbInsertar`);
        · la serie no es la que leyó la foto: producto y precio serían de otro
          equipo (ver `serieDistinta_`). */
-  const previa = items.find(i => i.fecha === fecha && normSerie_(i.serie) === normSerie_(serie));
-  if(previa){ avisoRepetida_(serie, previa, false); return; }
+  const previa = items.find(i => i.fecha === fecha && (i.tipo || 'venta') === tipoCap && normSerie_(i.serie) === normSerie_(serie));
+  if(previa){ avisoRepetida_(serie, previa, false, esDev); return; }
   if(_lecturaFoto && !_serieDistintaOk && serieDistinta_(serie, _lecturaFoto.serie)){
     avisoSerieDistinta_(serie, _lecturaFoto); return;
   }
+  const vendElegido = esDev
+    ? (($('devVend') && $('devVend').value) || currentVend)
+    : currentVend;
   const d = new Date();
   // Captura todo ahora; el seguro se define en el modal
   _pendingVenta = {
@@ -1638,14 +1885,16 @@ $('btnAdd').onclick = () => {
     sku: $('sku').value.trim(),
     precio: $('precio').value.trim(),
     desc: $('desc').value.trim(),
-    vend: currentVend,
+    vend: vendElegido,
     fecha,
     hora: d.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}),
     // De dónde salió la pieza: decide de qué contador se descuenta.
-    exhibicion: $('exhChk').checked === true,
+    exhibicion: esDev ? false : ($('exhChk').checked === true),
+    tipo: tipoCap,
     _foto: lastPhoto
   };
   soltarFoto_();   // la foto y lo que leyó ya son de esta venta
+  configurarModalSeguro_(esDev);
   /* Nadie con foco al abrir: con el foco en el campo de serie (o en un botón
      del modal) un Enter elegiría por el asesor. El seguro se registra solo con
      un toque sobre la respuesta. */
@@ -1694,16 +1943,17 @@ window.avisoSerieOtraFoto = function(){
   irPaso(1);
 };
 
-/* La misma serie ya tiene venta hoy. `yaEnviada`: lo dijo el servidor después
-   de guardarla aquí (ver `ventaRepetida_`); si no, se cazó antes de guardar. */
-function avisoRepetida_(serie, previa, yaEnviada){
-  abrirAviso_('Esta serie ya se capturó hoy',
+/* La misma serie ya tiene movimiento del mismo tipo hoy. `yaEnviada`: lo dijo
+   el servidor después de guardarla aquí (ver `ventaRepetida_`). */
+function avisoRepetida_(serie, previa, yaEnviada, esDev){
+  const que = esDev ? 'devolución' : 'venta';
+  abrirAviso_(esDev ? 'Esta devolución ya se registró hoy' : 'Esta serie ya se capturó hoy',
     'La serie <b>' + esc(serie) + '</b> ' +
-    (previa ? 'ya se capturó hoy a las <b>' + esc(previa.hora || '') + '</b>' +
+    (previa ? 'ya se registró hoy a las <b>' + esc(previa.hora || '') + '</b>' +
               (previa.desc ? ' como <b>' + esc(previa.desc) + '</b>' : '') + '.'
-            : 'ya tiene una venta hoy, capturada desde otro teléfono o antes.') +
+            : 'ya tiene una ' + que + ' hoy, capturada desde otro teléfono o antes.') +
     '<br><b>' + (yaEnviada ? 'Esta captura NO se guardó.' : 'No se guarda otra vez.') + '</b><br>' +
-    'Si es otro equipo, revisa la serie. Si la venta anterior está mal, corrígela en «Ventas del día».',
+    'Si es otro equipo, revisa la serie. Si el registro anterior está mal, corrígelo en «Ventas del día».',
     '<button type="button" class="btn-sin-seg" id="avEntendido" onclick="cerrarAviso_()">Entendido</button>');
 }
 window.cerrarAviso_ = cerrarAviso_;
@@ -1712,11 +1962,22 @@ window.cerrarAviso_ = cerrarAviso_;
    lista de hoy y de la venta abierta: ahí diría que se guardó y no existe. */
 function ventaRepetida_(cuerpo){
   const id = cuerpo.p_captura_id;
+  const esDev = cuerpo.p_tipo === 'devolucion';
   const it = items.find(i => i.id === id);
   items = items.filter(i => i.id !== id); save(); render();
   if(_venta && it && it.grupo === _venta.id && _venta.n > 0){ _venta.n--; guardarVentaAbierta(); }
-  const previa = items.find(i => i.fecha === cuerpo.p_fecha && normSerie_(i.serie) === normSerie_(cuerpo.p_serie));
-  avisoRepetida_(cuerpo.p_serie, previa || null, true);
+  const previa = items.find(i => i.fecha === cuerpo.p_fecha && (i.tipo || 'venta') === (esDev ? 'devolucion' : 'venta') && normSerie_(i.serie) === normSerie_(cuerpo.p_serie));
+  avisoRepetida_(cuerpo.p_serie, previa || null, true, esDev);
+}
+
+/* El servidor rechazó la devolución (falta permiso de gerencia o falta aplicar
+   el SQL en Supabase). Se quita de la lista local y se explica el motivo. */
+function ventaRechazada_(cuerpo){
+  const id = cuerpo.p_captura_id;
+  items = items.filter(i => i.id !== id); save(); render();
+  abrirAviso_('No se guardó la devolución',
+    esc(cuerpo._rechazo || 'El servidor no permitió registrar esta devolución.'),
+    '<button type="button" class="btn-sin-seg" id="avEntendido" onclick="cerrarAviso_()">Entendido</button>');
 }
 
 window.finalizarVenta = function(conSeguro, anios){
@@ -1724,12 +1985,14 @@ window.finalizarVenta = function(conSeguro, anios){
   if(AP_MODO){ _pendingVenta = null; return; }
   if(!_pendingVenta) return;
   const v = _pendingVenta; _pendingVenta = null;
+  const esDev = v.tipo === 'devolucion';
   const item = { id:v.id, serie:v.serie, sku:v.sku, precio:v.precio,
     desc:v.desc, vend:v.vend, fecha:v.fecha, hora:v.hora, seguro:conSeguro,
     segAnios: conSeguro && (anios === 1 || anios === 2) ? anios : null,
-    exhibicion: v.exhibicion === true,
-    // Agrupa los artículos de una misma compra. Ver `cargarVentaAbierta`.
-    grupo: grupoActual() };
+    exhibicion: esDev ? false : (v.exhibicion === true),
+    tipo: esDev ? 'devolucion' : 'venta',
+    // Agrupa los artículos de una misma compra. Las devoluciones van sueltas.
+    grupo: esDev ? null : grupoActual() };
   items.unshift(item); save();
   /* `exhibicion` viaja hasta el final: si se cayera aquí, la venta se guardaría
      como de bodega y descontaría una caja que sigue en el almacén, dejando
@@ -1737,7 +2000,7 @@ window.finalizarVenta = function(conSeguro, anios){
      MAPA otra vez — lo que no se nombra se pierde en silencio. */
   const pend = { id:item.id, fecha:item.fecha, hora:item.hora, serie:item.serie,
     sku:item.sku, desc:item.desc, precio:item.precio, vend:item.vend, seguro:item.seguro, segAnios:item.segAnios,
-    exhibicion: item.exhibicion, grupo: item.grupo };
+    exhibicion: item.exhibicion, grupo: item.grupo, tipo: item.tipo };
   if(v._foto){ photoMap[item.id] = v._foto; pend.foto = true; }
   /* SUPABASE PRIMERO, y por su cuenta (17-ago-2026, fase 5).
 
@@ -1751,7 +2014,7 @@ window.finalizarVenta = function(conSeguro, anios){
      puede tumbar a la otra. La de Supabase es la que manda —de ella salen el
      stock, el Assurant y las comisiones—; la del Sheet queda de respaldo
      mientras dure la doble escritura, y es lo que se borrará en la fase 6. */
-  if(_venta){ _venta.n = (_venta.n || 0) + 1; _venta.vend = item.vend; guardarVentaAbierta(); }
+  if(!esDev && _venta){ _venta.n = (_venta.n || 0) + 1; _venta.vend = item.vend; guardarVentaAbierta(); }
   // `_nueva`: ver `_sbInsertar`, decide si «duplicada» es un reintento u otra captura.
   const cuerpoSb = _sbCuerpo(pend); cuerpoSb._nueva = true;
   sbPend.push(cuerpoSb); saveSbPend(); flushSupabase();
@@ -1767,14 +2030,20 @@ window.finalizarVenta = function(conSeguro, anios){
   // La fecha también vuelve a hoy (ver «Fecha de la venta»).
   const deOtroDia = item.fecha !== hoyStr();
   fechaVentaAHoy();
+  if(esDev) salirModoDevolucion();
   /* De vuelta al paso 1: la venta se cerró y lo siguiente es otra foto. Sin
      esto el asesor se quedaba mirando una ficha en blanco, sin señal de que
      lo suyo ya se guardó. */
   irPaso(1);
   /* Una venta de otro día no sale en «Capturadas hoy»: el aviso dice dónde quedó,
      o parecería que no se guardó. */
-  toast((conSeguro ? '🛡️ Con Assurant · Agregada ✓' : 'Agregada ✓ · sin seguro')
-    + (deOtroDia ? ' · en el ' + item.fecha.replace(/\/\d{4}$/, '') : ''), 'ok');
+  if(esDev){
+    toast((conSeguro ? '↩️ Devolución registrada · con Assurant ✓' : '↩️ Devolución registrada · sin seguro ✓')
+      + (deOtroDia ? ' · en el ' + item.fecha.replace(/\/\d{4}$/, '') : ''), 'ok');
+  }else{
+    toast((conSeguro ? '🛡️ Con Assurant · Agregada ✓' : 'Agregada ✓ · sin seguro')
+      + (deOtroDia ? ' · en el ' + item.fecha.replace(/\/\d{4}$/, '') : ''), 'ok');
+  }
 };
 
 /* ==========================================================
@@ -2155,6 +2424,9 @@ async function processImage(file){
 
   const okSerie = !!$('serie').value.trim();
   const okProd  = !!$('sku').value.trim();
+  if(_modoDevolucion && okSerie){
+    buscarSerieDevolucion_($('serie').value.trim());
+  }
   if(okSerie || okProd){
     beep(); if('vibrate' in navigator) navigator.vibrate(60);
     /* El mensaje dice DE DÓNDE salió la serie, porque no se comprueban
@@ -2164,7 +2436,7 @@ async function processImage(file){
     const delTexto = /^ocr/.test(r.viaSerie || '');
     if(okSerie && okProd)  toast(delTexto ? 'Producto ✓ · serie leída del texto: compárala con la etiqueta' : 'Serie y producto leídos ✓', 'ok');
     else if(okSerie){
-      if(AP_MODO) toast(delTexto ? 'Serie leída del texto · compárala con la etiqueta' : 'Serie leída ✓', 'ok');
+      if(AP_MODO || _modoDevolucion) toast(delTexto ? 'Serie leída del texto · compárala con la etiqueta' : 'Serie leída ✓', 'ok');
       else        toast(delTexto ? 'Serie leída del texto (compárala) · falta el producto: escanea el código o escribe el SKU'
                                  : 'Serie leída · falta el producto: escanea el código o escribe el SKU', 'warn');
     }
@@ -2339,6 +2611,7 @@ async function cargarVentasDia(dia){
     }
     // Supabase devuelve filas; el panel espera las claves cortas del GAS.
     _vdVentas = filas.map(function(v){
+      const esDev = (v.tipo === 'devolucion') || (v.clase === 'devolucion');
       return { serie:v.serie||'', sku:v.sku||'', desc:v.descripcion||'',
                precio: v.precio==null ? '' : String(v.precio),
                vend:v.vendedor||'', hora: v.vendida_en ? String(v.vendida_en).slice(11,16) : '',
@@ -2356,8 +2629,9 @@ async function cargarVentasDia(dia){
                entrega: v.entrega || '',
                // Cuándo se cobró el apartado: dice en qué corte está su ticket
                cobrado: v.cobrado_en ? String(v.cobrado_en).slice(0,10) : '',
-               // 'venta' | 'entrega' | 'cobro' — un cobro todavía no tiene equipo
-               clase: v.clase || 'venta',
+               // 'venta' | 'entrega' | 'cobro' | 'devolucion'
+               clase: esDev ? 'devolucion' : (v.clase || 'venta'),
+               tipo: esDev ? 'devolucion' : 'venta',
                // El número de venta del día: agrupa los artículos de una compra
                num: v.venta_num || 0 };
     });
@@ -2391,15 +2665,19 @@ function fechaCortaCS_(txt){
   return Number(m[3]) + ' ' + (MESES[Number(m[2]) - 1] || m[2]);
 }
 
-/* La pastilla que dice qué es cada renglón. Tres cosas distintas:
+/* La pastilla que dice qué es cada renglón. Cuatro cosas distintas:
 
-     cobro    – se pagó HOY y todavía no hay equipo. Cuenta para el Assurant de
-                hoy, y por eso tiene que estar en la lista: si no, el porcentaje
-                sube y las filas de abajo no lo explican.
-     entrega  – el equipo sale hoy, pero se cobró otro día. NO cuenta para hoy;
-                la fecha dice en qué corte está su ticket.
-     venta    – lo normal, sin pastilla. */
+     devolucion – equipo devuelto; descuenta venta/Assurant y regresa +1 a stock.
+     cobro      – se pagó HOY y todavía no hay equipo. Cuenta para el Assurant de
+                  hoy, y por eso tiene que estar en la lista: si no, el porcentaje
+                  sube y las filas de abajo no lo explican.
+     entrega    – el equipo sale hoy, pero se cobró otro día. NO cuenta para hoy;
+                  la fecha dice en qué corte está su ticket.
+     venta      – lo normal, sin pastilla. */
 function etiquetaVenta_(v){
+  if(v.clase === 'devolucion' || v.tipo === 'devolucion'){
+    return '<span class="vd-ent vd-dev">↩️ devolución</span>';
+  }
   if(v.clase === 'cobro'){
     return '<span class="vd-ent vd-cobro">💵 apartado cobrado hoy'
          + (v.entrega === 'traspaso' ? ' · traspaso' : '') + '</span>';
@@ -2433,13 +2711,14 @@ function pintarVentasDia(){
   const dia = _vdFecha || new Date();
   const ya  = copiadasDe(fechaGas(dia));
   $('vdFechaTxt').textContent = fechaBonita(dia);
-  /* Los cobros no son equipos que hayan salido de la tienda: se cuentan aparte.
-     Meterlos en «N equipos» haría que el número no cuadre con lo que se entregó
-     ni con lo que se cobró — ni una cosa ni la otra. */
+  /* Cobros y devoluciones se cuentan aparte para que «N equipos» cuadre con
+     las salidas reales de mercancía del día. */
   const _nCobros = _vdVentas.filter(v => v.clase === 'cobro').length;
-  const _nEquipos = _vdVentas.length - _nCobros;
+  const _nDevs   = _vdVentas.filter(v => v.clase === 'devolucion').length;
+  const _nEquipos = _vdVentas.length - _nCobros - _nDevs;
   $('vdN').textContent = _nEquipos + (_nEquipos === 1 ? ' equipo' : ' equipos')
-                       + (_nCobros ? ' · ' + _nCobros + ' cobro' + (_nCobros===1?'':'s') : '');
+                       + (_nCobros ? ' · ' + _nCobros + ' cobro' + (_nCobros===1?'':'s') : '')
+                       + (_nDevs ? ' · ' + _nDevs + (_nDevs===1?' devolución':' devoluciones') : '');
   /* AGRUPADO POR VENTA (20-ago-2026). Un cliente que se lleva dos equipos sale
      como una venta con sus dos artículos, y cada artículo conserva su serie,
      su descripción y su precio: es lo que se coteja contra el ticket.
@@ -2456,16 +2735,20 @@ function pintarVentasDia(){
   $('vdLista').innerHTML = _vdVentas.length
     ? grupos.map(g => {
         const varios = g.items.length > 1;
-        const tot = g.items.reduce((s, v) =>
-          s + (Number(String(v.precio).replace(/[^0-9.]/g,'')) || 0), 0);
+        const tot = g.items.reduce((s, v) => {
+          const p = Number(String(v.precio).replace(/[^0-9.]/g,'')) || 0;
+          return s + (v.clase === 'devolucion' ? -p : p);
+        }, 0);
         const cab = varios
           ? `<div class="vd-cab">Venta ${g.num} · ${g.items.length} artículos
-               <b>$${tot.toLocaleString('es-MX')}</b></div>`
+               <b>${tot < 0 ? '−$' + Math.abs(tot).toLocaleString('es-MX') : '$' + tot.toLocaleString('es-MX')}</b></div>`
           : '';
         return cab + g.items.map(v => {
           const i = _vdVentas.indexOf(v);
+          const esDev = v.clase === 'devolucion';
+          const pNum = Number(String(v.precio).replace(/[^0-9.]/g,'')||0);
           return `<div class="vd-fila${ya.indexOf(v.serie) >= 0 ? ' hecha' : ''}${
-              v.clase === 'cobro' ? ' cobro' : (v.entrega ? ' entrega' : '')}${
+              esDev ? ' devolucion' : (v.clase === 'cobro' ? ' cobro' : (v.entrega ? ' entrega' : ''))}${
               varios ? ' engrupo' : ''}" id="vdf${i}" onclick="copiarSerie(${i})">
             <div class="txt">
               <div class="vd-serie">${v.serie ? esc(v.serie) : '<span class="vd-sinserie">sin equipo todavía</span>'}${etiquetaVenta_(v)}</div>
@@ -2475,16 +2758,16 @@ function pintarVentasDia(){
                 ${/* La del sistema, chica: con ella se coteja contra el POS.
                      Escapada desde el 22-sep-2026 — iba cruda al innerHTML. */
                   v.desc ? `<span class="vd-sis">${esc(v.desc)}</span>` : '<span>sin descripción</span>'}
-                <span class="precio">$${Number(String(v.precio).replace(/[^0-9.]/g,'')||0).toLocaleString('es-MX')}</span>
+                <span class="precio">${esDev ? '−$' : '$'}${pNum.toLocaleString('es-MX')}</span>
                 ${insigniaSeguro_(v)}
                 ${v.vend ? '<span>· ' + esc(v.vend) + '</span>' : ''}
               </div>
             </div>
             ${v.foto ? `<button class="vd-lupa" title="Ver la foto de esta captura"
                  onclick="event.stopPropagation(); verFoto('${v.captura_id}','${(v.serie||'').replace(/'/g,'')}')">🔍</button>` : ''}
-            ${PUEDE_EDITAR && v.captura_id ? `<button class="vd-lupa" title="Corregir esta venta"
+            ${PUEDE_EDITAR && v.captura_id ? `<button class="vd-lupa" title="${esDev ? 'Corregir esta devolución' : 'Corregir esta venta'}"
                  onclick="event.stopPropagation(); abrirEditarVenta(${i})">✏️</button>` : ''}
-            ${PUEDE_EDITAR && v.captura_id ? `<button class="vd-lupa" title="Borrar esta venta"
+            ${PUEDE_EDITAR && v.captura_id ? `<button class="vd-lupa" title="${esDev ? 'Borrar esta devolución' : 'Borrar esta venta'}"
                  onclick="event.stopPropagation(); borrarVentaDia(${i})">🗑️</button>` : ''}
             <div class="vd-check">✓</div>
           </div>`;
@@ -4134,6 +4417,7 @@ window.abrirEditarVenta = function(i){
   if(!v || !v.captura_id) return;
   _edIdx = i;
   _edSkuOriginal = v.sku || '';
+  if($('edTit')) $('edTit').textContent = (v.clase === 'devolucion') ? 'Corregir devolución' : 'Corregir venta';
   $('edSerie').value  = v.serie || '';
   $('edSku').value    = v.sku || '';
   $('edDesc').value   = v.desc || '';
@@ -4425,6 +4709,7 @@ function vdContar(){
      que no va a encontrar y no sabe por qué. */
   const ent    = _vdVentas.filter(v => v.clase === 'entrega').length;
   const cobros = _vdVentas.filter(v => v.clase === 'cobro').length;
+  const devs   = _vdVentas.filter(v => v.clase === 'devolucion').length;
   const nota = (t, color) => `<div style="margin-top:6px;font-size:11.5px;color:${color};line-height:1.4">${t}</div>`;
   $('vdAyuda').innerHTML = txt
     + (ent ? nota(`${ent} ${ent === 1 ? 'es una entrega' : 'son entregas'} de apartado · `
@@ -4435,6 +4720,9 @@ function vdContar(){
     + (cobros ? nota(`${cobros} apartado${cobros===1?'':'s'} cobrado${cobros===1?'':'s'} hoy · `
                    + `sí cuenta${cobros===1?'':'n'} para el Assurant, el equipo se entrega después`,
                    'var(--ok)') : '')
+    + (devs ? nota(`↩️ ${devs} ${devs===1?'devolución':'devoluciones'} · `
+                 + `descuenta${devs===1?'':'n'} venta y Assurant del día y regresa${devs===1?'':'n'} stock a bodega`,
+                 'var(--alerta)') : '')
     + notaAttach_();
 }
 
@@ -4453,12 +4741,18 @@ function vdContar(){
 function notaAttach_(){
   const cuentan = _vdVentas.filter(v => v.clase !== 'entrega' && typeof v.seguro === 'boolean');
   if(!cuentan.length) return '';
-  const con = cuentan.filter(v => v.seguro).length;
-  const pct = Math.round(con * 100 / cuentan.length);
+  const con = cuentan.reduce((s, v) => s + (v.seguro ? (v.clase === 'devolucion' ? -1 : 1) : 0), 0);
+  const tot = cuentan.reduce((s, v) => s + (v.clase === 'devolucion' ? -1 : 1), 0);
+  if(tot <= 0){
+    return `<div style="margin-top:6px;font-size:11.5px;color:var(--tinta-2);line-height:1.4">`
+         + `🛡️ Assurant del día · neto ${tot} equipo${Math.abs(tot)===1?'':'s'} (con devoluciones)`
+         + `</div>`;
+  }
+  const pct = Math.max(0, Math.round(con * 100 / tot));
   // El semáforo de la tienda: meta 25%, ámbar entre 15 y 25.
   const color = pct >= 25 ? 'var(--ok)' : pct >= 15 ? 'var(--naranja)' : 'var(--rojo)';
   return `<div style="margin-top:6px;font-size:11.5px;color:${color};line-height:1.4">`
-       + `🛡️ Assurant del día · <b>${con} de ${cuentan.length}</b> con seguro (${pct}%)`
+       + `🛡️ Assurant del día · <b>${con} de ${tot}</b> con seguro (${pct}%)`
        + `</div>`;
 }
 
@@ -4743,6 +5037,14 @@ const MI_EMPNO = (_empCS && _empCS.empno) ? String(_empCS.empno) : '';
 const PUEDE_EDITAR = (_empCS && _empCS.puesto)
   ? _esGestionCS(_empCS.puesto)
   : (localStorage.getItem('hes1217_role') === 'gerente');
+pintarModoDevolucion_();
+if($('serie')){
+  $('serie').addEventListener('blur', function(){
+    if(!_modoDevolucion) return;
+    const s = $('serie').value.trim();
+    if(s && s.toUpperCase() !== _devUltSerie) buscarSerieDevolucion_(s);
+  });
+}
 
 function vendedorDeLaSesion(){
   let emp = null;
@@ -6004,7 +6306,7 @@ refreshEolVenta(); // trae los EOL con 50% activo (solo exhibición)
 <div id="modalEdit" class="vd z80">
   <div class="vd-box alto-92">
     <div class="vd-top">
-      <h2>Corregir venta</h2>
+      <h2 id="edTit">Corregir venta</h2>
       <button class="vd-cerrar" onclick="cerrarEditarVenta()" aria-label="Cerrar">×</button>
     </div>
     <div class="vd-lista panel-cuerpo">
@@ -6048,9 +6350,9 @@ refreshEolVenta(); // trae los EOL con 50% activo (solo exhibición)
 
 <div id="modalSeguro" class="modal-seg">
   <div class="modal-seg-box">
-    <p class="modal-seg-q">¿El equipo va</p>
-    <h2 class="modal-seg-h">con seguro Assurant?</h2>
-    <p class="modal-seg-kpi">KPI crítico · meta &gt;25%</p>
+    <p class="modal-seg-q" id="segQ">¿El equipo va</p>
+    <h2 class="modal-seg-h" id="segH">con seguro Assurant?</h2>
+    <p class="modal-seg-kpi" id="segKpi">KPI crítico · meta &gt;25%</p>
     <!-- «1 año» DESTACADO, NO MARCADO (22-sep-2026, decisión de Ángel).
          En el tablero «1 año» sale marcado porque ahí solo se cotiza. Aquí el
          toque ES el registro: lo que se elija va a la venta y al Assurant
