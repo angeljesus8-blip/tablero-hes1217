@@ -6416,16 +6416,16 @@ Tarjeta compacta **📊 Acumulado del mes** arriba de las herramientas en `index
 - **Pantalla (`index.html`):** `cargarMesMenu_(cfg)` corre al mostrar el menú con `p_token` y caché local prefijada `hes1217_mes_tienda`. Si viene vacío o sin datos, la tarjeta no se pinta.
 - **Prueba:** `pruebas/tablero_mes_resumen.js`.
 
-## Comisión estimada por puesto y seguros en Comisiones *(28-dic-2026, v376)*
+## Comisión estimada por puesto y seguros en Comisiones *(28-dic-2026, v376 · reubicada v377)*
 
-Muestra dentro de cada tarjeta de `comisiones.html` el bloque **💵 Comisión estimada** con el total a cobrar y su desglose por venta y por seguros, usando los montos sin IVA que ya entrega `comisiones_lista` (`venta` y `gar_monto`, sin cambios en Supabase ni en Ventas Semanales).
+Muestra en cada tarjeta de `comisiones.html` cada comisión junto a su propia métrica y el total estimado al cierre, usando los montos sin IVA que ya entrega `comisiones_lista` (`venta` y `gar_monto`, sin cambios en Supabase ni en Ventas Semanales):
 
 - **Regla (28-dic-2026):**
   - **Asesor:** `venta × 0.74%` (`0.0074`).
   - **Subgerente:** `venta × 0.93%` (`0.0093`).
   - **Gerente:** `venta total de tienda × 0.31%` (`0.0031`), sumando `venta` de todas las filas cargadas (gerente y subgerente siempre reciben al equipo completo).
   - **Seguros:** `garantiaMonto × 7%` (`0.07`) sobre sus garantías vendidas sin IVA (si `garantiaMonto` es `null`, muestra `—` y suma solo venta).
-  - Puestos fuera de esas tres tasas no muestran el bloque.
-- **Pantalla (`comisiones.html`):** `calcularComision_(e, ventaTienda)` y `cardEmpleado(e, ventaTiendaOrIdx, arr)` (compatible tanto con `render()` como con `.map(cardEmpleado)` en `pruebas/pantalla_390.js`). Usa solo variables de `estilo.css` (sin colores hex nuevos).
+  - Puestos fuera de esas tres tasas no muestran estas filas.
+- **Orden en tarjeta (`comisiones.html`, v377):** `💵 Comisión por venta` debajo de la venta y meta → `🛡️ Extracobertura` con `💵 Comisión por seguros (7%)` dentro del mismo bloque → `💰 Total estimado` (suma de ambas) → Medallero. `calcularComision_(e, ventaTienda)` y `cardEmpleado(e, ventaTiendaOrIdx, arr)` mantienen compatibilidad con `.map(cardEmpleado)` en `pruebas/pantalla_390.js` y usan solo variables de `estilo.css`.
 - **Prueba:** `pruebas/comisiones_solo_mia.js` (bloque 10).
 
