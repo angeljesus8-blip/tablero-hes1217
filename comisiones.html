@@ -66,6 +66,16 @@
   .med-cnt { font-size:var(--t-lg); font-weight:800; color:var(--tinta); margin-top:2px; font-variant-numeric:tabular-nums; }
   .med-mto { font-size:var(--t-sm); color:var(--tinta-2); font-weight:600; margin-top:1px; font-variant-numeric:tabular-nums; }
 
+  .comis { margin-top:10px; padding-top:10px; border-top:1px dashed var(--linea); }
+  .comis-top { display:flex; align-items:baseline; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+  .comis-top .extra-head { margin-bottom:0; }
+  .comis-tot { font-size:var(--t-xl); font-weight:800; color:var(--ok); font-variant-numeric:tabular-nums; }
+  .comis-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .comis-box { background:var(--fondo); border:1px solid var(--linea); border-radius:var(--r-sm); padding:8px 10px; }
+  .comis-lbl { font-size:var(--t-xs); font-weight:700; color:var(--tinta-2); }
+  .comis-val { font-size:var(--t-lg); font-weight:800; color:var(--tinta); margin-top:2px; font-variant-numeric:tabular-nums; }
+  .comis-sub { font-size:var(--t-xs); color:var(--tinta-3); font-weight:600; margin-top:1px; font-variant-numeric:tabular-nums; }
+
   footer { text-align:center; font-size:10px; color:var(--tinta-3); margin-top:24px; padding:0 16px; }
 </style>
 </head>
@@ -266,7 +276,78 @@ function muestraMedallero_(puesto){
   return p.indexOf('asesor') === 0 || p.indexOf('subgerente') === 0;
 }
 
-function cardEmpleado(e){
+/* Comisión estimada por lo que llevan (sin IVA — `venta` y `garantiaMonto` ya
+   vienen sin IVA desde Ventas Semanales / Sonar).
+   - Asesor:     0.74% de su venta individual
+   - Subgerente: 0.93% de su venta individual
+   - Gerente:    0.31% de la venta total de la tienda
+   - Seguros:    7% del valor de la garantía vendida sin IVA */
+const TASA_VENTA_ = {
+  asesor:     { factor: 0.0074, etiqueta: '0.74% de venta',  esTienda: false },
+  subgerente: { factor: 0.0093, etiqueta: '0.93% de venta',  esTienda: false },
+  gerente:    { factor: 0.0031, etiqueta: '0.31% de tienda', esTienda: true }
+};
+const TASA_SEGURO_ = 0.07;
+
+function rolComision_(puesto){
+  const p = String(puesto || '').toLowerCase()
+              .normalize('NFD').replace(new RegExp('[\\u0300-\\u036f]','g'), '').trim();
+  if(p.indexOf('subgerente') === 0) return 'subgerente';
+  if(p.indexOf('gerente') === 0)    return 'gerente';
+  if(p.indexOf('asesor') === 0)     return 'asesor';
+  return '';
+}
+
+function redondear2_(n){
+  return Math.round(((Number(n) || 0) + Number.EPSILON) * 100) / 100;
+}
+
+function calcularComision_(e, ventaTienda){
+  const rol = rolComision_(e && e.puesto);
+  const cfg = TASA_VENTA_[rol];
+  if(!cfg) return null;
+  const baseVenta = cfg.esTienda ? (Number(ventaTienda) || 0) : (Number(e.venta) || 0);
+  const porVenta = redondear2_(baseVenta * cfg.factor);
+  const tieneGar = e && e.garantiaMonto != null && !isNaN(Number(e.garantiaMonto));
+  const porSeguros = tieneGar ? redondear2_(Number(e.garantiaMonto) * TASA_SEGURO_) : null;
+  const total = redondear2_(porVenta + (porSeguros || 0));
+  return {
+    rol: rol,
+    etiquetaVenta: cfg.etiqueta,
+    porVenta: porVenta,
+    tieneGar: tieneGar,
+    porSeguros: porSeguros,
+    total: total
+  };
+}
+
+function cardEmpleado(e, ventaTiendaOrIdx, arr){
+  const ventaTienda = Array.isArray(arr)
+    ? arr.reduce((s, x) => s + (Number(x && x.venta) || 0), 0)
+    : (typeof ventaTiendaOrIdx === 'number'
+        ? ventaTiendaOrIdx
+        : (D.empleados || []).reduce((s, x) => s + (Number(x && x.venta) || 0), 0));
+  const c = calcularComision_(e, ventaTienda);
+  const comision = c
+    ? `<div class="comis">
+        <div class="comis-top">
+          <div class="extra-head">💵 Comisión estimada</div>
+          <div class="comis-tot">${money(c.total)}</div>
+        </div>
+        <div class="comis-grid">
+          <div class="comis-box">
+            <div class="comis-lbl">Por venta</div>
+            <div class="comis-val">${money(c.porVenta)}</div>
+            <div class="comis-sub">${c.etiquetaVenta}</div>
+          </div>
+          <div class="comis-box">
+            <div class="comis-lbl">Por seguros</div>
+            <div class="comis-val">${c.tieneGar ? money(c.porSeguros) : '—'}</div>
+            <div class="comis-sub">7% de garantía</div>
+          </div>
+        </div>
+      </div>`
+    : '';
   const extra = (e.garantiaPct == null)
     ? `<div class="extra"><div class="extra-head">🛡️ Extracobertura</div><div class="extra-none">Sin datos en este periodo.</div></div>`
     : `<div class="extra">
@@ -304,6 +385,7 @@ function cardEmpleado(e){
     </div>
     <div class="venta-row"><span class="venta">${money(e.venta)}</span><span class="venta-lbl">venta para comisión</span></div>
     <div class="meta">${alcanceBadge(e.alcance)}<span class="badge">${e.pptoPct}% de aplicación</span></div>
+    ${comision}
     ${extra}
     ${medallero}
   </div>`;
@@ -345,11 +427,12 @@ function render(){
         + 'en el reporte.</div>';
     return;
   }
+  const ventaTienda = list.reduce((s, x) => s + (Number(x.venta) || 0), 0);
   document.getElementById('app').innerHTML =
     (VEO_TODAS
       ? `<div class="grupo-titulo">👥 Equipo — ${list.length} integrante${list.length!==1?'s':''}</div>`
       : `<div class="grupo-titulo">💰 Tu comisión</div>`) +
-    list.map(cardEmpleado).join('');
+    list.map(e => cardEmpleado(e, ventaTienda)).join('');
 }
 render();
 
