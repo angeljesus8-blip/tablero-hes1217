@@ -362,12 +362,37 @@ async function abrir(quien, servidor, cacheVieja, sesion){
     }
   }
 
+  /* ── 11 · Subgerente ve a asesores y la suya, pero NUNCA al gerente ─── */
+  {
+    const SUBGER = { empno:'900002', nombre:'BENI SUBGER', puesto:'Subgerente de Tienda' };
+    // Incluso con caché vieja y servidor viejo (devolviendo todas las filas),
+    // la fila del gerente se borra de la caché y nunca se pinta.
+    const r = await abrir(SUBGER, 'viejo', true);
+    if(!r.error){
+      const guardada = r.cache();
+      ok('caché vieja del subgerente se limpia sin la fila del gerente',
+         guardada && guardada.empleados.every(e => !/^gerente/i.test(e.puesto || ''))
+         && guardada.empleados.some(e => e.empNo === '900002')
+         && guardada.empleados.some(e => e.empNo === '900003'),
+         JSON.stringify(guardada && guardada.empleados.map(e => e.empNo)));
+      await esperar();
+      const txt = r.pantalla();
+      ok('subgerente NO ve la comisión del gerente (ANA GERENTE)', txt.indexOf('ANA GERENTE') < 0);
+      ok('subgerente sí ve su propia comisión (BENI SUBGER · $1,395.00)',
+         txt.indexOf('BENI SUBGER') >= 0 && txt.indexOf('$1,395.00') >= 0);
+      ok('subgerente sí ve a los asesores (CARO ASESORA y DANI ASESOR)',
+         txt.indexOf('CARO ASESORA') >= 0 && txt.indexOf('DANI ASESOR') >= 0);
+      ok('el conteo del equipo muestra solo 3 integrantes (sin el gerente)',
+         txt.indexOf('3 integrantes') >= 0, txt.slice(0, 120));
+    }
+  }
+
   if(fallos.length){
     console.log('comisiones · solo la mía: ' + fallos.length + ' fallo(s)');
     fallos.forEach(f => console.log('   · ' + f));
     process.exit(1);
   }
   console.log('comisiones · solo la mía: caché, respaldo y SQL sin pegar — por ninguna de las tres se cuela; '
-            + 'y el gerente por correo sí ve al equipo, firmando con su sesión');
+            + 'el gerente por correo sí ve al equipo y el subgerente ve asesores sin ver al gerente');
 
 })();
