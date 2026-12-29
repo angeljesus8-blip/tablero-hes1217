@@ -209,7 +209,23 @@ body { font-family:'Montserrat',sans-serif; background:var(--fondo); color:var(-
    especificidad. Lo que sigue inline es estado o un caso único. */
 .mt5{ margin-top:5px; } .mt6{ margin-top:6px; } .mt8{ margin-top:8px; } .mt10{ margin-top:10px; }
 .mt12{ margin-top:12px; } .mt14{ margin-top:14px; }
-.mb4{ margin-bottom:4px; } .mb6{ margin-bottom:6px; } .mb8{ margin-bottom:8px; }
+.mb4{ margin-bottom:4px; } .mb6{ margin-bottom:6px; } .mb8{ margin-bottom:8px; } .mb14{ margin-bottom:14px; }
+/* Estadística de consultas a Comisiones (solo gerente) */
+.vis-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+.vis-head h2{ margin-bottom:0; }
+.vis-dias{ display:flex; gap:5px; }
+.vis-d{ border:1px solid var(--borde); background:var(--superficie); color:var(--tinta-2); border-radius:8px; padding:4px 9px; font-family:inherit; font-size:11.5px; font-weight:700; cursor:pointer; }
+.vis-d.on{ background:var(--rojo); border-color:var(--rojo); color:var(--superficie); }
+.vis-row{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 0; border-bottom:1px solid var(--linea); flex-wrap:wrap; }
+.vis-row:last-child{ border-bottom:none; }
+.vis-nom b{ display:block; font-size:13px; color:var(--tinta); }
+.vis-nom span{ font-size:11px; color:var(--tinta-3); }
+.vis-stat{ text-align:right; font-variant-numeric:tabular-nums; }
+.vis-pill{ display:inline-block; font-size:11px; font-weight:800; padding:2px 8px; border-radius:var(--r-pill); background:var(--ok-bg); color:var(--ok); }
+.vis-pill.cero{ background:var(--alerta-bg); color:var(--alerta); }
+.vis-meta{ font-size:11px; color:var(--tinta-2); margin-top:2px; }
+.vis-rec{ display:flex; justify-content:space-between; gap:8px; font-size:11.5px; padding:5px 0; border-bottom:1px solid var(--linea); color:var(--tinta-2); }
+.vis-rec:last-child{ border-bottom:none; }
 .f1{ flex:1; } .centro{ text-align:center; } .suave{ color:var(--tinta-3); } .clic{ cursor:pointer; }
 .t-sm{ font-size:11.5px; } .t-rojo{ color:var(--rojo); } .t-ok{ color:var(--ok); }
 /* Los «vacío» iban casi blancos (1.4:1): no se leían. */
@@ -518,6 +534,23 @@ body { font-family:'Montserrat',sans-serif; background:var(--fondo); color:var(-
 
   <!-- COMISIONES Y EXTRACOBERTURA -->
   <div class="pane" id="pane-comis">
+    <div class="card mb14" id="comisVisitasCard" style="display:none">
+      <div class="vis-head">
+        <h2>👀 Quién consulta comisiones</h2>
+        <div class="vis-dias" id="comisVisitasDias">
+          <button type="button" class="vis-d" data-dias="7" onclick="cargarVisitasComisiones(7)">7 d</button>
+          <button type="button" class="vis-d" data-dias="15" onclick="cargarVisitasComisiones(15)">15 d</button>
+          <button type="button" class="vis-d on" data-dias="30" onclick="cargarVisitasComisiones(30)">30 d</button>
+        </div>
+      </div>
+      <p class="note" id="comisVisitasResumen">Cargando…</p>
+      <div id="comisVisitasLista"></div>
+      <details class="mt8" id="comisVisitasRecWrap" style="display:none">
+        <summary class="pie-chico clic">🕒 Ver últimas entradas</summary>
+        <div id="comisVisitasRecientes" class="mt6"></div>
+      </details>
+    </div>
+
     <div class="card">
       <h2>📊 Captura de "Comisiones HES" (Sonar)</h2>
       <p class="note">En Sonar selecciona la tabla, <b>Ctrl+C</b>, clic en el cuadro y <b>Ctrl+V</b>.</p>
@@ -4601,6 +4634,7 @@ async function guardarComisiones(){
 async function cargarComisionesCloud(){
   const el = document.getElementById('comisCloudInfo');
   el.innerHTML = '<p class="vacio-chico">Cargando…</p>';
+  cargarVisitasComisiones();
   try{
     // comisiones_lista devuelve FILAS; aqui se espera {actualizado, periodo…,
     // empleados:[…]}, que es la forma que armaba el Apps Script.
@@ -4633,6 +4667,116 @@ async function cargarComisionesCloud(){
       data.empleados.map(e=>`<div class="prev-item"><strong>${escHtml(e.nombre)}</strong><span>${escHtml(e.puesto||'')} · venta ${money(e.venta)} · ${e.alcance}% de meta${e.garantiaPct!=null?' · '+e.garantiaPct+'% garantía':''}</span></div>`).join('');
   }catch(e){
     el.innerHTML = '<p class="vacio-chico">Error al cargar.</p>';
+  }
+}
+
+/* ── Estadística de quién consulta comisiones (29-dic-2026) ──────────────
+   Solo GERENTE (sin subgerente). Quien decide es `es_gerente_` en el servidor:
+   si responde `{ok:false, error:'solo_gerente'}` la tarjeta se queda oculta. */
+let _visitasDias = 30;
+function _esGerenteLocal_(){
+  try{
+    const e = JSON.parse(localStorage.getItem('hes1217_empleado') || 'null');
+    if(e && e.puesto){
+      const p = String(e.puesto).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+      return p.indexOf('gerente') === 0;
+    }
+    return localStorage.getItem('hes1217_role') === 'gerente';
+  }catch(ex){ return false; }
+}
+function fmtFechaVisita_(iso){
+  if(!iso) return '—';
+  const d = new Date(iso);
+  if(isNaN(d.getTime())) return '—';
+  try{
+    return d.toLocaleString('es-MX', {
+      timeZone: 'America/Mexico_City',
+      day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false
+    }).replace(',', ' ·');
+  }catch(ex){
+    return String(iso).slice(0, 16).replace('T', ' ');
+  }
+}
+async function cargarVisitasComisiones(dias){
+  const card = document.getElementById('comisVisitasCard');
+  const resEl = document.getElementById('comisVisitasResumen');
+  const listEl = document.getElementById('comisVisitasLista');
+  const recWrap = document.getElementById('comisVisitasRecWrap');
+  const recEl = document.getElementById('comisVisitasRecientes');
+  if(!card || !resEl || !listEl) return;
+
+  if(typeof dias === 'number' && dias > 0) _visitasDias = dias;
+  document.querySelectorAll('#comisVisitasDias .vis-d').forEach(b => {
+    b.classList.toggle('on', Number(b.getAttribute('data-dias')) === _visitasDias);
+  });
+
+  if(!sb && !initSB()){ card.style.display = 'none'; return; }
+  try{
+    const r = await sb.rpc('comisiones_visitas_resumen', {
+      p_store: String((_cfg && _cfg.store_id) || ''),
+      p_token: GAS_TOKEN,
+      p_dias: _visitasDias
+    });
+    if(r && r.error){
+      const msg = String(r.error.message || r.error.code || '');
+      if((/PGRST202|Could not find the function/i.test(msg)) && _esGerenteLocal_()){
+        card.style.display = '';
+        resEl.textContent = 'Falta ejecutar SQL Celular/comisiones_visitas.sql en Supabase para ver esta estadística.';
+        listEl.innerHTML = '';
+        if(recWrap) recWrap.style.display = 'none';
+      }else{
+        card.style.display = 'none';
+      }
+      return;
+    }
+    const d = r && r.data;
+    if(!d || d.ok !== true){
+      // Subgerente o sin permiso de gerente: la tarjeta no se enseña.
+      card.style.display = 'none';
+      return;
+    }
+    card.style.display = '';
+    const totVis = Number(d.total_visitas) || 0;
+    const entraron = Number(d.activos_que_entraron) || 0;
+    const totAct = Number(d.total_activos) || 0;
+    const dVent = Number(d.dias) || _visitasDias;
+    resEl.innerHTML = `Últimos <b>${dVent} días</b>: <b>${totVis}</b> visita${totVis===1?'':'s'} · entraron <b>${entraron} de ${totAct}</b> integrantes activos (recargas en menos de 5 min cuentan como 1).`;
+
+    const personas = Array.isArray(d.por_persona) ? d.por_persona : [];
+    if(!personas.length){
+      listEl.innerHTML = '<p class="vacio-chico">Sin integrantes activos para mostrar.</p>';
+    }else{
+      listEl.innerHTML = personas.map(p => {
+        const v = Number(p.visitas) || 0;
+        const dd = Number(p.dias_distintos) || 0;
+        const pillCls = v > 0 ? 'vis-pill' : 'vis-pill cero';
+        const pillTxt = v + ' visita' + (v === 1 ? '' : 's');
+        const meta = v > 0
+          ? `${dd} día${dd===1?'':'s'} · última: ${escHtml(fmtFechaVisita_(p.ultima_vez))}`
+          : 'Sin entrar en este periodo';
+        return `<div class="vis-row">`
+          + `<div class="vis-nom"><b>${escHtml(p.nombre || p.empno || '—')}</b><span>${escHtml(p.puesto || '')}</span></div>`
+          + `<div class="vis-stat"><span class="${pillCls}">${pillTxt}</span><div class="vis-meta">${meta}</div></div>`
+          + `</div>`;
+      }).join('');
+    }
+
+    const recientes = Array.isArray(d.recientes) ? d.recientes : [];
+    if(recWrap && recEl){
+      if(recientes.length){
+        recWrap.style.display = '';
+        recEl.innerHTML = recientes.map(x =>
+          `<div class="vis-rec"><span><b>${escHtml(x.nombre || x.empno || '—')}</b></span><span>${escHtml(fmtFechaVisita_(x.visto_en))}</span></div>`
+        ).join('');
+      }else{
+        recWrap.style.display = 'none';
+        recEl.innerHTML = '';
+      }
+    }
+  }catch(e){
+    // Sin red o error inesperado: ocultamos la tarjeta si aún no estaba abierta.
+    if(card.style.display === 'none') return;
+    resEl.textContent = 'No se pudieron cargar las visitas. Revisa tu conexión e intenta de nuevo.';
   }
 }
 

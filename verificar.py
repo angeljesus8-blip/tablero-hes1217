@@ -2127,7 +2127,7 @@ def r_pruebas():
                'captura_apartado_y_precio.js',
                'horario_checadas.js', 'horario_sabado_tarde.js', 'horario_silla_comida.js',
                'horario_solicitudes.js', 'horario_limite_46h.js', 'captura_devoluciones.js',
-               'tablero_mes_resumen.js')
+               'tablero_mes_resumen.js', 'comisiones_visitas.js')
 
     # La lista de arriba es explícita a propósito —así falta un archivo y se
     # nota—, pero eso deja el hueco contrario: una prueba escrita y no añadida

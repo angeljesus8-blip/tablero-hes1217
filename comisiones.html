@@ -573,6 +573,22 @@ async function comisionesDeSupabase(){
   }catch(e){ return null; }
 }
 
+let _visitaRegistrada = false;
+function registrarVisitaComisiones_(){
+  if(_visitaRegistrada || !_storeId) return;
+  if(!VEO_TODAS && !MI_EMPNO) return;
+  if(!GAS_TOKEN && !_tokenSesion) return;
+  _visitaRegistrada = true;
+  const ctl = new AbortController();
+  const t = setTimeout(function(){ ctl.abort(); }, 5000);
+  fetch(SB_URL_CO + '/rest/v1/rpc/comisiones_visita_registrar', {
+    method:'POST', signal: ctl.signal,
+    headers:{ apikey:SB_KEY_CO, Authorization:'Bearer '+(_tokenSesion || SB_KEY_CO), 'Content-Type':'application/json' },
+    body: JSON.stringify({ p_store: String(_storeId), p_token: GAS_TOKEN })
+  }).catch(function(){ /* estadística opcional: sin red o sin SQL no debe frenar la pantalla */ })
+    .finally(function(){ clearTimeout(t); });
+}
+
 // Trae la versión más reciente desde la nube de esta tienda (si Admin ya la configuró)
 async function refreshComisionesCloud(){
   /* Primero, quién mira — y solo si no se sabía ya. Va ANTES de pedir las
@@ -594,6 +610,9 @@ async function refreshComisionesCloud(){
   }
 
   const sb = await comisionesDeSupabase();
+  // Se registra después de leer comisiones para no frenar el pintado ni cambiar
+  // la petición principal; si falta el SQL o no hay red, la pantalla sigue igual.
+  registrarVisitaComisiones_();
   if(sb){
     D = sb;
     guardarCache_();
