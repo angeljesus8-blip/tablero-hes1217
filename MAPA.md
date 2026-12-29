@@ -6467,3 +6467,14 @@ Registra quién abre `comisiones.html` y muestra el resumen en **Admin → 💰 
   - `comisiones.html`: `registrarVisitaComisiones_()` dispara el registro en segundo plano tras `comisionesDeSupabase()` sin bloquear ni mostrar avisos si falla o falta el SQL.
   - `admin.html`: tarjeta `#comisVisitasCard` (oculta por defecto; solo se muestra cuando el servidor responde `ok:true`) arriba de `#pane-comis`, con filtro 7 / 15 / 30 días y desplegable de últimas entradas.
 - **Prueba:** `pruebas/comisiones_visitas.js`.
+
+## Comisiones: subgerente ve asesores sin ver al gerente *(29-dic-2026, v382)*
+
+Regla de visibilidad en `comisiones_lista`, `comisiones.html` y `admin.html` («Guardado actualmente en la nube»):
+
+- **Gerente** (PIN, correo ligado o cuenta dueña): ve a **todo el equipo** (incluida su propia fila y la venta total de la tienda para su `0.31%`).
+- **Subgerente** (PIN o correo ligado): ve **su comisión y la de los asesores**, pero **NO la del gerente** (`SQL Celular/comisiones_subgerente_sin_gerente.sql`, deshacer en `deshacer_comisiones_subgerente_sin_gerente.sql`).
+  - En el servidor se sustituye `admin_de(p_store)` por `es_gerente_(p_store, p_token)` en la rama de vista completa (porque `admin_de` también deja pasar al subgerente con `admin=true` por correo), y se excluye la fila del gerente con doble filtro (`k.puesto` y `empleados.puesto`).
+  - En `comisiones.html`, `SOY_SUBGERENTE` y `soloLoMio_` limpian además cualquier copia vieja de la fila del gerente guardada en `localStorage`, manteniendo `PUESTOS_GESTION_C` intacto para `r_puestos_gestion`.
+- **Asesor:** solo ve su propia fila, sin cambios.
+- **Prueba:** `pruebas/comisiones_solo_mia.js` (bloque 11).
