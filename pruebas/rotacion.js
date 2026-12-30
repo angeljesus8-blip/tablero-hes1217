@@ -125,6 +125,22 @@ const FILAS_DEMO = [
     primera_entrada_en: '2027-01-05T18:30:00Z', previo_a_rotacion: false,
     vendidas: 0, primera_venta: null, ultima_venta: null, dias_sin_venta: null
   },
+  // Solo exhibición (0 bodega, 1 exhibición, 50 días -> NO debe pintarse naranja ni entrar a +40 d)
+  {
+    sku: '9004001', descripcion: 'BANDA DEMO 11 NG', precio: 1499,
+    precio_pro: null, promo_hasta: null, costo: 900,
+    vigente: false, es_eol: false, stock: 0, exhibicion: 1,
+    primera_entrada_en: null, previo_a_rotacion: true,
+    vendidas: 4, primera_venta: '2026-08-01', ultima_venta: '2026-11-10', dias_sin_venta: 50
+  },
+  // Solo exhibición con 0 ventas (0 bodega, 1 exhibición -> NO debe entrar a Sin ventas)
+  {
+    sku: '9004002', descripcion: 'BANDA DEMO 11 AZ', precio: 1499,
+    precio_pro: null, promo_hasta: null, costo: 900,
+    vigente: false, es_eol: false, stock: 0, exhibicion: 1,
+    primera_entrada_en: null, previo_a_rotacion: true,
+    vendidas: 0, primera_venta: null, ultima_venta: null, dias_sin_venta: null
+  },
   // Agotado (45 días, pero stock=0 -> NO debe entrar en filtro naranja ni dorado)
   {
     sku: '9003001', descripcion: 'AUDIFONO DEMO 4 VD', precio: 4299,
@@ -178,24 +194,28 @@ function abrirRot(opts) {
     && a.llamadas[0].body.p_store === '1217'
     && a.llamadas[0].body.p_token === TOKEN);
 
-  // Contadores de los 5 chips
-  ok('contadores: stock=5, dorado(25-40)=2, naranja(+40)=1, sin_venta=1, todos=6',
-    a.ent.el('cntStock').textContent === '5'
+  // Contadores de los 5 chips (solo_exh cuenta en Con stock, NO en dorado/naranja/sin_venta)
+  ok('contadores: stock=7, dorado(25-40)=2, naranja(+40)=1, sin_venta=1, todos=8',
+    a.ent.el('cntStock').textContent === '7'
     && a.ent.el('cntDorado').textContent === '2'
     && a.ent.el('cntNaranja').textContent === '1'
     && a.ent.el('cntSinVenta').textContent === '1'
-    && a.ent.el('cntTodos').textContent === '6');
+    && a.ent.el('cntTodos').textContent === '8');
 
   const listaA = a.ent.htmlDe('lista');
-  ok('PIN gerencia: muestra los 5 con stock y oculta el agotado en vista inicial',
+  ok('PIN gerencia: muestra los 7 con stock/exh y oculta el agotado en vista inicial',
     listaA.includes('9001001') && listaA.includes('9001002') && listaA.includes('9001003')
-    && listaA.includes('9001004') && listaA.includes('9002001') && !listaA.includes('9003001'));
+    && listaA.includes('9001004') && listaA.includes('9002001')
+    && listaA.includes('9004001') && listaA.includes('9004002') && !listaA.includes('9003001'));
+  ok('PIN gerencia: los con bodega van antes que los solo exhibición en orden rezago',
+    listaA.indexOf('9001004') < listaA.indexOf('9004001')
+    && listaA.indexOf('9001004') < listaA.indexOf('9004002'));
   ok('PIN gerencia: distingue fecha real vs Previo al registro',
     listaA.includes('5 ene 2027') && listaA.includes('Previo al registro'));
   ok('PIN gerencia: escapa HTML/XSS de descripciones',
     !listaA.includes('<img src=x') && listaA.includes('&lt;img src=x'));
 
-  // Colores de tarjeta (dorado 25-40, naranja +40, sin-venta 0, verde <25)
+  // Colores de tarjeta (dorado 25-40, naranja +40, sin-venta 0, verde <25, solo_exh neutro)
   const cardsPorSku = {};
   for (const r of a.ent.correr('ITEMS')) {
     cardsPorSku[r.sku] = a.ent.correr('renderCard(' + JSON.stringify(r) + ')');
@@ -209,8 +229,12 @@ function abrirRot(opts) {
   ok('color verde (límite 24 d): ni dorado ni naranja, lleva badge ok',
     !cardsPorSku['9001004'].includes('dorado') && !cardsPorSku['9001004'].includes('naranja')
     && cardsPorSku['9001004'].includes('badge ok'));
-  ok('sin ventas: lleva clase sin-venta y badge bad',
+  ok('sin ventas (con bodega): lleva clase sin-venta y badge bad',
     cardsPorSku['9002001'].includes('class="prod sin-venta"') && cardsPorSku['9002001'].includes('badge bad'));
+  ok('solo exhibición 50 d: tarjeta neutra y badge «Solo exhibición · 50 d»',
+    cardsPorSku['9004001'].includes('class="prod"') && cardsPorSku['9004001'].includes('Solo exhibición · 50 d'));
+  ok('solo exhibición 0 vtas: tarjeta neutra y badge «Solo exhibición · 0 vtas»',
+    cardsPorSku['9004002'].includes('class="prod"') && cardsPorSku['9004002'].includes('Solo exhibición · 0 vtas'));
 
   // Promo actual vs Costo promedio (cálculo exacto con IVA 1.16)
   ok('promo + margen positivo (9001001): muestra Promo, 26.0%, +$2,600 y c/IVA $8,584',
@@ -228,13 +252,16 @@ function abrirRot(opts) {
   ok('sin costo (9001003): muestra «Sin costo» y «Sin promo vigente»',
     cardsPorSku['9001003'].includes('Sin costo') && cardsPorSku['9001003'].includes('Sin promo vigente'));
 
-  // Filtros exactos: dorado (25-40) y naranja (+40)
+  // Filtros exactos: dorado (25-40), naranja (+40) y sin_venta solo con bodega > 0
   const fDorado = a.ent.correr("filtrarYOrdenar(ITEMS, 'dorado', '', 'rezago')");
   const fNaranja = a.ent.correr("filtrarYOrdenar(ITEMS, 'naranja', '', 'rezago')");
+  const fSinVenta = a.ent.correr("filtrarYOrdenar(ITEMS, 'sin_venta', '', 'rezago')");
   ok('filtro dorado: devuelve exactamente los 2 de 25–40 d (40d antes que 25d)',
     fDorado.length === 2 && fDorado[0].sku === '9001002' && fDorado[1].sku === '9001003');
-  ok('filtro naranja: devuelve solo el de +40 d con stock (excluye agotado de 45 d y sin ventas)',
+  ok('filtro naranja: devuelve solo el de +40 d con bodega (excluye solo_exh 50 d y agotado 45 d)',
     fNaranja.length === 1 && fNaranja[0].sku === '9001001');
+  ok('filtro sin_venta: devuelve solo el de 0 ventas con bodega (excluye solo_exh 0 vtas)',
+    fSinVenta.length === 1 && fSinVenta[0].sku === '9002001');
 
   // Búsqueda combinada ("tablet demo")
   const qEl = a.ent.el('q');
@@ -250,8 +277,8 @@ function abrirRot(opts) {
   // Filtro "Todo el catálogo" muestra el agotado con "Aún sin entrada"
   qEl.value = '';
   const todos = a.ent.correr("filtrarYOrdenar(ITEMS, 'todos', '', 'mas_vendidos')");
-  ok('filtro todos + orden mas_vendidos: incluye los 6 y pone el de 10 vendidas primero',
-    todos.length === 6 && todos[0].sku === '9001004');
+  ok('filtro todos + orden mas_vendidos: incluye los 8 y pone el de 10 vendidas primero',
+    todos.length === 8 && todos[0].sku === '9001004');
   ok('SKU agotado nuevo sin entrada muestra «Aún sin entrada» y etiqueta EOL',
     cardsPorSku['9003001'].includes('Aún sin entrada') && cardsPorSku['9003001'].includes('EOL'));
 
