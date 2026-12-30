@@ -39,12 +39,22 @@
   /* ── Filtros rápidos + orden ── */
   .controles { display:flex; flex-direction:column; gap:8px; margin-bottom:12px; }
   .chips { display:flex; gap:6px; flex-wrap:wrap; }
-  .chip { font-family:inherit; font-size:var(--t-sm); font-weight:700; padding:7px 11px;
+  .chip { font-family:inherit; font-size:var(--t-sm); font-weight:700; padding:7px 10px;
     border-radius:var(--r-pill); border:1.5px solid var(--linea); background:var(--superficie);
     color:var(--tinta-2); cursor:pointer; display:inline-flex; align-items:center; gap:5px; }
   .chip .cnt { font-size:var(--t-xs); font-weight:800; color:var(--tinta-3); font-variant-numeric:tabular-nums; }
   .chip.on { background:var(--rojo); color:var(--superficie); border-color:var(--rojo); }
   .chip.on .cnt { color:var(--superficie); opacity:.88; }
+
+  .chip.c-dorado { border-color:var(--dorado); background:var(--dorado-bg); color:var(--dorado-tinta); }
+  .chip.c-dorado .cnt { color:var(--dorado-tinta); }
+  .chip.c-dorado.on { background:var(--dorado-tinta); border-color:var(--dorado-tinta); color:var(--superficie); }
+  .chip.c-dorado.on .cnt { color:var(--superficie); }
+
+  .chip.c-naranja { border-color:var(--naranja); background:var(--atencion-bg); color:var(--atencion); }
+  .chip.c-naranja .cnt { color:var(--atencion); }
+  .chip.c-naranja.on { background:var(--atencion); border-color:var(--atencion); color:var(--superficie); }
+  .chip.c-naranja.on .cnt { color:var(--superficie); }
 
   .orden-row { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
   .orden-lbl { font-size:var(--t-xs); font-weight:700; color:var(--tinta-3); text-transform:uppercase; letter-spacing:.4px; }
@@ -66,6 +76,13 @@
   /* ── Tarjeta de producto ── */
   .prod { background:var(--superficie); border:1px solid var(--linea); border-radius:var(--r-md);
     padding:13px 14px; margin-bottom:10px; box-shadow:var(--sombra); }
+  /* Semáforo por días sin venta (v385): 25–40 d dorado, +40 d naranja, 0 ventas rojo */
+  .prod.dorado { border-left:5px solid var(--dorado); background:var(--dorado-bg); border-color:var(--dorado); }
+  .prod.dorado .dato { background:var(--superficie); }
+  .prod.naranja { border-left:5px solid var(--naranja); background:var(--atencion-bg); border-color:var(--naranja); }
+  .prod.naranja .dato { background:var(--superficie); }
+  .prod.sin-venta { border-left:5px solid var(--alerta); }
+
   .prod-top { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
   .prod-head { flex:1; min-width:0; }
   .prod-nom { font-size:var(--t-md); font-weight:800; color:var(--tinta); line-height:1.3; word-break:break-word; }
@@ -77,19 +94,24 @@
   .badge { flex-shrink:0; font-size:var(--t-xs); font-weight:800; padding:4px 8px;
     border-radius:var(--r-sm); white-space:nowrap; font-variant-numeric:tabular-nums;
     background:var(--fondo); color:var(--tinta-2); }
-  .badge.ok   { background:var(--ok-bg);       color:var(--ok); }
-  .badge.warn { background:var(--atencion-bg); color:var(--atencion); }
-  .badge.bad  { background:var(--alerta-bg);   color:var(--alerta); }
-  .badge.eol  { background:var(--info-bg);     color:var(--info); padding:2px 6px; }
+  .badge.ok      { background:var(--ok-bg);       color:var(--ok); }
+  .badge.dorado  { background:var(--superficie);  color:var(--dorado-tinta); border:1.5px solid var(--dorado); }
+  .badge.naranja { background:var(--superficie);  color:var(--atencion);     border:1.5px solid var(--naranja); }
+  .badge.bad     { background:var(--alerta-bg);   color:var(--alerta); }
+  .badge.eol     { background:var(--info-bg);     color:var(--info); padding:2px 6px; }
+  .badge.pro     { background:var(--ok-bg);       color:var(--ok);   padding:2px 6px; }
 
-  .datos { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:10px; }
+  .datos { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:9px; }
   .dato { background:var(--fondo); border-radius:var(--r-sm); padding:7px 9px; min-width:0; }
   .dato-k { font-size:var(--t-xs); font-weight:700; color:var(--tinta-3); }
   .dato-v { font-size:var(--t-sm); font-weight:800; color:var(--tinta); margin-top:2px;
     font-variant-numeric:tabular-nums; line-height:1.25; }
   .dato-v.suave { color:var(--tinta-2); font-weight:600; }
-  .dato-s { font-size:var(--t-xs); font-weight:600; color:var(--tinta-2); margin-top:1px;
-    font-variant-numeric:tabular-nums; }
+  .dato-s { font-size:var(--t-xs); font-weight:600; color:var(--tinta-2); margin-top:2px;
+    font-variant-numeric:tabular-nums; line-height:1.3; }
+  .dato-s.mg-ok   { color:var(--ok); font-weight:800; }
+  .dato-s.mg-warn { color:var(--atencion); font-weight:800; }
+  .dato-s.mg-bad  { color:var(--alerta); font-weight:800; }
 
   .vacio { text-align:center; padding:32px 16px; color:var(--tinta-2); font-size:var(--t-md); line-height:1.5; }
   .vacio b { color:var(--tinta); display:block; margin-bottom:4px; }
@@ -126,9 +148,11 @@
 
     <div class="controles">
       <div class="chips" id="chips">
-        <button class="chip on" type="button" data-f="stock">Con stock <span class="cnt" id="cntStock">0</span></button>
-        <button class="chip"    type="button" data-f="sin_venta">Sin ventas <span class="cnt" id="cntSinVenta">0</span></button>
-        <button class="chip"    type="button" data-f="todos">Todo el catálogo <span class="cnt" id="cntTodos">0</span></button>
+        <button class="chip on"        type="button" data-f="stock">Con stock <span class="cnt" id="cntStock">0</span></button>
+        <button class="chip c-dorado"  type="button" data-f="dorado">25–40 d <span class="cnt" id="cntDorado">0</span></button>
+        <button class="chip c-naranja" type="button" data-f="naranja">+40 días <span class="cnt" id="cntNaranja">0</span></button>
+        <button class="chip"           type="button" data-f="sin_venta">Sin ventas <span class="cnt" id="cntSinVenta">0</span></button>
+        <button class="chip"           type="button" data-f="todos">Todo el catálogo <span class="cnt" id="cntTodos">0</span></button>
       </div>
       <div class="orden-row">
         <span class="orden-lbl">Ordenar por</span>
@@ -145,8 +169,9 @@
     <div id="lista"></div>
 
     <div class="nota" style="margin-top:14px">
-      <b>Primera vez en inventario:</b> se registra sola al subir Sonar para productos nuevos desde que se activa en Supabase; los anteriores dicen «Previo al registro».
-      <b>Ventas:</b> historial capturado en Captura de Series (netas de devoluciones).
+      <b>Semáforo (con stock):</b> verde &lt;25 días · <b>dorado</b> 25–40 días · <b>naranja</b> +40 días (candidato a descuento) · rojo sin ventas.
+      <b>Margen:</b> compara el precio promo vigente (o regular) <b>sin IVA</b> contra el <b>COSTO PROMEDIO</b> sin IVA de Sonar; también muestra el costo con IVA como piso de etiqueta.
+      <b>1ra en inventario:</b> se guarda sola para productos nuevos desde la activación; los anteriores dicen «Previo al registro».
     </div>
   </div>
 
@@ -157,6 +182,7 @@
 <script>
 const SB_URL_ROT = 'https://rjdrljtujbwooejrpyqv.supabase.co';
 const SB_KEY_ROT = 'sb_publishable_mELjDmCaFpNOxcwPi5MB2A_qSZ5ZA2z';
+const IVA = 1.16;
 
 const _storeConfig = (function(){
   try { return JSON.parse(localStorage.getItem('hes1217_store') || 'null'); }
@@ -233,6 +259,11 @@ function fmtPrecio(n){
   return '$' + Math.round(Number(n)).toLocaleString('es-MX');
 }
 
+function fmtPesosSigno(n){
+  const v = Math.round(Number(n) || 0);
+  return (v < 0 ? '-$' : '+$') + Math.abs(v).toLocaleString('es-MX');
+}
+
 function nombreDe(desc){
   if(window.nombreCliente){
     const r = window.nombreCliente(desc);
@@ -248,12 +279,18 @@ function prepararFila(r){
   const exhibicion = Number(r.exhibicion) || 0;
   const vendidas = Number(r.vendidas) || 0;
   const dias = (r.dias_sin_venta == null || r.dias_sin_venta === '') ? null : Number(r.dias_sin_venta);
+  const precio = (r.precio == null || r.precio === '') ? null : Number(r.precio);
+  const precioPro = (r.precio_pro == null || r.precio_pro === '' || Number(r.precio_pro) <= 0) ? null : Number(r.precio_pro);
+  const costo = (r.costo == null || r.costo === '' || Number(r.costo) <= 0) ? null : Number(r.costo);
   return {
     sku: String(r.sku || ''),
     descripcion: String(r.descripcion || r.sku || ''),
     nombre: n.texto || String(r.sku || ''),
     color: n.color || '',
-    precio: r.precio == null ? null : Number(r.precio),
+    precio: precio,
+    precio_pro: precioPro,
+    promo_hasta: r.promo_hasta || null,
+    costo: costo,
     vigente: !!r.vigente,
     es_eol: !!r.es_eol,
     stock: stock,
@@ -266,6 +303,35 @@ function prepararFila(r){
     ultima_venta: r.ultima_venta || null,
     dias_sin_venta: dias,
     busq: norm(String(r.sku || '') + ' ' + n.texto + ' ' + n.color + ' ' + String(r.descripcion || ''))
+  };
+}
+
+function nivelRezago(x){
+  if(x.total_stock <= 0) return 'agotado';
+  if(x.vendidas === 0)   return 'sin_venta';
+  if(x.dias_sin_venta == null) return 'normal';
+  if(x.dias_sin_venta > 40) return 'naranja';
+  if(x.dias_sin_venta >= 25) return 'dorado';
+  return 'ok';
+}
+
+function calcularMargen(x){
+  const precioActivo = x.precio_pro != null ? x.precio_pro : x.precio;
+  if(x.costo == null || x.costo <= 0) return null;
+  const costoSinIva = x.costo;
+  const costoConIva = x.costo * IVA;
+  if(precioActivo == null || precioActivo <= 0){
+    return { costoSinIva: costoSinIva, costoConIva: costoConIva, utilidad: null, margenPct: null };
+  }
+  const ventaSinIva = precioActivo / IVA;
+  const utilidad = ventaSinIva - costoSinIva;
+  const margenPct = (utilidad / ventaSinIva) * 100;
+  return {
+    costoSinIva: costoSinIva,
+    costoConIva: costoConIva,
+    ventaSinIva: ventaSinIva,
+    utilidad: utilidad,
+    margenPct: margenPct
   };
 }
 
@@ -303,6 +369,8 @@ function limpiarCache(){
 function filtrarYOrdenar(items, filtro, consulta, orden){
   let lista = items.filter(function(x){
     if(filtro === 'stock')     return x.total_stock > 0;
+    if(filtro === 'dorado')    return nivelRezago(x) === 'dorado';
+    if(filtro === 'naranja')   return nivelRezago(x) === 'naranja';
     if(filtro === 'sin_venta') return x.total_stock > 0 && x.vendidas === 0;
     return true;
   });
@@ -361,16 +429,16 @@ function resumirLista(lista){
 }
 
 function badgeRezago(x){
-  if(x.total_stock === 0){
+  const nv = nivelRezago(x);
+  if(nv === 'agotado'){
     if(x.vendidas === 0) return '<span class="badge">Agotado · 0 vtas</span>';
     return '<span class="badge">Agotado · ' + x.dias_sin_venta + ' d</span>';
   }
-  if(x.vendidas === 0) return '<span class="badge bad">Sin ventas</span>';
+  if(nv === 'sin_venta') return '<span class="badge bad">Sin ventas</span>';
   const d = x.dias_sin_venta;
   if(d == null) return '<span class="badge">—</span>';
-  const cls = d >= 30 ? 'bad' : (d >= 15 ? 'warn' : 'ok');
   const txt = d === 0 ? 'Vendido hoy' : (d === 1 ? 'Hace 1 día' : 'Hace ' + d + ' días');
-  return '<span class="badge ' + cls + '">' + txt + '</span>';
+  return '<span class="badge ' + nv + '">' + txt + '</span>';
 }
 
 function textoPrimeraEntrada(x){
@@ -379,19 +447,66 @@ function textoPrimeraEntrada(x){
   return { txt: 'Aún sin entrada', suave: true };
 }
 
+function bloquePrecioCosto(x){
+  const tienePromo = x.precio_pro != null;
+  const regTxt = fmtPrecio(x.precio);
+  const proTxt = fmtPrecio(x.precio_pro);
+  const mg = calcularMargen(x);
+
+  const cellPrecio = tienePromo
+    ? '<div class="dato">'
+        + '<div class="dato-k">Promo actual</div>'
+        + '<div class="dato-v">' + esc(proTxt) + ' <span class="badge pro">Promo</span></div>'
+        + '<div class="dato-s">'
+          + (regTxt ? 'Reg. ' + esc(regTxt) : '')
+          + (x.promo_hasta ? (regTxt ? ' · ' : '') + 'hasta ' + esc(fmtFecha(x.promo_hasta)) : '')
+        + '</div>'
+      + '</div>'
+    : '<div class="dato">'
+        + '<div class="dato-k">Precio actual</div>'
+        + '<div class="dato-v' + (regTxt ? '' : ' suave') + '">' + esc(regTxt || '—') + '</div>'
+        + '<div class="dato-s">Sin promo vigente</div>'
+      + '</div>';
+
+  let cellCosto = '';
+  if(mg){
+    let mgLinea = '<div class="dato-s">Piso c/IVA: ' + esc(fmtPrecio(mg.costoConIva)) + '</div>';
+    if(mg.margenPct != null){
+      const pct = mg.margenPct.toFixed(1) + '%';
+      const cls = mg.utilidad < 0 ? 'mg-bad' : (mg.margenPct < 15 ? 'mg-warn' : 'mg-ok');
+      const eti = mg.utilidad < 0 ? 'Bajo costo ' : 'Margen ';
+      mgLinea = '<div class="dato-s ' + cls + '">' + eti + pct + ' (' + esc(fmtPesosSigno(mg.utilidad)) + ')</div>'
+              + '<div class="dato-s">c/IVA: ' + esc(fmtPrecio(mg.costoConIva)) + '</div>';
+    }
+    cellCosto = '<div class="dato">'
+      + '<div class="dato-k">Costo promedio (s/IVA)</div>'
+      + '<div class="dato-v">' + esc(fmtPrecio(mg.costoSinIva)) + '</div>'
+      + mgLinea
+      + '</div>';
+  } else {
+    cellCosto = '<div class="dato">'
+      + '<div class="dato-k">Costo promedio</div>'
+      + '<div class="dato-v suave">Sin costo</div>'
+      + '<div class="dato-s">Sube Sonar en Admin</div>'
+      + '</div>';
+  }
+
+  return cellPrecio + cellCosto;
+}
+
 function renderCard(x){
+  const nv = nivelRezago(x);
+  const cardCls = nv === 'dorado' ? ' dorado' : (nv === 'naranja' ? ' naranja' : (nv === 'sin_venta' ? ' sin-venta' : ''));
   const pe = textoPrimeraEntrada(x);
   const subColor = x.color ? ' · ' + esc(x.color) : '';
-  const precioTxt = fmtPrecio(x.precio);
   const stockTxt = x.stock + ' bod' + (x.exhibicion > 0 ? ' · ' + x.exhibicion + ' exh' : '');
   const vtasTxt = x.vendidas === 1 ? '1 vendida' : (x.vendidas + ' vendidas');
-  return '<article class="prod">'
+  return '<article class="prod' + cardCls + '">'
     + '<div class="prod-top">'
     +   '<div class="prod-head">'
     +     '<div class="prod-nom">' + esc(x.nombre) + subColor + '</div>'
     +     '<div class="prod-meta">'
     +       '<span class="prod-sku">SKU ' + esc(x.sku) + '</span>'
-    +       (precioTxt ? '<span>' + esc(precioTxt) + '</span>' : '')
     +       (x.es_eol ? '<span class="badge eol">EOL</span>' : '')
     +     '</div>'
     +     (x.descripcion && x.descripcion !== x.nombre ? '<div class="prod-raw">' + esc(x.descripcion) + '</div>' : '')
@@ -399,6 +514,7 @@ function renderCard(x){
     +   badgeRezago(x)
     + '</div>'
     + '<div class="datos">'
+    +   bloquePrecioCosto(x)
     +   '<div class="dato">'
     +     '<div class="dato-k">1ra en inventario</div>'
     +     '<div class="dato-v' + (pe.suave ? ' suave' : '') + '">' + esc(pe.txt) + '</div>'
@@ -425,9 +541,13 @@ function pintar(){
   document.getElementById('panelRotacion').style.display = '';
   document.getElementById('bloqueoBox').innerHTML = '';
 
-  const nStock = ITEMS.filter(function(x){ return x.total_stock > 0; }).length;
+  const nStock   = ITEMS.filter(function(x){ return x.total_stock > 0; }).length;
+  const nDorado  = ITEMS.filter(function(x){ return nivelRezago(x) === 'dorado'; }).length;
+  const nNaranja = ITEMS.filter(function(x){ return nivelRezago(x) === 'naranja'; }).length;
   const nSinVenta = ITEMS.filter(function(x){ return x.total_stock > 0 && x.vendidas === 0; }).length;
   document.getElementById('cntStock').textContent = String(nStock);
+  document.getElementById('cntDorado').textContent = String(nDorado);
+  document.getElementById('cntNaranja').textContent = String(nNaranja);
   document.getElementById('cntSinVenta').textContent = String(nSinVenta);
   document.getElementById('cntTodos').textContent = String(ITEMS.length);
 
@@ -552,7 +672,9 @@ document.getElementById('chips').addEventListener('click', function(ev){
   FILTRO = b.getAttribute('data-f') || 'stock';
   LIMITE = 60;
   document.querySelectorAll('#chips .chip').forEach(function(c){
-    c.className = 'chip' + (c === b ? ' on' : '');
+    const f = c.getAttribute('data-f');
+    const base = f === 'dorado' ? 'chip c-dorado' : (f === 'naranja' ? 'chip c-naranja' : 'chip');
+    c.className = base + (c === b ? ' on' : '');
   });
   pintar();
 });
@@ -605,7 +727,7 @@ async function iniciar(){
 
   if(resp.motivo === 'falta_sql'){
     ponerEstado('atencion', 'Falta SQL');
-    ponerAviso('Falta ejecutar rotacion_productos.sql en Supabase (guardado en Drive → SQL Celular).', 'aviso');
+    ponerAviso('Falta ejecutar rotacion_costos_promo.sql en Supabase (guardado en Drive → SQL Celular).', 'aviso');
     pintar();
     return;
   }

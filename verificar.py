@@ -1541,6 +1541,7 @@ SESION_NO_SE_PRUEBA = {
     'venta_guardar': 'función de equipo para ventas normales; solo exige es_gerencia_ cuando p_tipo = devolucion y si fallara escribiría una fila real',
     'venta_buscar_serie': 'pendiente de ejecutar supabase_devoluciones.sql en Supabase; usa la misma puerta es_gerencia_ que el resto (agregar a auditoria_con_sesion.mjs tras ejecutar el SQL)',
     'rotacion_productos': 'pendiente de ejecutar rotacion_productos.sql en Supabase; usa la misma puerta es_gerencia_ que el resto (agregar a auditoria_con_sesion.mjs tras ejecutar el SQL)',
+    'carga_costos': 'pendiente de ejecutar rotacion_costos_promo.sql en Supabase; escribe costos y usa la misma puerta es_gerencia_ que el resto',
 }
 
 def r_auditoria_sesion():
@@ -1999,7 +2000,7 @@ PALETA_TOPE = {
     'index.html': 2, 'tablero.html': 5, 'captura_series.html': 16,
     'admin.html': 6, 'horarios.html': 3, 'comisiones.html': 1,
     'rotacion.html': 1, 'accesorios_tecnico.html': 1,
-    'estilo.css': 19,
+    'estilo.css': 22,
 }
 def _colores(texto):
     return set(c.lower() for c in re.findall(r'#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b', texto))

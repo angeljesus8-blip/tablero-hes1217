@@ -2239,7 +2239,8 @@ async function parseInforme(file){
   const iSku=H.indexOf('SKU'),iUpc=H.indexOf('UPC');
   const iDesc=H.findIndex(x=>x.includes('DESCRIP'));
   const iOn=H.findIndex(x=>x.includes('ON HAND')||x==='ONHAND'||x.includes('EXIST'));
-  const iPre=H.findIndex(x=>x.includes('PRECIO'));
+  const iPre=H.findIndex(x=>x.includes('PRECIO')&&!x.includes('TOTAL'));
+  const iCos=H.findIndex(x=>x.includes('COSTO')&&!x.includes('TOTAL'));
   const seen={},rows=[];
   for(let r=h+1;r<aoa.length;r++){
     const row=aoa[r];
@@ -2251,7 +2252,8 @@ async function parseInforme(file){
     if(seen[upc]) continue; seen[upc]=1;
     rows.push({upc,sku,desc:String(row[iDesc]||'').trim(),
       onhand:iOn>=0?String(row[iOn]||'').trim():'',
-      precio:iPre>=0?String(row[iPre]||'').trim():''});
+      precio:iPre>=0?String(row[iPre]||'').trim():'',
+      costo:iCos>=0?String(row[iCos]||'').trim():''});
   }
   return rows;
 }
@@ -2264,7 +2266,8 @@ document.getElementById('fileCat').onchange=async function(e){
   try{
     parsedCat=await parseInforme(f);
     document.getElementById('fboxCat').classList.add('ok');
-    document.getElementById('fphCat').innerHTML=`✓ ${f.name}<br>${parsedCat.length} productos detectados`;
+    const conCosto=parsedCat.filter(r=>r.costo&&parseFloat(String(r.costo).replace(/[^0-9.]/g,''))>0).length;
+    document.getElementById('fphCat').innerHTML=`✓ ${f.name}<br>${parsedCat.length} productos detectados${conCosto?' · '+conCosto+' con costo':''}`;
     document.getElementById('btnCat').disabled=parsedCat.length===0;
   }catch(err){
     parsedCat=null; document.getElementById('btnCat').disabled=true;
@@ -2285,13 +2288,26 @@ async function subirCatalogo(){
        transaccion cerro, y si algo falla, lanza. */
     const pvAntes = await preventasAbiertas();
     const rc = await sbCargaAdmin('carga_catalogo', { p_filas: parsedCat, p_by: 'Admin 1217' });
+    let notaCostos = '';
+    const filasCostos = parsedCat
+      .filter(r => r.costo && parseFloat(String(r.costo).replace(/[^0-9.]/g, '')) > 0)
+      .map(r => ({ sku: r.sku, costo: r.costo }));
+    if(filasCostos.length){
+      try{
+        const rCos = await sbCargaAdmin('carga_costos', { p_filas: filasCostos });
+        if(rCos && rCos.ok) notaCostos = ` <b>${rCos.skus}</b> costos guardados.`;
+      }catch(eCos){
+        // El catálogo sí se actualizó; avisamos si aún falta ejecutar rotacion_costos_promo.sql
+        notaCostos = ' ⚠️ Costos sin guardar (falta rotacion_costos_promo.sql).';
+      }
+    }
     const pvCerradas = await preventasCerradasPorCarga(pvAntes);
     // Como hacía actualizar_datos.html (retirada el 22-sep-2026), y por lo mismo: quien sube desde
     // aquí tiene que enterarse de que algo dejó de ofrecerse.
     const bajasCat = (rc.agotados === -1)
       ? ` ⚠️ No se marcó nada como agotado: el archivo parece un pedazo y no la tienda completa.`
       : (rc.agotados > 0 ? ` <b>${rc.agotados}</b> quedaron en cero por no venir ya en el archivo.` : '');
-    showResult('resCat',true,`✅ Catálogo actualizado: <b>${rc.skus}</b> productos. El tablero ya lo está viendo.` + bajasCat
+    showResult('resCat',true,`✅ Catálogo actualizado: <b>${rc.skus}</b> productos. El tablero ya lo está viendo.` + notaCostos + bajasCat
       + avisoPreventaCerrada(pvCerradas, parsedCat));
   }catch(err){ showResult('resCat',false,'Error al subir: '+err.message); }
   btn.textContent='Subir y actualizar'; btn.disabled=false;

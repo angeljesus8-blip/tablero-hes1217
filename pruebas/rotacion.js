@@ -1,5 +1,6 @@
 /* ============================================================
-   Tarjeta y pantalla «Rotación» (solo gerencia, HES 1217) — 30-dic-2026
+   Tarjeta y pantalla «Rotación» (gerente y subgerente, HES 1217)
+   30-dic-2026 (v384 + v385)
    ============================================================
    Corre en cada commit desde `verificar.py`.
 
@@ -8,15 +9,18 @@
          ve la tarjeta «Rotación»; asesor y subgerente sin admin NO la ven;
          Admin sigue siendo la última tarjeta; icono existe y está en sw.js.
      2 · `rotacion.html` con gerencia por PIN: llama `rotacion_productos` con
-         `p_store` y `p_token`, pinta los 3 estados de primera entrada
-         (fecha real, «Previo al registro» y «Aún sin entrada»), primera/última
-         venta, resumen combinado al buscar y filtros/orden.
-     3 · `rotacion.html` con gerente por correo (sin ficha): verifica con
-         `admin_de` y firma la RPC con `Bearer <JWT>`.
-     4 · `rotacion.html` como asesor (sin admin y sin sesión de correo): NO
-         llama al servidor, limpia caché previa y muestra «Solo gerencia».
-     5 · Si el SQL aún no está pegado (404): avisa con claridad.
-     6 · Descripciones raras (HTML/XSS) salen escapadas.
+         `p_store` y `p_token`, pinta los 3 estados de primera entrada,
+         primera/última venta, resumen combinado y filtros/orden.
+     3 · Semáforo y filtros v385: <25 d verde, 25–40 d dorado (bordes exactos
+         24/25/40/41), +40 d naranja, 0 ventas rojo aparte, agotados fuera.
+     4 · Promo vigente vs COSTO PROMEDIO (sin IVA): calcula margen real sobre
+         precio promo/regular sin IVA (1.16), alerta «Bajo costo» si es negativo
+         y muestra «Sin costo» si aún no se carga Sonar.
+     5 · `admin.html`: `parseInforme` detecta `COSTO PROMEDIO` sin confundirlo
+         con `TOTAL COSTO PROMEDIO` y `subirCatalogo` invoca `carga_costos`.
+     6 · Gerente por correo (sin ficha): verifica con `admin_de` y firma con JWT.
+     7 · Asesor: NO llama al servidor, limpia caché y muestra «Solo gerencia».
+     8 · SQL pendiente (404) y escape XSS.
    Datos inventados: el repo es público.
    ============================================================ */
 'use strict';
@@ -24,6 +28,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const raiz = path.join(__dirname, '..');
 const htmlIndex = fs.readFileSync(path.join(raiz, 'index.html'), 'utf8');
 const htmlRot = fs.readFileSync(path.join(raiz, 'rotacion.html'), 'utf8');
+const htmlAdmin = fs.readFileSync(path.join(raiz, 'admin.html'), 'utf8');
 const swTxt = fs.readFileSync(path.join(raiz, 'sw.js'), 'utf8');
 const { crearEntorno } = require('./dom.js');
 
@@ -69,7 +74,7 @@ if (mCards && mRender) {
     swTxt.includes("'./rotacion.html'") && swTxt.includes("'./iconos/rotacion.png'"));
 }
 
-// ── 2 · Pantalla rotacion.html ──────────────────────────────────────────────
+// ── 2 · Pantalla rotacion.html (datos 100% inventados) ─────────────────────
 const TOKEN = 'S' + 'a'.repeat(64);
 const JWT = 'jwt-gerente-rotacion';
 const STORE = {
@@ -80,29 +85,53 @@ const GER_PIN = { empno: '900001', nombre: 'Elena Navarro Gálvez', puesto: 'Sub
 const ASESOR  = { empno: '900004', nombre: 'Jorge Medina Rejón', puesto: 'Asesor de Ventas', admin: false };
 
 const FILAS_DEMO = [
+  // Naranja (+40 días = 61 d) con promo vigente y margen positivo (11600 / 1.16 = 10000 vs costo 7400 => 26.0%, +$2,600)
   {
-    sku: '9001001', descripcion: 'TABLET DEMO 12" 8/256GB AZ +TCL', precio: 18500,
+    sku: '9001001', descripcion: 'TABLET DEMO 12" 8/256GB AZ +TCL', precio: 13999,
+    precio_pro: 11600, promo_hasta: '2027-01-15', costo: 7400,
     vigente: true, es_eol: false, stock: 2, exhibicion: 1,
     primera_entrada_en: null, previo_a_rotacion: true,
-    vendidas: 1, primera_venta: '2026-08-12', ultima_venta: '2026-08-12', dias_sin_venta: 90
+    vendidas: 1, primera_venta: '2026-08-12', ultima_venta: '2026-08-12', dias_sin_venta: 61
   },
+  // Dorado (límite superior exacto: 40 días) con promo BAJO COSTO (2320 / 1.16 = 2000 vs costo 2200 => -10.0%, -$200)
   {
-    sku: '9001002', descripcion: 'TABLET DEMO 12" 8/256GB RS+PEN', precio: 16500,
+    sku: '9001002', descripcion: 'TABLET DEMO 12" 8/256GB RS+PEN', precio: 3499,
+    precio_pro: 2320, promo_hasta: '2027-01-10', costo: 2200,
     vigente: true, es_eol: false, stock: 2, exhibicion: 0,
     primera_entrada_en: null, previo_a_rotacion: true,
-    vendidas: 1, primera_venta: '2026-09-25', ultima_venta: '2026-09-25', dias_sin_venta: 61
+    vendidas: 1, primera_venta: '2026-09-25', ultima_venta: '2026-09-25', dias_sin_venta: 40
   },
+  // Dorado (límite inferior exacto: 25 días), sin promo vigente, sin costo
+  {
+    sku: '9001003', descripcion: 'BOCINA DEMO NG', precio: 2999,
+    precio_pro: null, promo_hasta: null, costo: null,
+    vigente: true, es_eol: false, stock: 1, exhibicion: 0,
+    primera_entrada_en: '2027-01-02T16:00:00Z', previo_a_rotacion: false,
+    vendidas: 3, primera_venta: '2026-10-01', ultima_venta: '2026-12-05', dias_sin_venta: 25
+  },
+  // Verde (límite justo debajo de dorado: 24 días)
+  {
+    sku: '9001004', descripcion: 'CARGADOR DEMO BN', precio: 1160,
+    precio_pro: null, promo_hasta: null, costo: 880,
+    vigente: true, es_eol: false, stock: 5, exhibicion: 0,
+    primera_entrada_en: null, previo_a_rotacion: true,
+    vendidas: 10, primera_venta: '2026-07-01', ultima_venta: '2026-12-06', dias_sin_venta: 24
+  },
+  // Sin ventas (0 ventas con stock) + cebo XSS
   {
     sku: '9002001', descripcion: 'RELOJ DEMO 4 NG <img src=x onerror=alert(1)>', precio: 3499,
+    precio_pro: null, promo_hasta: null, costo: 2100,
     vigente: true, es_eol: false, stock: 4, exhibicion: 1,
     primera_entrada_en: '2027-01-05T18:30:00Z', previo_a_rotacion: false,
     vendidas: 0, primera_venta: null, ultima_venta: null, dias_sin_venta: null
   },
+  // Agotado (45 días, pero stock=0 -> NO debe entrar en filtro naranja ni dorado)
   {
     sku: '9003001', descripcion: 'AUDIFONO DEMO 4 VD', precio: 4299,
+    precio_pro: null, promo_hasta: null, costo: 2500,
     vigente: false, es_eol: true, stock: 0, exhibicion: 0,
     primera_entrada_en: null, previo_a_rotacion: false,
-    vendidas: 6, primera_venta: '2026-07-10', ultima_venta: '2026-12-20', dias_sin_venta: 10
+    vendidas: 6, primera_venta: '2026-07-10', ultima_venta: '2026-11-15', dias_sin_venta: 45
   }
 ];
 
@@ -148,15 +177,64 @@ function abrirRot(opts) {
     && /\/rpc\/rotacion_productos$/.test(a.llamadas[0].url)
     && a.llamadas[0].body.p_store === '1217'
     && a.llamadas[0].body.p_token === TOKEN);
+
+  // Contadores de los 5 chips
+  ok('contadores: stock=5, dorado(25-40)=2, naranja(+40)=1, sin_venta=1, todos=6',
+    a.ent.el('cntStock').textContent === '5'
+    && a.ent.el('cntDorado').textContent === '2'
+    && a.ent.el('cntNaranja').textContent === '1'
+    && a.ent.el('cntSinVenta').textContent === '1'
+    && a.ent.el('cntTodos').textContent === '6');
+
   const listaA = a.ent.htmlDe('lista');
-  ok('PIN gerencia: muestra los 3 con stock en filtro inicial y oculta el agotado',
-    listaA.includes('9001001') && listaA.includes('9001002') && listaA.includes('9002001') && !listaA.includes('9003001'));
+  ok('PIN gerencia: muestra los 5 con stock y oculta el agotado en vista inicial',
+    listaA.includes('9001001') && listaA.includes('9001002') && listaA.includes('9001003')
+    && listaA.includes('9001004') && listaA.includes('9002001') && !listaA.includes('9003001'));
   ok('PIN gerencia: distingue fecha real vs Previo al registro',
     listaA.includes('5 ene 2027') && listaA.includes('Previo al registro'));
   ok('PIN gerencia: escapa HTML/XSS de descripciones',
     !listaA.includes('<img src=x') && listaA.includes('&lt;img src=x'));
-  ok('PIN gerencia: orden por defecto pone Sin ventas antes que 90d y 61d',
-    listaA.indexOf('9002001') < listaA.indexOf('9001001') && listaA.indexOf('9001001') < listaA.indexOf('9001002'));
+
+  // Colores de tarjeta (dorado 25-40, naranja +40, sin-venta 0, verde <25)
+  const cardsPorSku = {};
+  for (const r of a.ent.correr('ITEMS')) {
+    cardsPorSku[r.sku] = a.ent.correr('renderCard(' + JSON.stringify(r) + ')');
+  }
+  ok('color naranja (+40 d = 61 d): lleva clase prod naranja y badge naranja',
+    cardsPorSku['9001001'].includes('class="prod naranja"') && cardsPorSku['9001001'].includes('badge naranja'));
+  ok('color dorado (límite 40 d): lleva clase prod dorado y badge dorado',
+    cardsPorSku['9001002'].includes('class="prod dorado"') && cardsPorSku['9001002'].includes('badge dorado'));
+  ok('color dorado (límite 25 d): lleva clase prod dorado',
+    cardsPorSku['9001003'].includes('class="prod dorado"'));
+  ok('color verde (límite 24 d): ni dorado ni naranja, lleva badge ok',
+    !cardsPorSku['9001004'].includes('dorado') && !cardsPorSku['9001004'].includes('naranja')
+    && cardsPorSku['9001004'].includes('badge ok'));
+  ok('sin ventas: lleva clase sin-venta y badge bad',
+    cardsPorSku['9002001'].includes('class="prod sin-venta"') && cardsPorSku['9002001'].includes('badge bad'));
+
+  // Promo actual vs Costo promedio (cálculo exacto con IVA 1.16)
+  ok('promo + margen positivo (9001001): muestra Promo, 26.0%, +$2,600 y c/IVA $8,584',
+    cardsPorSku['9001001'].includes('Promo actual')
+    && cardsPorSku['9001001'].includes('26.0%')
+    && cardsPorSku['9001001'].includes('+$2,600')
+    && cardsPorSku['9001001'].includes('$8,584')
+    && cardsPorSku['9001001'].includes('mg-ok'));
+  ok('promo bajo costo (9001002): marca Bajo costo -10.0% (-$200) en rojo (mg-bad)',
+    cardsPorSku['9001002'].includes('Bajo costo -10.0%')
+    && cardsPorSku['9001002'].includes('-$200')
+    && cardsPorSku['9001002'].includes('mg-bad'));
+  ok('margen apretado <15% (9001004: 1000 vs 880 = 12.0%): marca en ámbar (mg-warn)',
+    cardsPorSku['9001004'].includes('12.0%') && cardsPorSku['9001004'].includes('mg-warn'));
+  ok('sin costo (9001003): muestra «Sin costo» y «Sin promo vigente»',
+    cardsPorSku['9001003'].includes('Sin costo') && cardsPorSku['9001003'].includes('Sin promo vigente'));
+
+  // Filtros exactos: dorado (25-40) y naranja (+40)
+  const fDorado = a.ent.correr("filtrarYOrdenar(ITEMS, 'dorado', '', 'rezago')");
+  const fNaranja = a.ent.correr("filtrarYOrdenar(ITEMS, 'naranja', '', 'rezago')");
+  ok('filtro dorado: devuelve exactamente los 2 de 25–40 d (40d antes que 25d)',
+    fDorado.length === 2 && fDorado[0].sku === '9001002' && fDorado[1].sku === '9001003');
+  ok('filtro naranja: devuelve solo el de +40 d con stock (excluye agotado de 45 d y sin ventas)',
+    fNaranja.length === 1 && fNaranja[0].sku === '9001001');
 
   // Búsqueda combinada ("tablet demo")
   const qEl = a.ent.el('q');
@@ -172,11 +250,16 @@ function abrirRot(opts) {
   // Filtro "Todo el catálogo" muestra el agotado con "Aún sin entrada"
   qEl.value = '';
   const todos = a.ent.correr("filtrarYOrdenar(ITEMS, 'todos', '', 'mas_vendidos')");
-  ok('filtro todos + orden mas_vendidos: pone el de 6 vendidas primero',
-    todos.length === 4 && todos[0].sku === '9003001');
-  const cardAgot = a.ent.correr("renderCard(filtrarYOrdenar(ITEMS, 'todos', '', 'mas_vendidos')[0])");
-  ok('SKU nuevo sin entrada muestra «Aún sin entrada» y etiqueta EOL',
-    cardAgot.includes('Aún sin entrada') && cardAgot.includes('EOL'));
+  ok('filtro todos + orden mas_vendidos: incluye los 6 y pone el de 10 vendidas primero',
+    todos.length === 6 && todos[0].sku === '9001004');
+  ok('SKU agotado nuevo sin entrada muestra «Aún sin entrada» y etiqueta EOL',
+    cardsPorSku['9003001'].includes('Aún sin entrada') && cardsPorSku['9003001'].includes('EOL'));
+
+  // ── 3 · admin.html: lector de COSTO PROMEDIO sin confundir con TOTAL COSTO PROMEDIO ──
+  ok('admin.html: busca columna COSTO excluyendo TOTAL',
+    /includes\('COSTO'\)\s*&&\s*!x\.includes\('TOTAL'\)/.test(htmlAdmin));
+  ok('admin.html: sube costos mediante sbCargaAdmin(carga_costos)',
+    /sbCargaAdmin\('carga_costos'/.test(htmlAdmin));
 
   // Caso B: Gerente por correo (sin ficha)
   const b = abrirRot({
@@ -206,11 +289,11 @@ function abrirRot(opts) {
   const d = abrirRot({ quien: GER_PIN, status: 404 });
   await esperar();
   ok('SQL pendiente (404): avisa qué archivo ejecutar',
-    d.ent.htmlDe('avisoBox').includes('rotacion_productos.sql'));
+    d.ent.htmlDe('avisoBox').includes('rotacion_costos_promo.sql'));
 
   if (mal) {
     console.log('rotación: ' + mal + ' falla(s)');
     process.exit(1);
   }
-  console.log('rotación: menú solo gerencia (arriba de Admin), PIN + correo JWT, bloqueo a asesor, 3 estados de 1ra entrada, búsqueda y escape XSS OK');
+  console.log('rotación: menú solo gerencia, semáforo 25–40 d dorado / +40 d naranja, promo vs costo c/IVA, carga_costos en Admin y bloqueo a asesor OK');
 })();
