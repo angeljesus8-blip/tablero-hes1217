@@ -1,40 +1,37 @@
 -- ============================================================
---  ROTACION DE PRODUCTOS Y PRIMERA ENTRADA EN INVENTARIO
---  30-dic-2026 · solo tablero HES 1217
+--  ROTACION DE PRODUCTOS, PRIMERA ENTRADA, PROMO VIGENTE Y COSTO
+--  30-dic-2026 (v384 + v385) · solo tablero HES 1217
 -- ============================================================
 --
 --  QUE HACE ESTE ARCHIVO
 --  ---------------------
---  1. Agrega dos columnas a `public.inventario`:
---       - `primera_entrada_en` (timestamptz): fecha del primer Sonar o carga
---         de exhibicion donde un SKU NUEVO entra con existencia (> 0).
---       - `previo_a_rotacion` (boolean): marca los SKU que ya existian antes
---         de activar esto para NO inventarles fecha cuando un agotado viejo
---         se vuelva a resurtir.
---  2. Crea el disparador `inventario_primera_entrada_trg` en `public.inventario`
---     (BEFORE INSERT OR UPDATE OF onhand, exhibicion) para llenar
---     `primera_entrada_en` una sola vez en todo SKU nuevo que pase a > 0.
---     Vive en un trigger (no dentro de `carga_catalogo`) para que repegar
---     `supabase_cargas_admin.sql` nunca lo apague en silencio.
---  3. Crea la funcion de solo lectura `public.rotacion_productos(p_store, p_token)`
---     protegida con `es_gerencia_(p_store, p_token)` (gerente por correo o
---     gerencia con PIN diario). Sin permiso de gerencia devuelve 0 filas.
+--  1. Agrega `primera_entrada_en` y `previo_a_rotacion` a `public.inventario`
+--     (atomico e idempotente) + disparador `inventario_primera_entrada_trg`
+--     para guardar la primera vez que un SKU nuevo entra con stock (> 0).
+--  2. Crea la tabla `public.producto_costos` (dato ROJO: costo promedio sin
+--     IVA del Informe de Articulos Totales de Sonar) con RLS habilitado y
+--     acceso directo revocado para PUBLIC, anon y authenticated.
+--  3. Crea `public.carga_costos(p_store, p_token, p_filas)` protegida con
+--     `es_gerencia_` (gerente y subgerente) para guardar el COSTO PROMEDIO
+--     cuando se sube el archivo de Sonar desde Admin.
+--  4. Actualiza `public.rotacion_productos(p_store, p_token)` (solo gerencia,
+--     `es_gerencia_`) para incluir tambien `precio_pro`, `promo_hasta` (de
+--     `promos_vigentes_filas_`) y `costo` (de `producto_costos`).
 --
 --  Se pega completo en el SQL Editor del proyecto "HES" (rjdrljtujbwooejrpyqv).
---  Es idempotente: pegarlo una segunda vez no borra fechas ya guardadas.
+--  Es idempotente: volverlo a pegar no borra fechas ni costos ya guardados.
 -- ============================================================
 
 
--- ── 0 · Vista previa (solo lectura: cuantos SKU previos se van a marcar) ────
+-- ── 0 · Vista previa (solo lectura) ─────────────────────────────────────────
 SELECT
   count(*) AS sku_existentes_en_inventario,
   count(*) FILTER (WHERE coalesce(onhand, 0) > 0) AS con_bodega,
-  count(*) FILTER (WHERE coalesce(exhibicion, 0) > 0) AS con_exhibicion,
-  count(*) FILTER (WHERE coalesce(onhand, 0) = 0 AND coalesce(exhibicion, 0) = 0) AS en_cero
+  count(*) FILTER (WHERE coalesce(exhibicion, 0) > 0) AS con_exhibicion
 FROM public.inventario;
 
 
--- ── 1 · Columnas nuevas + marca de SKU previos (atomico e idempotente) ──────
+-- ── 1 · Columnas de primera entrada en inventario (atomico e idempotente) ──
 DO $mig$
 BEGIN
   IF NOT EXISTS (
@@ -48,8 +45,6 @@ BEGIN
       ADD COLUMN primera_entrada_en timestamptz,
       ADD COLUMN previo_a_rotacion  boolean NOT NULL DEFAULT false;
 
-    -- Todo lo que ya estaba en `inventario` antes de hoy queda marcado como
-    -- previo: nunca se le inventara una fecha de primera llegada al resurtirse.
     UPDATE public.inventario
        SET previo_a_rotacion = true;
   END IF;
@@ -80,7 +75,80 @@ CREATE TRIGGER inventario_primera_entrada_trg
   FOR EACH ROW EXECUTE FUNCTION public.inventario_marcar_primera_entrada_();
 
 
--- ── 3 · Lectura para la pantalla Rotacion (solo gerencia) ───────────────────
+-- ── 3 · Tabla cerrada de costos unitarios (dato ROJO, solo gerencia) ────────
+-- Guarda COSTO PROMEDIO sin IVA por SKU, leido del Informe de Articulos
+-- Totales de Sonar. Sin politicas abiertas: solo las RPC con es_gerencia_
+-- la leen o escriben.
+CREATE TABLE IF NOT EXISTS public.producto_costos (
+  store_id   text        NOT NULL,
+  sku        text        NOT NULL,
+  costo      numeric(12,2) NOT NULL CHECK (costo >= 0),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (store_id, sku)
+);
+
+ALTER TABLE public.producto_costos ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.producto_costos FROM PUBLIC, anon, authenticated;
+
+
+-- ── 4 · Carga de costos desde Admin (gerente y subgerente) ──────────────────
+DROP FUNCTION IF EXISTS public.carga_costos(text, text, jsonb);
+
+CREATE OR REPLACE FUNCTION public.carga_costos(
+  p_store text,
+  p_token text,
+  p_filas jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $fn$
+DECLARE
+  n_guardados int := 0;
+BEGIN
+  IF NOT public.es_gerencia_(p_store, p_token) THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'solo_gerencia');
+  END IF;
+
+  IF p_filas IS NULL OR jsonb_typeof(p_filas) <> 'array' THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'filas_invalidas');
+  END IF;
+
+  WITH limpias AS (
+    SELECT DISTINCT ON (sku_limpio)
+      sku_limpio AS sku,
+      costo_num  AS costo
+    FROM (
+      SELECT
+        trim(coalesce(x->>'sku', '')) AS sku_limpio,
+        nullif(regexp_replace(coalesce(x->>'costo', ''), '[^0-9.]', '', 'g'), '')::numeric AS costo_num
+      FROM jsonb_array_elements(p_filas) x
+    ) raw
+    WHERE sku_limpio <> ''
+      AND costo_num IS NOT NULL
+      AND costo_num > 0
+    ORDER BY sku_limpio, costo_num DESC
+  )
+  INSERT INTO public.producto_costos (store_id, sku, costo, updated_at)
+  SELECT p_store, l.sku, round(l.costo, 2), now()
+    FROM limpias l
+  ON CONFLICT (store_id, sku) DO UPDATE
+    SET costo      = excluded.costo,
+        updated_at = now();
+
+  GET DIAGNOSTICS n_guardados = ROW_COUNT;
+  RETURN jsonb_build_object('ok', true, 'skus', n_guardados);
+EXCEPTION
+  WHEN OTHERS THEN
+    RETURN jsonb_build_object('ok', false, 'error', SQLSTATE || ': ' || left(SQLERRM, 140));
+END $fn$;
+
+REVOKE ALL ON FUNCTION public.carga_costos(text, text, jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.carga_costos(text, text, jsonb) TO anon, authenticated;
+
+
+-- ── 5 · Lectura para la pantalla Rotacion (gerente y subgerente) ────────────
 DROP FUNCTION IF EXISTS public.rotacion_productos(text, text);
 
 CREATE OR REPLACE FUNCTION public.rotacion_productos(
@@ -91,6 +159,9 @@ RETURNS TABLE(
   sku                text,
   descripcion        text,
   precio             numeric,
+  precio_pro         numeric,
+  promo_hasta        date,
+  costo              numeric,
   vigente            boolean,
   es_eol             boolean,
   stock              integer,
@@ -117,6 +188,10 @@ BEGIN
     SELECT ivf.sku, ivf.stock, ivf.exhibicion, ivf.exh_vendida
       FROM public.inventario_vivo_filas_(p_store) ivf
   ),
+  promos_act AS (
+    SELECT pv.sku, pv.precio_pro, pv.vigente_hasta
+      FROM public.promos_vigentes_filas_(p_store) pv
+  ),
   ventas_agg AS (
     SELECT
       v.sku,
@@ -140,6 +215,9 @@ BEGIN
     ts.sku,
     coalesce(nullif(cat.descripcion, ''), va.desc_venta, ts.sku) AS descripcion,
     coalesce(cat.precio, va.precio_venta) AS precio,
+    pr.precio_pro,
+    pr.vigente_hasta AS promo_hasta,
+    pc.costo,
     coalesce(cat.vigente, false) AS vigente,
     (eol_t.sku IS NOT NULL) AS es_eol,
     coalesce(iv.stock, 0)::int AS stock,
@@ -155,18 +233,20 @@ BEGIN
       ELSE NULL
     END AS dias_sin_venta
   FROM todos_skus ts
-  LEFT JOIN public.catalogo   cat   ON cat.store_id   = p_store AND cat.sku   = ts.sku
-  LEFT JOIN inv_vivo          iv    ON iv.sku         = ts.sku
-  LEFT JOIN public.inventario inv   ON inv.store_id   = p_store AND inv.sku   = ts.sku
-  LEFT JOIN ventas_agg        va    ON va.sku         = ts.sku
-  LEFT JOIN public.eol        eol_t ON eol_t.store_id = p_store AND eol_t.sku = ts.sku AND NOT eol_t.pausado;
+  LEFT JOIN public.catalogo        cat   ON cat.store_id   = p_store AND cat.sku   = ts.sku
+  LEFT JOIN inv_vivo               iv    ON iv.sku         = ts.sku
+  LEFT JOIN public.inventario      inv   ON inv.store_id   = p_store AND inv.sku   = ts.sku
+  LEFT JOIN promos_act             pr    ON pr.sku         = ts.sku
+  LEFT JOIN public.producto_costos pc    ON pc.store_id    = p_store AND pc.sku    = ts.sku
+  LEFT JOIN ventas_agg             va    ON va.sku         = ts.sku
+  LEFT JOIN public.eol             eol_t ON eol_t.store_id = p_store AND eol_t.sku = ts.sku AND NOT eol_t.pausado;
 END $fn$;
 
 REVOKE ALL ON FUNCTION public.rotacion_productos(text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.rotacion_productos(text, text) TO anon, authenticated;
 
 
--- ── 4 · Auto-prueba del disparador (se revierte sola, no deja basura) ───────
+-- ── 6 · Auto-prueba (trigger + costos, se revierte sola) ────────────────────
 DO $prueba$
 DECLARE
   s      constant text := '1217';
@@ -176,9 +256,9 @@ DECLARE
   f1     timestamptz;
   f2     timestamptz;
   f_old  timestamptz;
+  c_val  numeric;
 BEGIN
   BEGIN
-    -- Caso 1: SKU nuevo entra en 0 (ej. preventa) -> NO guarda fecha todavia
     INSERT INTO public.inventario (store_id, sku, onhand, exhibicion)
     VALUES (s, k_new, 0, 0)
     RETURNING primera_entrada_en INTO f0;
@@ -186,14 +266,12 @@ BEGIN
       RAISE EXCEPTION 'Fallo caso 1: SKU en 0 no debia guardar fecha';
     END IF;
 
-    -- Caso 2: Llega existencia por primera vez -> SI guarda fecha
     UPDATE public.inventario SET onhand = 2 WHERE store_id = s AND sku = k_new
     RETURNING primera_entrada_en INTO f1;
     IF f1 IS NULL THEN
       RAISE EXCEPTION 'Fallo caso 2: SKU nuevo con stock debia guardar fecha';
     END IF;
 
-    -- Caso 3: Baja a 0 y vuelve a resurtirse -> conserva la MISMA primera fecha
     UPDATE public.inventario SET onhand = 0 WHERE store_id = s AND sku = k_new;
     UPDATE public.inventario SET onhand = 5 WHERE store_id = s AND sku = k_new
     RETURNING primera_entrada_en INTO f2;
@@ -201,13 +279,19 @@ BEGIN
       RAISE EXCEPTION 'Fallo caso 3: resurtir cambio la primera_entrada_en';
     END IF;
 
-    -- Caso 4: SKU previo (ya existia en 0 antes de hoy) se resurte -> NO inventa fecha
     INSERT INTO public.inventario (store_id, sku, onhand, exhibicion, previo_a_rotacion)
     VALUES (s, k_old, 0, 0, true);
     UPDATE public.inventario SET onhand = 4 WHERE store_id = s AND sku = k_old
     RETURNING primera_entrada_en INTO f_old;
     IF f_old IS NOT NULL THEN
       RAISE EXCEPTION 'Fallo caso 4: SKU previo no debia recibir fecha inventada';
+    END IF;
+
+    INSERT INTO public.producto_costos (store_id, sku, costo)
+    VALUES (s, k_new, 1234.56)
+    RETURNING costo INTO c_val;
+    IF c_val <> 1234.56 THEN
+      RAISE EXCEPTION 'Fallo caso 5: producto_costos no guardo el costo';
     END IF;
 
     RAISE EXCEPTION 'PRUEBA_ROTACION_OK';
@@ -220,8 +304,9 @@ BEGIN
 END $prueba$;
 
 
--- ── 5 · Comprobacion final (puerta cerrada sin llave debe dar 0) ────────────
+-- ── 7 · Comprobacion final (puertas cerradas sin llave) ─────────────────────
 SELECT
-  (SELECT count(*) FROM public.rotacion_productos('1217', 'llave-falsa')) AS puerta_sin_llave_debe_ser_0,
-  (SELECT count(*) FROM public.inventario WHERE previo_a_rotacion)        AS sku_marcados_previos,
+  (SELECT count(*) FROM public.rotacion_productos('1217', 'llave-falsa')) AS lectura_sin_llave_debe_ser_0,
+  public.carga_costos('1217', 'llave-falsa', '[{"sku":"999","costo":"100"}]'::jsonb)->>'error' AS carga_sin_llave_debe_ser_solo_gerencia,
+  (SELECT rowsecurity FROM pg_tables WHERE schemaname = 'public' AND tablename = 'producto_costos') AS rls_costos_activo,
   (SELECT count(*) FROM pg_trigger WHERE tgname = 'inventario_primera_entrada_trg') AS trigger_activo;
