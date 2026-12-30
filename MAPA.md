@@ -18,6 +18,7 @@ no solo el archivo que tocaste.
 | `admin.html` | 6 pestañas (1-dic-2026, v337): 📦 Inventario · 🔥 Promos y EOL (+ preventa) · 📢 Avisos · 💰 Comisiones · 👥 Equipo (+ vendedores y `hoja_auth`) · 🔧 Mr Fix y accesorios (catálogo 43739, `sku_reparacion`, técnicos, reparaciones). 🏆 Concurso solo con periodo vigente (`concursoBoton_`). Ya no hay ⚙️ Config ni Bundles; `#eol`, `#preventa` y `#config` caen en su pestaña nueva (`TAB_VIEJAS`). `guardarConfig(campos,…)` guarda solo los campos de su pestaña. La «URL de la hoja» se quitó de la pantalla (`tiendas.sheet_url` sigue, sin uso) | Gerente y subgerente |
 | `actualizar_datos.html` | Sube el Excel de Sonar y el CEA | Gerente y subgerente |
 | `comisiones.html` | Muestra comisiones y attach | Todos |
+| `rotacion.html` | Rotación por producto (30-dic-2026, v384): primera entrada en inventario (`inventario.primera_entrada_en`, trigger `inventario_primera_entrada_trg` en `supabase_rotacion_productos.sql`), primera y última venta, días sin venta y stock vivo vía `rotacion_productos` (`es_gerencia_`). Tarjeta propia en `index.html` arriba de Admin | Gerente y subgerente |
 | `horarios.html` | Planeador semanal. **Copia — no se edita aquí** (ver Cadena 7) | Gerente y equipo |
 | `sw.js` | Service worker. **Aquí vive la versión de la app** | Los 7 html |
 | `datos.js` | Vacío a propósito. Solo estructura | `tablero.html` |
