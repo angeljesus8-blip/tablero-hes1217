@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="theme-color" content="#D12026">
+<title>Rotación · HES Red</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="HES Red">
+<link rel="stylesheet" href="./estilo.css">
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  body { font-family:'Montserrat',sans-serif; background:var(--fondo); color:var(--tinta); padding-bottom:44px; }
+
+  main { padding:14px 14px 0; max-width:600px; margin:0 auto; }
+
+  .nota { font-size:var(--t-sm); color:var(--tinta-2); background:var(--superficie);
+    border:1px solid var(--linea); border-radius:var(--r-sm); padding:10px 12px;
+    margin-bottom:12px; line-height:1.45; }
+  .nota b { color:var(--tinta); }
+  .nota.aviso { background:var(--atencion-bg); color:var(--atencion); border-color:var(--naranja); }
+  .nota.err   { background:var(--alerta-bg);   color:var(--alerta);   border-color:var(--alerta); }
+
+  /* ── Buscador ── */
+  .buscar-wrap { position:relative; margin-bottom:10px; }
+  .buscar { width:100%; font-family:inherit; font-size:var(--t-md); font-weight:600;
+    padding:11px 38px 11px 14px; border:1.5px solid var(--linea); border-radius:var(--r-md);
+    background:var(--superficie); color:var(--tinta); outline:none; }
+  .buscar:focus { border-color:var(--rojo); }
+  .buscar-limpiar { position:absolute; right:6px; top:50%; transform:translateY(-50%);
+    width:28px; height:28px; border:none; border-radius:50%; background:var(--fondo);
+    color:var(--tinta-2); font-size:16px; font-weight:700; cursor:pointer; display:none;
+    align-items:center; justify-content:center; }
+  .buscar-limpiar.on { display:flex; }
+
+  /* ── Filtros rápidos + orden ── */
+  .controles { display:flex; flex-direction:column; gap:8px; margin-bottom:12px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { font-family:inherit; font-size:var(--t-sm); font-weight:700; padding:7px 11px;
+    border-radius:var(--r-pill); border:1.5px solid var(--linea); background:var(--superficie);
+    color:var(--tinta-2); cursor:pointer; display:inline-flex; align-items:center; gap:5px; }
+  .chip .cnt { font-size:var(--t-xs); font-weight:800; color:var(--tinta-3); font-variant-numeric:tabular-nums; }
+  .chip.on { background:var(--rojo); color:var(--superficie); border-color:var(--rojo); }
+  .chip.on .cnt { color:var(--superficie); opacity:.88; }
+
+  .orden-row { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+  .orden-lbl { font-size:var(--t-xs); font-weight:700; color:var(--tinta-3); text-transform:uppercase; letter-spacing:.4px; }
+  .orden-sel { font-family:inherit; font-size:var(--t-sm); font-weight:700; color:var(--tinta);
+    background:var(--superficie); border:1px solid var(--linea); border-radius:var(--r-sm);
+    padding:6px 10px; max-width:100%; }
+
+  /* ── Resumen de resultados ── */
+  .resumen { background:var(--superficie); border:1px solid var(--linea); border-radius:var(--r-md);
+    padding:11px 13px; margin-bottom:12px; box-shadow:var(--sombra); }
+  .resumen-top { display:flex; align-items:baseline; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+  .resumen-tit { font-size:var(--t-sm); font-weight:800; color:var(--tinta); }
+  .resumen-sub { font-size:var(--t-xs); font-weight:600; color:var(--tinta-2); }
+  .resumen-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:8px; }
+  .resumen-cell { background:var(--fondo); border-radius:var(--r-sm); padding:7px 8px; }
+  .resumen-k { font-size:var(--t-xs); font-weight:600; color:var(--tinta-3); }
+  .resumen-v { font-size:var(--t-md); font-weight:800; color:var(--tinta); margin-top:1px; font-variant-numeric:tabular-nums; }
+
+  /* ── Tarjeta de producto ── */
+  .prod { background:var(--superficie); border:1px solid var(--linea); border-radius:var(--r-md);
+    padding:13px 14px; margin-bottom:10px; box-shadow:var(--sombra); }
+  .prod-top { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+  .prod-head { flex:1; min-width:0; }
+  .prod-nom { font-size:var(--t-md); font-weight:800; color:var(--tinta); line-height:1.3; word-break:break-word; }
+  .prod-meta { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:3px;
+    font-size:var(--t-xs); color:var(--tinta-3); font-weight:600; }
+  .prod-sku { font-variant-numeric:tabular-nums; color:var(--tinta-2); font-weight:700; }
+  .prod-raw { font-size:var(--t-xs); color:var(--tinta-3); margin-top:2px; word-break:break-word; }
+
+  .badge { flex-shrink:0; font-size:var(--t-xs); font-weight:800; padding:4px 8px;
+    border-radius:var(--r-sm); white-space:nowrap; font-variant-numeric:tabular-nums;
+    background:var(--fondo); color:var(--tinta-2); }
+  .badge.ok   { background:var(--ok-bg);       color:var(--ok); }
+  .badge.warn { background:var(--atencion-bg); color:var(--atencion); }
+  .badge.bad  { background:var(--alerta-bg);   color:var(--alerta); }
+  .badge.eol  { background:var(--info-bg);     color:var(--info); padding:2px 6px; }
+
+  .datos { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:10px; }
+  .dato { background:var(--fondo); border-radius:var(--r-sm); padding:7px 9px; min-width:0; }
+  .dato-k { font-size:var(--t-xs); font-weight:700; color:var(--tinta-3); }
+  .dato-v { font-size:var(--t-sm); font-weight:800; color:var(--tinta); margin-top:2px;
+    font-variant-numeric:tabular-nums; line-height:1.25; }
+  .dato-v.suave { color:var(--tinta-2); font-weight:600; }
+  .dato-s { font-size:var(--t-xs); font-weight:600; color:var(--tinta-2); margin-top:1px;
+    font-variant-numeric:tabular-nums; }
+
+  .vacio { text-align:center; padding:32px 16px; color:var(--tinta-2); font-size:var(--t-md); line-height:1.5; }
+  .vacio b { color:var(--tinta); display:block; margin-bottom:4px; }
+  .mas-btn { width:100%; margin-top:4px; }
+
+  footer { text-align:center; font-size:var(--t-xs); color:var(--tinta-3); margin-top:22px; padding:0 12px; }
+</style>
+</head>
+<body>
+<script src="./continuidad.js"></script>
+<script src="./nombres.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+
+<header class="barra">
+  <a href="index.html" class="barra-volver" title="Menú" aria-label="Volver al menú">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+  </a>
+  <img class="barra-logo" src="logo_odemas.png" alt="Odemás">
+  <div class="barra-txt">
+    <h1 class="barra-titulo">Rotación</h1>
+    <p class="barra-sub" id="storeSub">—</p>
+  </div>
+  <div class="estado" id="estadoNube">Datos<b id="updated">—</b></div>
+</header>
+
+<main>
+  <div id="avisoBox"></div>
+
+  <div id="panelRotacion" style="display:none">
+    <div class="buscar-wrap">
+      <input class="buscar" id="q" type="search" placeholder="Buscar modelo o SKU (ej. matepad air)…" autocomplete="off">
+      <button class="buscar-limpiar" id="btnLimpiar" type="button" aria-label="Limpiar búsqueda">×</button>
+    </div>
+
+    <div class="controles">
+      <div class="chips" id="chips">
+        <button class="chip on" type="button" data-f="stock">Con stock <span class="cnt" id="cntStock">0</span></button>
+        <button class="chip"    type="button" data-f="sin_venta">Sin ventas <span class="cnt" id="cntSinVenta">0</span></button>
+        <button class="chip"    type="button" data-f="todos">Todo el catálogo <span class="cnt" id="cntTodos">0</span></button>
+      </div>
+      <div class="orden-row">
+        <span class="orden-lbl">Ordenar por</span>
+        <select class="orden-sel" id="ordenSel" aria-label="Ordenar productos">
+          <option value="rezago">Más días sin vender</option>
+          <option value="reciente">Última venta reciente</option>
+          <option value="mas_vendidos">Más vendidos</option>
+          <option value="nombre">Nombre A–Z</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="resumen"></div>
+    <div id="lista"></div>
+
+    <div class="nota" style="margin-top:14px">
+      <b>Primera vez en inventario:</b> se registra sola al subir Sonar para productos nuevos desde que se activa en Supabase; los anteriores dicen «Previo al registro».
+      <b>Ventas:</b> historial capturado en Captura de Series (netas de devoluciones).
+    </div>
+  </div>
+
+  <div id="bloqueoBox"></div>
+  <footer id="footerTxt">Odemás · Grupo Gigante</footer>
+</main>
+
+<script>
+const SB_URL_ROT = 'https://rjdrljtujbwooejrpyqv.supabase.co';
+const SB_KEY_ROT = 'sb_publishable_mELjDmCaFpNOxcwPi5MB2A_qSZ5ZA2z';
+
+const _storeConfig = (function(){
+  try { return JSON.parse(localStorage.getItem('hes1217_store') || 'null'); }
+  catch(e) { return null; } // configuración ilegible: se manda a iniciar sesión
+})();
+
+if(!_storeConfig || !_storeConfig.store_id){
+  if(window.HES_salirAlMenu) window.HES_salirAlMenu();
+  location.replace('index.html');
+  throw new Error('Sin sesión de tienda — redirigiendo a login');
+}
+
+const _storeId  = String(_storeConfig.store_id);
+const GAS_TOKEN = _storeConfig.gas_token || '';
+const CACHE_KEY = 'hes' + _storeId + '_rotacion';
+
+document.getElementById('storeSub').textContent = 'HES ' + _storeId + ' · ' + (_storeConfig.nombre || 'Odemás');
+document.getElementById('footerTxt').textContent = 'Odemás · Grupo Gigante — uso interno HES ' + _storeId;
+
+let _yo = null;
+try { _yo = JSON.parse(localStorage.getItem('hes1217_empleado') || 'null'); }
+catch(e) { _yo = null; } // ficha ilegible: se decide por sesión de servidor
+
+let _puedeVer = !!(_yo && _yo.admin);
+let _tokenSesion = '';
+const _esTokenPin = /^S[0-9a-f]{64}$/.test(GAS_TOKEN);
+// Si no hay ficha con admin o no hay token de sesión diaria (ej. gerente por correo),
+// hay que confirmar en el servidor antes de mostrar o pedir datos.
+const _necesitaConfirmar = !_puedeVer || !_esTokenPin;
+
+let ITEMS = [];
+let FILTRO = 'stock';
+let ORDEN  = 'rezago';
+let LIMITE = 60;
+const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];
+  });
+}
+
+function norm(s){
+  return String(s == null ? '' : s).toLowerCase()
+    .normalize('NFD').replace(new RegExp('[\\u0300-\\u036f]', 'g'), '').trim();
+}
+
+function fmtFecha(iso){
+  if(!iso) return '—';
+  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(!m) return String(iso);
+  const d = parseInt(m[3], 10);
+  const mes = MESES[parseInt(m[2], 10) - 1] || m[2];
+  return d + ' ' + mes + ' ' + m[1];
+}
+
+function fmtFechaTs(ts){
+  if(!ts) return '';
+  try {
+    const dt = new Date(ts);
+    if(isNaN(dt.getTime())) return fmtFecha(ts);
+    // Fecha calendario en hora de Puebla / Ciudad de México
+    const partes = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(dt);
+    return fmtFecha(partes);
+  } catch(e) {
+    return fmtFecha(ts); // navegador sin soporte de zona horaria: se usa la parte YYYY-MM-DD
+  }
+}
+
+function fmtPrecio(n){
+  if(n == null || isNaN(Number(n))) return '';
+  return '$' + Math.round(Number(n)).toLocaleString('es-MX');
+}
+
+function nombreDe(desc){
+  if(window.nombreCliente){
+    const r = window.nombreCliente(desc);
+    if(r && r.texto) return { texto: r.texto, color: r.color || '', original: r.original || String(desc || '') };
+  }
+  const t = String(desc || '').trim();
+  return { texto: t, color: '', original: t };
+}
+
+function prepararFila(r){
+  const n = nombreDe(r.descripcion || r.sku || '');
+  const stock = Number(r.stock) || 0;
+  const exhibicion = Number(r.exhibicion) || 0;
+  const vendidas = Number(r.vendidas) || 0;
+  const dias = (r.dias_sin_venta == null || r.dias_sin_venta === '') ? null : Number(r.dias_sin_venta);
+  return {
+    sku: String(r.sku || ''),
+    descripcion: String(r.descripcion || r.sku || ''),
+    nombre: n.texto || String(r.sku || ''),
+    color: n.color || '',
+    precio: r.precio == null ? null : Number(r.precio),
+    vigente: !!r.vigente,
+    es_eol: !!r.es_eol,
+    stock: stock,
+    exhibicion: exhibicion,
+    total_stock: stock + exhibicion,
+    primera_entrada_en: r.primera_entrada_en || null,
+    previo_a_rotacion: !!r.previo_a_rotacion,
+    vendidas: vendidas,
+    primera_venta: r.primera_venta || null,
+    ultima_venta: r.ultima_venta || null,
+    dias_sin_venta: dias,
+    busq: norm(String(r.sku || '') + ' ' + n.texto + ' ' + n.color + ' ' + String(r.descripcion || ''))
+  };
+}
+
+function ponerAviso(texto, clase){
+  const box = document.getElementById('avisoBox');
+  if(!texto){ box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="nota ' + esc(clase || 'aviso') + '">' + esc(texto) + '</div>';
+}
+
+function ponerEstado(clase, texto){
+  const el = document.getElementById('estadoNube');
+  el.className = 'estado' + (clase ? ' ' + clase : '');
+  document.getElementById('updated').textContent = texto || '—';
+}
+
+function guardarCache(filas){
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), filas: filas }));
+  } catch(e) { /* cuota llena: se pierde la caché local, no la vista en vivo */ }
+}
+
+function leerCache(){
+  try {
+    const raw = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+    if(raw && Array.isArray(raw.filas)) return raw;
+  } catch(e) { /* caché dañada: se ignora y se vuelve a pedir a Supabase */ }
+  return null;
+}
+
+function limpiarCache(){
+  try { localStorage.removeItem(CACHE_KEY); }
+  catch(e) { /* sin almacenamiento: no había caché que limpiar */ }
+}
+
+function filtrarYOrdenar(items, filtro, consulta, orden){
+  let lista = items.filter(function(x){
+    if(filtro === 'stock')     return x.total_stock > 0;
+    if(filtro === 'sin_venta') return x.total_stock > 0 && x.vendidas === 0;
+    return true;
+  });
+
+  const q = norm(consulta);
+  if(q){
+    const palabras = q.split(/\s+/).filter(Boolean);
+    lista = lista.filter(function(x){
+      return palabras.every(function(w){ return x.busq.indexOf(w) >= 0; });
+    });
+  }
+
+  const copia = lista.slice();
+  copia.sort(function(a, b){
+    if(orden === 'reciente'){
+      const ua = a.ultima_venta || '';
+      const ub = b.ultima_venta || '';
+      if(ua !== ub) return ub.localeCompare(ua);
+      return b.vendidas - a.vendidas;
+    }
+    if(orden === 'mas_vendidos'){
+      if(b.vendidas !== a.vendidas) return b.vendidas - a.vendidas;
+      return b.total_stock - a.total_stock;
+    }
+    if(orden === 'nombre'){
+      return a.nombre.localeCompare(b.nombre, 'es');
+    }
+    // Default: rezago — primero los que tienen stock y 0 ventas, luego más días sin vender
+    const sa = a.total_stock > 0 ? 1 : 0;
+    const sb = b.total_stock > 0 ? 1 : 0;
+    if(sa !== sb) return sb - sa;
+    const da = (a.vendidas === 0) ? 999999 : (a.dias_sin_venta == null ? 999998 : a.dias_sin_venta);
+    const db = (b.vendidas === 0) ? 999999 : (b.dias_sin_venta == null ? 999998 : b.dias_sin_venta);
+    if(da !== db) return db - da;
+    if(b.total_stock !== a.total_stock) return b.total_stock - a.total_stock;
+    return a.nombre.localeCompare(b.nombre, 'es');
+  });
+  return copia;
+}
+
+function resumirLista(lista){
+  let bod = 0, exh = 0, vend = 0;
+  let primera = null, ultima = null, minDias = null;
+  for(let i = 0; i < lista.length; i++){
+    const x = lista[i];
+    bod += x.stock;
+    exh += x.exhibicion;
+    vend += x.vendidas;
+    if(x.primera_venta && (!primera || x.primera_venta < primera)) primera = x.primera_venta;
+    if(x.ultima_venta && (!ultima || x.ultima_venta > ultima)){
+      ultima = x.ultima_venta;
+      minDias = x.dias_sin_venta;
+    }
+  }
+  return { n: lista.length, bod: bod, exh: exh, vend: vend, primera: primera, ultima: ultima, diasUltima: minDias };
+}
+
+function badgeRezago(x){
+  if(x.total_stock === 0){
+    if(x.vendidas === 0) return '<span class="badge">Agotado · 0 vtas</span>';
+    return '<span class="badge">Agotado · ' + x.dias_sin_venta + ' d</span>';
+  }
+  if(x.vendidas === 0) return '<span class="badge bad">Sin ventas</span>';
+  const d = x.dias_sin_venta;
+  if(d == null) return '<span class="badge">—</span>';
+  const cls = d >= 30 ? 'bad' : (d >= 15 ? 'warn' : 'ok');
+  const txt = d === 0 ? 'Vendido hoy' : (d === 1 ? 'Hace 1 día' : 'Hace ' + d + ' días');
+  return '<span class="badge ' + cls + '">' + txt + '</span>';
+}
+
+function textoPrimeraEntrada(x){
+  if(x.primera_entrada_en) return { txt: fmtFechaTs(x.primera_entrada_en), suave: false };
+  if(x.previo_a_rotacion)  return { txt: 'Previo al registro', suave: true };
+  return { txt: 'Aún sin entrada', suave: true };
+}
+
+function renderCard(x){
+  const pe = textoPrimeraEntrada(x);
+  const subColor = x.color ? ' · ' + esc(x.color) : '';
+  const precioTxt = fmtPrecio(x.precio);
+  const stockTxt = x.stock + ' bod' + (x.exhibicion > 0 ? ' · ' + x.exhibicion + ' exh' : '');
+  const vtasTxt = x.vendidas === 1 ? '1 vendida' : (x.vendidas + ' vendidas');
+  return '<article class="prod">'
+    + '<div class="prod-top">'
+    +   '<div class="prod-head">'
+    +     '<div class="prod-nom">' + esc(x.nombre) + subColor + '</div>'
+    +     '<div class="prod-meta">'
+    +       '<span class="prod-sku">SKU ' + esc(x.sku) + '</span>'
+    +       (precioTxt ? '<span>' + esc(precioTxt) + '</span>' : '')
+    +       (x.es_eol ? '<span class="badge eol">EOL</span>' : '')
+    +     '</div>'
+    +     (x.descripcion && x.descripcion !== x.nombre ? '<div class="prod-raw">' + esc(x.descripcion) + '</div>' : '')
+    +   '</div>'
+    +   badgeRezago(x)
+    + '</div>'
+    + '<div class="datos">'
+    +   '<div class="dato">'
+    +     '<div class="dato-k">1ra en inventario</div>'
+    +     '<div class="dato-v' + (pe.suave ? ' suave' : '') + '">' + esc(pe.txt) + '</div>'
+    +   '</div>'
+    +   '<div class="dato">'
+    +     '<div class="dato-k">Stock · Ventas</div>'
+    +     '<div class="dato-v">' + esc(stockTxt) + '</div>'
+    +     '<div class="dato-s">' + esc(vtasTxt) + '</div>'
+    +   '</div>'
+    +   '<div class="dato">'
+    +     '<div class="dato-k">1ra venta</div>'
+    +     '<div class="dato-v' + (x.primera_venta ? '' : ' suave') + '">' + esc(fmtFecha(x.primera_venta)) + '</div>'
+    +   '</div>'
+    +   '<div class="dato">'
+    +     '<div class="dato-k">Última venta</div>'
+    +     '<div class="dato-v' + (x.ultima_venta ? '' : ' suave') + '">' + esc(fmtFecha(x.ultima_venta)) + '</div>'
+    +   '</div>'
+    + '</div>'
+    + '</article>';
+}
+
+function pintar(){
+  if(!_puedeVer) return;
+  document.getElementById('panelRotacion').style.display = '';
+  document.getElementById('bloqueoBox').innerHTML = '';
+
+  const nStock = ITEMS.filter(function(x){ return x.total_stock > 0; }).length;
+  const nSinVenta = ITEMS.filter(function(x){ return x.total_stock > 0 && x.vendidas === 0; }).length;
+  document.getElementById('cntStock').textContent = String(nStock);
+  document.getElementById('cntSinVenta').textContent = String(nSinVenta);
+  document.getElementById('cntTodos').textContent = String(ITEMS.length);
+
+  const qVal = document.getElementById('q').value || '';
+  document.getElementById('btnLimpiar').className = 'buscar-limpiar' + (qVal ? ' on' : '');
+
+  const filtrados = filtrarYOrdenar(ITEMS, FILTRO, qVal, ORDEN);
+  const res = resumirLista(filtrados);
+
+  const resBox = document.getElementById('resumen');
+  if(filtrados.length > 0){
+    const sub = res.primera
+      ? ('1ra vta: ' + fmtFecha(res.primera) + ' · Última: ' + fmtFecha(res.ultima)
+          + (res.diasUltima != null ? ' (' + res.diasUltima + ' d)' : ''))
+      : 'Sin ventas registradas en esta vista';
+    resBox.innerHTML = '<div class="resumen">'
+      + '<div class="resumen-top">'
+      +   '<span class="resumen-tit">' + res.n + (res.n === 1 ? ' producto' : ' productos') + (qVal.trim() ? ' encontrados' : '') + '</span>'
+      +   '<span class="resumen-sub">' + esc(sub) + '</span>'
+      + '</div>'
+      + '<div class="resumen-grid">'
+      +   '<div class="resumen-cell"><div class="resumen-k">Bodega</div><div class="resumen-v">' + res.bod + '</div></div>'
+      +   '<div class="resumen-cell"><div class="resumen-k">Exhibición</div><div class="resumen-v">' + res.exh + '</div></div>'
+      +   '<div class="resumen-cell"><div class="resumen-k">Vendidas</div><div class="resumen-v">' + res.vend + '</div></div>'
+      + '</div></div>';
+  } else {
+    resBox.innerHTML = '';
+  }
+
+  const listaEl = document.getElementById('lista');
+  if(!filtrados.length){
+    const msg = qVal.trim()
+      ? 'No hay coincidencias con «' + esc(qVal.trim()) + '» en este filtro. Prueba en «Todo el catálogo».'
+      : 'No hay productos en este filtro todavía.';
+    listaEl.innerHTML = '<div class="vacio"><b>Sin resultados</b>' + msg + '</div>';
+    return;
+  }
+
+  const visibles = filtrados.slice(0, LIMITE);
+  let html = visibles.map(renderCard).join('');
+  if(filtrados.length > LIMITE){
+    html += '<button class="btn btn-secundario mas-btn" type="button" id="btnMas">Ver más (' + (filtrados.length - LIMITE) + ' restantes)</button>';
+  }
+  listaEl.innerHTML = html;
+  const btnMas = document.getElementById('btnMas');
+  if(btnMas){
+    btnMas.onclick = function(){ LIMITE += 60; pintar(); };
+  }
+}
+
+function pintarBloqueo(){
+  document.getElementById('panelRotacion').style.display = 'none';
+  ponerEstado('alerta', 'Solo gerencia');
+  document.getElementById('bloqueoBox').innerHTML =
+    '<div class="vacio"><b>Solo gerencia</b>Esta pantalla la consultan gerente y subgerente. '
+    + 'Si eres gerente, entra con tu PIN o tu correo desde el menú.</div>';
+}
+
+function supaListo_(){
+  return new Promise(function(res){
+    function ya(){ res((window.supabase && window.supabase.createClient) ? window.supabase : null); }
+    if(window.supabase && window.supabase.createClient) return ya();
+    if(document.readyState !== 'loading') return ya();
+    addEventListener('DOMContentLoaded', ya);
+    setTimeout(ya, 5000);
+  });
+}
+
+async function confirmarSesion_(){
+  try {
+    const lib = await supaListo_();
+    if(!lib) return false;
+    const cli = lib.createClient(SB_URL_ROT, SB_KEY_ROT);
+    const ses = ((await cli.auth.getSession()).data || {}).session;
+    if(!ses || !ses.access_token) return false;
+    _tokenSesion = ses.access_token;
+    const r = await cli.rpc('admin_de', { p_store_id: _storeId });
+    return !!(r && r.data === true);
+  } catch(e) {
+    return false; // sin red o CDN caído: se falla del lado seguro (sin dar paso)
+  }
+}
+
+async function pedirRotacion_(){
+  const ctl = new AbortController();
+  const t = setTimeout(function(){ ctl.abort(); }, 10000);
+  try {
+    const r = await fetch(SB_URL_ROT + '/rest/v1/rpc/rotacion_productos', {
+      method: 'POST',
+      signal: ctl.signal,
+      headers: {
+        apikey: SB_KEY_ROT,
+        Authorization: 'Bearer ' + (_tokenSesion || SB_KEY_ROT),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ p_store: _storeId, p_token: GAS_TOKEN })
+    });
+    if(r.status === 404) return { ok: false, motivo: 'falta_sql' };
+    if(!r.ok) return { ok: false, motivo: 'http_' + r.status };
+    const filas = await r.json();
+    if(!Array.isArray(filas)) return { ok: false, motivo: 'formato' };
+    return { ok: true, filas: filas };
+  } catch(e) {
+    return { ok: false, motivo: 'red' };
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+// Eventos de búsqueda, filtros y orden
+document.getElementById('q').addEventListener('input', function(){ LIMITE = 60; pintar(); });
+document.getElementById('btnLimpiar').addEventListener('click', function(){
+  const inp = document.getElementById('q');
+  inp.value = '';
+  LIMITE = 60;
+  pintar();
+  inp.focus();
+});
+document.getElementById('chips').addEventListener('click', function(ev){
+  const b = ev.target && ev.target.closest && ev.target.closest('.chip');
+  if(!b) return;
+  FILTRO = b.getAttribute('data-f') || 'stock';
+  LIMITE = 60;
+  document.querySelectorAll('#chips .chip').forEach(function(c){
+    c.className = 'chip' + (c === b ? ' on' : '');
+  });
+  pintar();
+});
+document.getElementById('ordenSel').addEventListener('change', function(){
+  ORDEN = this.value || 'rezago';
+  LIMITE = 60;
+  pintar();
+});
+
+async function iniciar(){
+  if(_necesitaConfirmar){
+    ponerEstado('', 'Verificando…');
+    const manda = await confirmarSesion_();
+    if(manda) _puedeVer = true;
+  }
+
+  if(!_puedeVer){
+    limpiarCache();
+    pintarBloqueo();
+    return;
+  }
+
+  // Mostrar caché local al instante mientras llega la consulta en vivo
+  const cache = leerCache();
+  if(cache && cache.filas.length){
+    ITEMS = cache.filas.map(prepararFila);
+    ponerEstado('atencion', 'Guardado');
+    pintar();
+  } else {
+    ponerEstado('', 'Cargando…');
+    document.getElementById('panelRotacion').style.display = '';
+    document.getElementById('lista').innerHTML = '<div class="vacio">Consultando historial…</div>';
+  }
+
+  const resp = await pedirRotacion_();
+  if(resp.ok){
+    if(resp.filas.length){
+      ITEMS = resp.filas.map(prepararFila);
+      guardarCache(resp.filas);
+      ponerAviso('', '');
+      ponerEstado('ok', 'En vivo');
+      pintar();
+    } else if(!ITEMS.length){
+      ponerEstado('atencion', 'Sin datos');
+      ponerAviso('La base devolvió 0 productos. Si acabas de cambiar de sesión, cierra sesión y vuelve a entrar.', 'aviso');
+      pintar();
+    }
+    return;
+  }
+
+  if(resp.motivo === 'falta_sql'){
+    ponerEstado('atencion', 'Falta SQL');
+    ponerAviso('Falta ejecutar rotacion_productos.sql en Supabase (guardado en Drive → SQL Celular).', 'aviso');
+    pintar();
+    return;
+  }
+
+  if(ITEMS.length){
+    ponerEstado('atencion', 'Guardado');
+    ponerAviso('Sin conexión nueva. Lo que ves es lo último guardado en este teléfono.', 'aviso');
+  } else {
+    ponerEstado('alerta', 'Sin conexión');
+    ponerAviso('No se pudo cargar la rotación. Revisa tu señal e intenta de nuevo.', 'err');
+    pintar();
+  }
+}
+
+iniciar();
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+    .catch(function(){ /* el service worker es opcional; la pantalla sigue funcionando con red */ });
+}
+</script>
+</body>
+</html>

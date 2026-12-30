@@ -9,7 +9,7 @@ try {
 // ÚNICO lugar donde vive la versión de la app. Las páginas ya no la repiten:
 // registran './sw.js' con updateViaCache:'none' y el navegador detecta el
 // cambio al ver que este archivo es distinto. Subir el número aquí y ya.
-const VERSION = 'v383';
+const VERSION = 'v384';
 const CACHE = 'hes1217-' + VERSION;
 const ARCHIVOS = [
   './index.html',
@@ -17,6 +17,7 @@ const ARCHIVOS = [
   './captura_series.html',
   './admin.html',
   './comisiones.html',
+  './rotacion.html',
   './horarios.html',
   // actualizar_datos.html se retiró el 22-sep-2026 (v279): quedó una página
   // mínima que manda a Admin, y no hace falta tenerla sin red.
@@ -63,6 +64,7 @@ const ARCHIVOS = [
   './iconos/admin.png',
   './iconos/arqueo.png',        // 30-nov-2026: tarjeta «Arqueo y alarmas» (solo gerencia)
   './iconos/ventas.png',        // 1-dic-2026: tarjeta «Ventas semanales» (Fluent Emoji 3D, MIT)
+  './iconos/rotacion.png',      // 30-dic-2026: tarjeta «Rotación» (solo gerencia, HES 1217)
   // El estilo común y los iconos de las tarjetas del tablero (22-sep-2026).
   // Sin estilo.css en caché, la app abre sin encabezado ni colores cuando no
   // hay señal.

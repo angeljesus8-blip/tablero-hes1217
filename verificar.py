@@ -11,7 +11,7 @@ import glob, io, json, os, re, subprocess, sys, tempfile
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 HTML = ['index.html', 'tablero.html', 'captura_series.html', 'admin.html',
-        'comisiones.html', 'horarios.html']
+        'comisiones.html', 'rotacion.html', 'horarios.html']
 # actualizar_datos.html se retiró el 22-sep-2026: quedó una página mínima que
 # manda a Admin, sin cargas ni sesión. Por eso ya no está en estas listas.
 # horarios.html no se edita aquí: es copia de horario_semanal.html, que se
@@ -1540,6 +1540,7 @@ SESION_NO_SE_PRUEBA = {
     'solicitud_horario_crear': 'función de equipo (asesor y subgerente SÍ pueden crear); usa es_gerente_ solo para excluir al gerente',
     'venta_guardar': 'función de equipo para ventas normales; solo exige es_gerencia_ cuando p_tipo = devolucion y si fallara escribiría una fila real',
     'venta_buscar_serie': 'pendiente de ejecutar supabase_devoluciones.sql en Supabase; usa la misma puerta es_gerencia_ que el resto (agregar a auditoria_con_sesion.mjs tras ejecutar el SQL)',
+    'rotacion_productos': 'pendiente de ejecutar rotacion_productos.sql en Supabase; usa la misma puerta es_gerencia_ que el resto (agregar a auditoria_con_sesion.mjs tras ejecutar el SQL)',
 }
 
 def r_auditoria_sesion():
@@ -1997,7 +1998,7 @@ def r_precache():
 PALETA_TOPE = {
     'index.html': 2, 'tablero.html': 5, 'captura_series.html': 16,
     'admin.html': 6, 'horarios.html': 3, 'comisiones.html': 1,
-    'accesorios_tecnico.html': 1,
+    'rotacion.html': 1, 'accesorios_tecnico.html': 1,
     'estilo.css': 19,
 }
 def _colores(texto):
@@ -2069,7 +2070,7 @@ def r_paleta():
 def r_scripts_locales():
     sw = leer('sw.js') or ''
     for pagina in ('index.html', 'tablero.html', 'captura_series.html',
-                   'admin.html', 'comisiones.html', 'horarios.html'):
+                   'admin.html', 'comisiones.html', 'rotacion.html', 'horarios.html'):
         s = leer(pagina)
         if s is None:
             continue
@@ -2127,7 +2128,7 @@ def r_pruebas():
                'captura_apartado_y_precio.js',
                'horario_checadas.js', 'horario_sabado_tarde.js', 'horario_silla_comida.js',
                'horario_solicitudes.js', 'horario_limite_46h.js', 'captura_devoluciones.js',
-               'tablero_mes_resumen.js', 'comisiones_visitas.js')
+               'tablero_mes_resumen.js', 'comisiones_visitas.js', 'rotacion.js')
 
     # La lista de arriba es explícita a propósito —así falta un archivo y se
     # nota—, pero eso deja el hueco contrario: una prueba escrita y no añadida

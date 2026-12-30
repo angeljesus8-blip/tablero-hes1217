@@ -289,6 +289,9 @@ const CARDS = [
   // 1-dic-2026: entra con la sesión del PIN, como el Arqueo, pero con SU código (ventas_traspaso_crear,
   // supabase_ventas_pin.sql): lo canjea el servidor de Ventas y decide por puesto, igual que este filtro.
   { label:'Ventas semanales', img:'ventas.png', icon:'📈', href:'https://ventas-semanales.ventas-semanales.workers.dev', cls:'c-admin', desc:'Semana contra semana, mensual y el mensaje del día.', puestos:'ventas', ext:true, traspaso:'ventas' },
+  // 30-dic-2026: Rotación de productos (solo HES 1217, solo gerencia). Primera entrada en
+  // inventario (para SKU nuevos desde la activación) y primera/última venta por modelo o SKU.
+  { label:'Rotación', img:'rotacion.png', icon:'⏱️', href:'rotacion.html', cls:'c-admin', desc:'Primera entrada en inventario, primera y última venta por producto.', soloGerente:true },
   // 1-dic-2026: Admin va SIEMPRE al final (lo pidió Ángel). Las tarjetas nuevas se agregan ARRIBA
   // de esta línea; lo vigila pruebas/menu_arqueo.js.
   { label:'Admin', img:'admin.png', icon:'⚙️', href:'admin.html', cls:'c-admin', desc:'Inventario, promos y EOL, comisiones y equipo.', soloGerente:true },
