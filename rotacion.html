@@ -402,8 +402,8 @@ function filtrarYOrdenar(items, filtro, consulta, orden){
     const sa = a.total_stock > 0 ? 1 : 0;
     const sb = b.total_stock > 0 ? 1 : 0;
     if(sa !== sb) return sb - sa;
-    const da = (a.vendidas === 0) ? 999999 : (a.dias_sin_venta == null ? 999998 : a.dias_sin_venta);
-    const db = (b.vendidas === 0) ? 999999 : (b.dias_sin_venta == null ? 999998 : b.dias_sin_venta);
+    const da = (a.vendidas === 0) ? 1e9 : (a.dias_sin_venta == null ? 1e9 - 1 : a.dias_sin_venta);
+    const db = (b.vendidas === 0) ? 1e9 : (b.dias_sin_venta == null ? 1e9 - 1 : b.dias_sin_venta);
     if(da !== db) return db - da;
     if(b.total_stock !== a.total_stock) return b.total_stock - a.total_stock;
     return a.nombre.localeCompare(b.nombre, 'es');
