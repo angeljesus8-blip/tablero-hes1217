@@ -688,6 +688,233 @@ BEGIN
 END $fn$;
 
 
+-- ── 6b · Anular / liberar días de una aprobada (solo gerente) ─
+CREATE OR REPLACE FUNCTION public.vacaciones_anular(
+  p_store text,
+  p_token text,
+  p_id    bigint,
+  p_nota  text DEFAULT NULL
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions, pg_temp
+AS $fn$
+DECLARE
+  v_es_ger boolean := coalesce(public.es_gerente_(p_store, p_token), false);
+  v_quien  text    := public.sesion_empno_(p_store, p_token);
+  v_sol    public.vacaciones_solicitudes%ROWTYPE;
+  v_nota   text := nullif(btrim(coalesce(p_nota, '')), '');
+BEGIN
+  IF NOT v_es_ger THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'sin_permiso');
+  END IF;
+
+  IF v_nota IS NOT NULL AND char_length(v_nota) > 200 THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'nota_larga');
+  END IF;
+
+  SELECT * INTO v_sol
+    FROM public.vacaciones_solicitudes
+   WHERE id = p_id AND store_id = p_store;
+  IF NOT FOUND OR v_sol.estado <> 'aprobada' THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'no_disponible');
+  END IF;
+
+  UPDATE public.vacaciones_solicitudes
+     SET estado        = 'cancelada',
+         resuelta_en   = now(),
+         resuelta_por  = v_quien,
+         nota_gerencia = coalesce(v_nota, nota_gerencia)
+   WHERE id = p_id AND store_id = p_store;
+
+  BEGIN
+    PERFORM public.avisar_a_(
+      p_store,
+      ARRAY[v_sol.empno],
+      'Se cancelaron tus vacaciones del ' || to_char(v_sol.fecha_inicio, 'DD/MM') ||
+        ' al ' || to_char(v_sol.fecha_fin, 'DD/MM') || ' y se liberaron ' || v_sol.dias || ' día(s)' ||
+        coalesce(': ' || v_nota, '.'),
+      'Vacaciones canceladas',
+      'https://angeljesus8-blip.github.io/tablero-hes1217/horarios.html#sol'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    NULL;
+  END;
+
+  RETURN jsonb_build_object('ok', true);
+END $fn$;
+
+
+-- ── 6c · Cambiar fechas de una aprobada (solo gerente) ──────
+CREATE OR REPLACE FUNCTION public.vacaciones_modificar(
+  p_store  text,
+  p_token  text,
+  p_id     bigint,
+  p_inicio date,
+  p_fin    date,
+  p_nota   text DEFAULT NULL
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions, pg_temp
+AS $fn$
+DECLARE
+  v_es_ger      boolean := coalesce(public.es_gerente_(p_store, p_token), false);
+  v_quien       text    := public.sesion_empno_(p_store, p_token);
+  v_sol         public.vacaciones_solicitudes%ROWTYPE;
+  v_saldo       public.vacaciones_saldo%ROWTYPE;
+  v_anio        int;
+  v_dias        int;
+  v_nota        text := nullif(btrim(coalesce(p_nota, '')), '');
+  v_bloq_nom    text;
+  v_usados      int;
+  v_suel_usados int;
+  v_junto       boolean;
+  v_choque      text;
+BEGIN
+  IF NOT v_es_ger THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'sin_permiso');
+  END IF;
+
+  IF p_inicio IS NULL OR p_fin IS NULL OR p_fin < p_inicio THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'fecha_invalida');
+  END IF;
+
+  IF v_nota IS NOT NULL AND char_length(v_nota) > 200 THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'nota_larga');
+  END IF;
+
+  SELECT * INTO v_sol
+    FROM public.vacaciones_solicitudes
+   WHERE id = p_id AND store_id = p_store;
+  IF NOT FOUND OR v_sol.estado <> 'aprobada' THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'no_disponible');
+  END IF;
+
+  v_anio := extract(year FROM p_inicio)::int;
+  IF extract(year FROM p_fin)::int <> v_anio THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'mismo_anio');
+  END IF;
+
+  v_dias := (p_fin - p_inicio) + 1;
+  IF v_dias > 60 THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'fecha_invalida');
+  END IF;
+
+  -- Fechas restringidas
+  SELECT b.nombre INTO v_bloq_nom
+    FROM public.vacaciones_bloqueos b
+   WHERE b.store_id = p_store
+     AND b.anio     = v_anio
+     AND b.activo   = true
+     AND p_inicio <= b.fecha_fin
+     AND p_fin    >= b.fecha_inicio
+   ORDER BY b.fecha_inicio ASC
+   LIMIT 1;
+  IF v_bloq_nom IS NOT NULL THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'fecha_bloqueada', 'motivo', v_bloq_nom);
+  END IF;
+
+  -- Revalidar saldo y reglas del empleado (excluyendo esta misma solicitud)
+  SELECT * INTO v_saldo
+    FROM public.vacaciones_saldo s
+   WHERE s.store_id = p_store
+     AND s.empno    = v_sol.empno
+     AND s.anio     = v_anio;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'sin_saldo_configurado');
+  END IF;
+
+  SELECT coalesce(sum(dias), 0)::int,
+         coalesce(sum(CASE WHEN tipo_bloque = 'suelto' THEN dias ELSE 0 END), 0)::int
+    INTO v_usados, v_suel_usados
+    FROM public.vacaciones_solicitudes
+   WHERE store_id = p_store
+     AND empno    = v_sol.empno
+     AND anio     = v_anio
+     AND id      <> v_sol.id
+     AND estado IN ('pendiente', 'aprobada');
+
+  IF v_usados + v_dias > v_saldo.dias_total THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'sin_dias_suficientes',
+                              'disponibles', greatest(0, v_saldo.dias_total - v_usados));
+  END IF;
+
+  IF array_length(v_saldo.bloques_fijos, 1) IS NOT NULL THEN
+    IF v_sol.tipo_bloque = 'periodo6' AND v_dias <> 6 THEN
+      RETURN jsonb_build_object('ok', false, 'error', 'periodo_debe_ser_6');
+    END IF;
+    IF v_sol.tipo_bloque = 'suelto' AND v_suel_usados + v_dias > v_saldo.dias_sueltos THEN
+      RETURN jsonb_build_object('ok', false, 'error', 'sueltos_agotados',
+                                'disponibles', greatest(0, v_saldo.dias_sueltos - v_suel_usados));
+    END IF;
+  END IF;
+
+  -- No encimar ni violar separación mínima con otros periodos del mismo empleado
+  SELECT EXISTS (
+    SELECT 1 FROM public.vacaciones_solicitudes o
+     WHERE o.store_id = p_store
+       AND o.empno    = v_sol.empno
+       AND o.anio     = v_anio
+       AND o.id      <> v_sol.id
+       AND o.estado IN ('pendiente', 'aprobada')
+       AND p_inicio <= (o.fecha_fin + v_saldo.min_separacion)
+       AND p_fin    >= (o.fecha_inicio - v_saldo.min_separacion)
+  ) INTO v_junto;
+  IF v_junto THEN
+    IF v_saldo.min_separacion > 0 THEN
+      RETURN jsonb_build_object('ok', false, 'error', 'periodos_juntos',
+                                'min_separacion', v_saldo.min_separacion);
+    ELSE
+      RETURN jsonb_build_object('ok', false, 'error', 'empalme_propio');
+    END IF;
+  END IF;
+
+  -- No empalmar con aprobadas de otra persona
+  SELECT coalesce(split_part(btrim(e.nombre), ' ', 1), 'Otro compañero') INTO v_choque
+    FROM public.vacaciones_solicitudes o
+    LEFT JOIN public.empleados e ON e.store_id = o.store_id AND e.empno = o.empno
+   WHERE o.store_id = p_store
+     AND o.id      <> v_sol.id
+     AND o.empno   <> v_sol.empno
+     AND o.anio     = v_anio
+     AND o.estado   = 'aprobada'
+     AND p_inicio  <= o.fecha_fin
+     AND p_fin     >= o.fecha_inicio
+   ORDER BY o.creada_en ASC
+   LIMIT 1;
+  IF v_choque IS NOT NULL THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'fecha_ocupada', 'por', v_choque);
+  END IF;
+
+  UPDATE public.vacaciones_solicitudes
+     SET anio          = v_anio,
+         fecha_inicio  = p_inicio,
+         fecha_fin     = p_fin,
+         dias          = v_dias,
+         resuelta_en   = now(),
+         resuelta_por  = v_quien,
+         nota_gerencia = coalesce(v_nota, nota_gerencia)
+   WHERE id = p_id AND store_id = p_store;
+
+  BEGIN
+    PERFORM public.avisar_a_(
+      p_store,
+      ARRAY[v_sol.empno],
+      'Tus vacaciones cambiaron al ' || to_char(p_inicio, 'DD/MM') ||
+        ' – ' || to_char(p_fin, 'DD/MM') || ' (' || v_dias || ' día(s))' ||
+        coalesce(': ' || v_nota, '.'),
+      'Cambio en tus vacaciones',
+      'https://angeljesus8-blip.github.io/tablero-hes1217/horarios.html#sol'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    NULL;
+  END;
+
+  RETURN jsonb_build_object('ok', true, 'dias', v_dias);
+END $fn$;
+
+
 -- ── 7 · Permisos de ejecución ───────────────────────────────
 REVOKE ALL ON FUNCTION public.vacaciones_resumen(text, text, int) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.vacaciones_resumen(text, text, int) TO anon, authenticated;
@@ -703,6 +930,12 @@ GRANT EXECUTE ON FUNCTION public.vacaciones_resolver(text, text, bigint, text, t
 
 REVOKE ALL ON FUNCTION public.vacaciones_bloqueo_guardar(text, text, bigint, int, text, date, date, boolean, boolean) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.vacaciones_bloqueo_guardar(text, text, bigint, int, text, date, date, boolean, boolean) TO anon, authenticated;
+
+REVOKE ALL ON FUNCTION public.vacaciones_anular(text, text, bigint, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.vacaciones_anular(text, text, bigint, text) TO anon, authenticated;
+
+REVOKE ALL ON FUNCTION public.vacaciones_modificar(text, text, bigint, date, date, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.vacaciones_modificar(text, text, bigint, date, date, text) TO anon, authenticated;
 
 
 -- ── 8 · Fechas restringidas 2027 (tienda 1217, editables) ───
