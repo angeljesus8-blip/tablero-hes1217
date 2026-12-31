@@ -7045,7 +7045,7 @@ function renderSemana() {
     renderPanelLs_();   // el de HOY no depende de la semana que se esté viendo
     renderPanelCh_();
     renderPanelSol_();
-    const fi = new Date(_domingo); fi.setDate(fi.getDate() + 1);
+    const fi = _domingo;
     const ff = new Date(_domingo); ff.setDate(ff.getDate() + 6);
     document.getElementById('badge-semana').textContent =
       `Semana ${numSem_(_semana)}  ·  ${fi.getDate()}–${ff.getDate()} ${fi.toLocaleString('es-MX',{month:'short'})} ${fi.getFullYear()}`;
