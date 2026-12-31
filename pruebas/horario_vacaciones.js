@@ -62,4 +62,8 @@ assert.strictEqual(api.vacTipoSugerido_(_vac.datos.mi_saldo), 'suelto');
 assert.strictEqual(api.vacValidarLocal_('2027-06-10', '2027-06-11', 'suelto').ok, true);
 assert.strictEqual(api.vacValidarLocal_('2027-06-10', '2027-06-12', 'suelto').ok, false);
 
+// Modificar / liberar días de aprobadas: solo gerente
+assert(/async function vacGuardarModif_\([^)]*\)\s*\{\s*if \(!esGerenteTienda_\(\)\) return;/.test(html), 'vacGuardarModif_ debe exigir gerente');
+assert(/async function vacAnular_\([^)]*\)\s*\{\s*if \(!esGerenteTienda_\(\)\) return;/.test(html), 'vacAnular_ debe exigir gerente');
+
 console.log('horario_vacaciones.js OK');

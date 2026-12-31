@@ -6505,3 +6505,4 @@ Sub-pestaña **🌴 Vacaciones** dentro de **📥 Solicitudes** en `horarios.htm
   - **Sin nombres ni cuotas personales en GitHub:** los saldos viven únicamente en Supabase.
 - **Reglas:** prioridad a quien pidió primero (bloquea si ya hay aprobada de otro; avisa si hay pendiente previa), fechas restringidas 2027 (Semana Santa, Hot Sale, Back to School tentativo, Buen Fin tentativo, Diciembre), bloques fijos / días sueltos y separación mínima entre periodos propios.
 - **Prueba:** `pruebas/horario_vacaciones.js`.
+  - **Edición/anulación de aprobadas (v389, solo gerente via `es_gerente_`):** `vacaciones_anular` (libera días al saldo) y `vacaciones_modificar` (cambia fechas revalidando bloqueos, saldo, bloques fijos, separación y empalmes; avisa por push al empleado).

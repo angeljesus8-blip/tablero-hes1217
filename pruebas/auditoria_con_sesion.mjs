@@ -146,6 +146,12 @@ const PRUEBAS = [
   // Solicitudes de cambio de horario (supabase_solicitudes_horario.sql, 27-dic-2026): solo gerencia
   ['solicitudes_horario_lista', {}, LEE],
   ['solicitud_horario_resolver', { p_id: -1, p_estado: 'aprobada', p_nota: '' }, ESCRIBE],
+  // Vacaciones (supabase_vacaciones.sql, 31-dic-2026): live en Supabase
+  ['vacaciones_resumen', { p_anio: 2027 }, LEE],
+  ['vacaciones_resolver', { p_id: -1, p_estado: 'aprobada', p_nota: '' }, ESCRIBE],
+  ['vacaciones_bloqueo_guardar', { p_id: -1, p_anio: 2027, p_nombre: 'x', p_inicio: '2027-01-01', p_fin: '2027-01-01', p_tentativo: false, p_activo: false }, ESCRIBE],
+  ['vacaciones_anular', { p_id: -1, p_nota: '' }, ESCRIBE],
+  ['vacaciones_modificar', { p_id: -1, p_inicio: '2027-02-01', p_fin: '2027-02-06', p_nota: '' }, ESCRIBE],
 ];
 // Tablas de gerencia que se leen DIRECTO con la llave en la cabecera x-hes-token (el Arqueo,
 // supabase_arqueo_pin.sql: su RLS pide arqueo_gerencia_). Un asesor tiene que ver 0 filas.

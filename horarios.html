@@ -3610,6 +3610,44 @@ function pintarPanelVac_() {
         </div>`;
       }).join('') + `</div>`;
     }
+    if (esGer) {
+      const aprob = sols.filter(x => x.estado === 'aprobada');
+      html += `<button type="button" class="sol-hist-btn" onclick="vacToggleAprobadas_()">${_vac.verAprobadas ? '▲ Ocultar aprobadas' : '▼ Ver / editar aprobadas'} (${aprob.length})</button>`;
+      if (_vac.verAprobadas) {
+        if (!aprob.length) {
+          html += `<div class="tar-vacia">Sin vacaciones aprobadas todavía.</div>`;
+        } else {
+          html += `<div class="sol-lista">` + aprob.map(s => {
+            const id = Number(s.id);
+            const editando = (_vac.editAprobId === id);
+            const cuerpoEdit = editando
+              ? `<div class="sol-form" style="margin-top:8px">
+                  <label>Desde<input type="date" id="ved-fi-${id}" min="${_vac.anio}-01-01" max="${_vac.anio}-12-31" value="${escH_(s.fecha_inicio)}"></label>
+                  <label>Hasta<input type="date" id="ved-ff-${id}" min="${_vac.anio}-01-01" max="${_vac.anio}-12-31" value="${escH_(s.fecha_fin)}"></label>
+                  <label class="sol-full">Nota (opcional)<input type="text" id="ved-nota-${id}" maxlength="200" value="${escH_(s.nota_gerencia || '')}" placeholder="Motivo del cambio…"></label>
+                  <div class="sol-form-acc">
+                    <button type="button" class="sol-btn" onclick="vacGuardarModif_(${id},this)">Guardar cambio</button>
+                    <button type="button" class="sol-btn sec" onclick="vacAbrirEditarAprob_(null)">Cancelar</button>
+                  </div>
+                </div>`
+              : `<div class="sol-acc">
+                  <button type="button" class="sol-btn sec" onclick="vacAbrirEditarAprob_(${id})">✎ Cambiar fechas</button>
+                  <button type="button" class="sol-btn no" onclick="vacAnular_(${id},this)">✕ Liberar días</button>
+                </div>`;
+            return `<div class="sol-card est-aprobada">
+              <div class="sol-top">
+                <div>
+                  <div class="sol-tit">${escH_(s.nombre)}</div>
+                  <div class="sol-sub">${escH_(vacFechaLarga_(s.fecha_inicio))} – ${escH_(vacFechaLarga_(s.fecha_fin))} · ${s.dias} día(s)</div>
+                </div>
+                <span class="sol-est est-aprobada">✓ Aprobada</span>
+              </div>
+              ${s.nota ? `<div class="sol-det">${escH_(s.nota)}</div>` : ''}${cuerpoEdit}
+            </div>`;
+          }).join('') + `</div>`;
+        }
+      }
+    }
   } else if (mias.length) {
     html += `<div class="tar-head" style="margin-top:8px"><span>Mis solicitudes ${_vac.anio}</span></div><div class="sol-lista">`;
     html += mias.map(s => {
@@ -3769,6 +3807,68 @@ async function vacResolver_(id, estado, btn) {
     await cargarVacaciones_(true);
   } catch (e) {
     _vac.error = 'No se pudo guardar la respuesta: ' + ((e && e.message) || e);
+    pintarPanelVac_();
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+function vacToggleAprobadas_() {
+  _vac.verAprobadas = !_vac.verAprobadas;
+  _vac.editAprobId = null;
+  pintarPanelVac_();
+}
+function vacAbrirEditarAprob_(id) {
+  _vac.editAprobId = (id === null || _vac.editAprobId === id) ? null : id;
+  pintarPanelVac_();
+}
+async function vacGuardarModif_(id, btn) {
+  if (!esGerenteTienda_()) return;
+  const fi   = (document.getElementById('ved-fi-' + id)?.value || '').trim();
+  const ff   = (document.getElementById('ved-ff-' + id)?.value || '').trim();
+  const nota = (document.getElementById('ved-nota-' + id)?.value || '').trim();
+  if (!fi || !ff) { _vac.error = 'Elige fecha de inicio y de fin.'; pintarPanelVac_(); return; }
+  if (btn) btn.disabled = true;
+  _vac.aviso = ''; _vac.error = '';
+  try {
+    const { data, error } = await _sb.rpc('vacaciones_modificar', {
+      p_store:  _tienda.store_id,
+      p_token:  tokenTienda_() || '',
+      p_id:     id,
+      p_inicio: fi,
+      p_fin:    ff,
+      p_nota:   nota || null,
+    });
+    if (error) throw error;
+    if (!data || data.ok !== true) { _vac.error = vacErrorTexto_(data && data.error, data); pintarPanelVac_(); return; }
+    _vac.editAprobId = null;
+    _vac.aviso = 'Fechas actualizadas ✓ (' + data.dias + ' día(s)).';
+    await cargarVacaciones_(true);
+  } catch (e) {
+    _vac.error = 'No se pudo modificar: ' + ((e && e.message) || e);
+    pintarPanelVac_();
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+async function vacAnular_(id, btn) {
+  if (!esGerenteTienda_()) return;
+  if (!confirm('¿Cancelar estas vacaciones aprobadas y liberar los días al saldo?')) return;
+  const nota = prompt('Motivo opcional (se avisa al empleado):') || '';
+  if (btn) btn.disabled = true;
+  _vac.aviso = ''; _vac.error = '';
+  try {
+    const { data, error } = await _sb.rpc('vacaciones_anular', {
+      p_store: _tienda.store_id,
+      p_token: tokenTienda_() || '',
+      p_id:    id,
+      p_nota:  nota.trim() || null,
+    });
+    if (error) throw error;
+    if (!data || data.ok !== true) { _vac.error = vacErrorTexto_(data && data.error, data); pintarPanelVac_(); return; }
+    _vac.aviso = 'Vacaciones canceladas y días liberados ✓';
+    await cargarVacaciones_(true);
+  } catch (e) {
+    _vac.error = 'No se pudo cancelar: ' + ((e && e.message) || e);
     pintarPanelVac_();
   } finally {
     if (btn) btn.disabled = false;
