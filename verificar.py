@@ -1542,6 +1542,9 @@ SESION_NO_SE_PRUEBA = {
     'venta_buscar_serie': 'pendiente de ejecutar supabase_devoluciones.sql en Supabase; usa la misma puerta es_gerencia_ que el resto (agregar a auditoria_con_sesion.mjs tras ejecutar el SQL)',
     'rotacion_productos': 'pendiente de ejecutar rotacion_productos.sql en Supabase; usa la misma puerta es_gerencia_ que el resto (agregar a auditoria_con_sesion.mjs tras ejecutar el SQL)',
     'carga_costos': 'pendiente de ejecutar rotacion_costos_promo.sql en Supabase; escribe costos y usa la misma puerta es_gerencia_ que el resto',
+    'vacaciones_resumen': 'pendiente de ejecutar vacaciones.sql en Supabase; usa sesion_empno_ / es_gerencia_ (agregar a auditoria_con_sesion.mjs tras ejecutar el SQL)',
+    'vacaciones_resolver': 'pendiente de ejecutar vacaciones.sql en Supabase; usa es_gerencia_ (agregar a auditoria_con_sesion.mjs tras ejecutar el SQL)',
+    'vacaciones_bloqueo_guardar': 'pendiente de ejecutar vacaciones.sql en Supabase; usa es_gerencia_ (agregar a auditoria_con_sesion.mjs tras ejecutar el SQL)',
 }
 
 def r_auditoria_sesion():
@@ -2128,7 +2131,7 @@ def r_pruebas():
                'horario_cierre_dia.js', 'horario_cambio_anio.js', 'horario_calendario.js', 'captura_foto_serie.js',
                'captura_apartado_y_precio.js',
                'horario_checadas.js', 'horario_sabado_tarde.js', 'horario_silla_comida.js',
-               'horario_solicitudes.js', 'horario_limite_46h.js', 'captura_devoluciones.js',
+               'horario_solicitudes.js', 'horario_vacaciones.js', 'horario_limite_46h.js', 'captura_devoluciones.js',
                'tablero_mes_resumen.js', 'comisiones_visitas.js', 'rotacion.js')
 
     # La lista de arriba es explícita a propósito —así falta un archivo y se

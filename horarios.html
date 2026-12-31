@@ -547,6 +547,44 @@ body.solo-mi-horario .leyenda { display: none; }
 .vac-dia-pill.activo { background:var(--rojo); color:#fff; border-color:var(--rojo); }
 .desc-extra-lbl  { font-size:9px; color:var(--tinta-2); margin-top:6px; }
 .desc-extra-nota { font-size:9px; color:var(--atencion); font-weight:700; margin-top:2px; }
+/* ── Calendario y solicitudes de vacaciones (31-dic-2026 · solo 1217) ── */
+.vac-subtabs { display:flex; gap:6px; margin-bottom:12px; background:var(--superficie); border:1px solid var(--linea); border-radius:var(--r-md); padding:5px; }
+.vac-subtab { flex:1; border:0; background:transparent; color:var(--tinta-2); font:700 var(--t-sm) 'Montserrat',sans-serif; padding:9px 10px; border-radius:var(--r-sm); cursor:pointer; }
+.vac-subtab.on { background:var(--azul); color:#fff; }
+.vac-kpis { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; margin-bottom:10px; }
+.vac-kpi { background:var(--fondo); border:1px solid var(--linea); border-radius:var(--r-sm); padding:9px 8px; text-align:center; }
+.vac-kpi b { display:block; font-size:18px; color:var(--tinta); line-height:1.15; }
+.vac-kpi.disp b { color:var(--azul); }
+.vac-kpi.ok b { color:var(--ok); }
+.vac-kpi.pend b { color:var(--atencion); }
+.vac-kpi span { font-size:10px; font-weight:600; color:var(--tinta-2); }
+.vac-regla { font-size:11px; color:var(--tinta-2); background:var(--fondo); border-radius:var(--r-sm); padding:7px 10px; margin-bottom:10px; line-height:1.45; }
+.vac-mes-nav { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:8px 0; }
+.vac-mes-nav button { border:1px solid var(--linea); background:var(--superficie); color:var(--tinta); border-radius:var(--r-sm); width:34px; height:34px; font-size:18px; font-weight:700; cursor:pointer; }
+.vac-mes-tit { font-size:14px; font-weight:800; color:var(--tinta); }
+.vac-cal { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:3px; }
+.vac-dow { text-align:center; font-size:10px; font-weight:700; color:var(--tinta-3); padding:4px 0; }
+.vac-cel { min-height:52px; background:var(--superficie); border:1px solid var(--linea); border-radius:6px; padding:3px; display:flex; flex-direction:column; gap:2px; font-size:10px; cursor:pointer; overflow:hidden; text-align:left; font-family:inherit; }
+.vac-cel.vacio { background:transparent; border-color:transparent; cursor:default; }
+.vac-cel.pasado { opacity:.48; cursor:default; }
+.vac-cel.bloq { background:var(--alerta-bg); border-color:var(--alerta); color:var(--alerta); cursor:not-allowed; }
+.vac-cel.sel { outline:2px solid var(--azul); outline-offset:-2px; background:var(--info-bg); }
+.vac-cel .vac-d { font-weight:700; font-size:10.5px; color:var(--tinta); line-height:1.1; }
+.vac-cel.bloq .vac-d { color:var(--alerta); }
+.vac-tag { display:block; font-size:8.5px; font-weight:700; line-height:1.15; padding:1px 3px; border-radius:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.vac-tag.bloq { background:var(--alerta-bg); color:var(--alerta); }
+.vac-tag.aprob { background:var(--ok-bg); color:var(--ok); }
+.vac-tag.pend { background:var(--atencion-bg); color:var(--atencion); }
+.vac-leg { display:flex; flex-wrap:wrap; gap:10px; font-size:10.5px; color:var(--tinta-2); margin:8px 0 4px; }
+.vac-leg i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:4px; vertical-align:-1px; }
+.vac-bloq-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 9px; border:1px solid var(--linea); border-radius:var(--r-sm); background:var(--fondo); font-size:11.5px; margin-bottom:5px; }
+.vac-bloq-row.inactivo { opacity:.55; }
+.vac-saldos-tbl { width:100%; border-collapse:collapse; font-size:11.5px; margin:6px 0 10px; }
+.vac-saldos-tbl th, .vac-saldos-tbl td { border-bottom:1px solid var(--linea); padding:6px 4px; text-align:left; }
+.vac-saldos-tbl td.num, .vac-saldos-tbl th.num { text-align:right; }
+.vac-prio { display:inline-block; font-size:10px; font-weight:700; background:var(--atencion-bg); color:var(--atencion); border-radius:999px; padding:2px 7px; margin-left:4px; }
+.vac-warn { background:var(--atencion-bg); color:var(--atencion); border:1px solid var(--atencion); border-radius:var(--r-sm); padding:7px 9px; font-size:11.5px; margin:6px 0; line-height:1.4; }
+@media (max-width:520px) { .vac-cel { min-height:46px; padding:2px; } .vac-tag { font-size:8px; } }
 /* Cambio de un día: celda tocable, marca ✎ y la ventanita */
 td.editable, .mv-turno.editable { cursor:pointer; outline:2px dashed var(--azul); outline-offset:-3px; }
 td.editable:hover, .mv-turno.editable:hover { outline-style:solid; }
@@ -986,9 +1024,14 @@ body.modo-cambios { padding-bottom:76px; }
     <div id="panel-tareas"></div>
   </section>
 
-  <!-- ── Pestaña 4 · Solicitudes de cambio (solo 1217) ── -->
+  <!-- ── Pestaña 4 · Solicitudes de cambio y vacaciones (solo 1217) ── -->
   <section class="hor-pane" id="pane-sol">
+    <div class="vac-subtabs" id="sol-subtabs" style="display:none">
+      <button type="button" class="vac-subtab on" id="subtab-cambios" onclick="cambiarSolSubtab_('cambios')">🔄 Cambios de horario</button>
+      <button type="button" class="vac-subtab" id="subtab-vac" onclick="cambiarSolSubtab_('vac')">🌴 Vacaciones</button>
+    </div>
     <div id="panel-sol"></div>
+    <div id="panel-vac" style="display:none"></div>
   </section>
 
   <div class="footer" id="pie"></div>
@@ -1436,13 +1479,22 @@ function actualizarHorTabs_() {
   const barra = document.getElementById('hor-tabs');
   if (barra) barra.classList.toggle('activo', visibles > 1);
 
-  // Globito de pendientes en la pestaña de Solicitudes
+  // Globito de pendientes en la pestaña de Solicitudes (cambios + vacaciones)
   const badge = document.getElementById('htab-sol-badge');
   if (badge) {
-    const pend = (_sol.lista || []).filter(x => x.estado === 'pendiente').length;
+    const pendSol = (_sol.lista || []).filter(x => x.estado === 'pendiente').length;
+    const pendVac = (_vac && _vac.datos && Array.isArray(_vac.datos.solicitudes))
+      ? _vac.datos.solicitudes.filter(x => x.estado === 'pendiente' && (_puedeEditar || x.es_mia)).length
+      : 0;
+    const pend = pendSol + pendVac;
     badge.textContent = pend > 0 ? String(pend) : '';
     badge.classList.toggle('show', pend > 0);
     badge.classList.toggle('suave', !_puedeEditar);
+  }
+  const subtabs = document.getElementById('sol-subtabs');
+  if (subtabs) {
+    const mostrarSub = disp.sol && typeof vacPosible_ === 'function' && vacPosible_();
+    subtabs.style.display = mostrarSub ? '' : 'none';
   }
 
   if (!disp[_horTab]) _horTab = 'horario';
@@ -1466,6 +1518,7 @@ function cambiarHorTab_(tab, sinGuardar) {
     if (avisosSincronizables_()) { renderPanelCh_(); renderPanelLs_(); }
   } else if (destino === 'sol') {
     if (typeof renderPanelSol_ === 'function') renderPanelSol_();
+    if (typeof aplicarSolSubtab_ === 'function') aplicarSolSubtab_();
   }
 }
 function restaurarHorTabInicial_() {
@@ -3130,6 +3183,596 @@ function solEnUso_() {
   if (_sol.formAbierto) return true;
   const act = document.activeElement;
   return !!(act && cont.contains(act) && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName));
+}
+
+/* ── Calendario y solicitudes de vacaciones (31-dic-2026 · solo 1217) ─────────
+   Cuotas, reglas y fechas restringidas viven en Supabase (`vacaciones_*`),
+   nunca fijas en el código. Prioridad por orden de llegada (`creada_en`). */
+const VAC_MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+const VAC_ESTADOS = {
+  pendiente: '⏳ Pendiente',
+  aprobada:  '✓ Aprobada',
+  rechazada: '✕ Rechazada',
+  cancelada: 'Cancelada',
+};
+const _vac = {
+  subtab: 'cambios',
+  anio: 2027,
+  mes: 0,
+  cargado: false,
+  cargando: false,
+  sinSql: false,
+  error: '',
+  aviso: '',
+  datos: null,
+  formAbierto: false,
+  enviando: false,
+  msgForm: '',
+  msgFormOk: false,
+  selInicio: '',
+  selFin: '',
+  tipoBloque: '',
+  nota: '',
+  verBloqueos: false,
+  bloqEditId: null,
+};
+
+function vacPosible_() {
+  return solicitudesPosible_();
+}
+function aplicarSolSubtab_() {
+  const pSol = document.getElementById('panel-sol');
+  const pVac = document.getElementById('panel-vac');
+  const bCam = document.getElementById('subtab-cambios');
+  const bVac = document.getElementById('subtab-vac');
+  const esVac = (_vac.subtab === 'vac') && vacPosible_();
+  if (bCam) bCam.classList.toggle('on', !esVac);
+  if (bVac) bVac.classList.toggle('on', esVac);
+  if (pSol) pSol.style.display = esVac ? 'none' : ((solicitudesPosible_() && !_sol.sinSql) ? 'block' : 'none');
+  if (pVac) pVac.style.display = esVac ? 'block' : 'none';
+  if (esVac) renderPanelVac_();
+}
+function cambiarSolSubtab_(sub) {
+  _vac.subtab = (sub === 'vac') ? 'vac' : 'cambios';
+  aplicarSolSubtab_();
+}
+function vacErrorTexto_(cod, extra) {
+  const mapa = {
+    sin_sesion:             'Tu sesión venció. Vuelve a entrar con tu PIN.',
+    sin_permiso:            'Solo gerencia puede hacer esto.',
+    propia_no_resolvible:   'Un subgerente no puede aprobar su propia solicitud.',
+    fecha_invalida:         'Revisa la fecha de inicio y de fin.',
+    fecha_pasada:           'No puedes pedir fechas anteriores a hoy.',
+    mismo_anio:             'Cada periodo debe quedar dentro del mismo año.',
+    nota_larga:             'La nota debe tener máximo 200 letras.',
+    fecha_bloqueada:        'Esas fechas están restringidas' + (extra && extra.motivo ? ': ' + extra.motivo : '') + '.',
+    sin_saldo_configurado:  'Aún no tienes días de vacaciones cargados para este año. Pídelo a gerencia.',
+    sin_dias_suficientes:   'No te alcanzan los días disponibles' + (extra && extra.disponibles !== undefined ? ' (te quedan ' + extra.disponibles + ')' : '') + '.',
+    periodo_debe_ser_6:     'Este bloque debe ser exactamente de 6 días seguidos.',
+    periodos6_agotados:     'Ya usaste tus 2 periodos de 6 días.',
+    sin_dias_sueltos:       'Tu cuota no incluye días sueltos.',
+    sueltos_agotados:       'No te quedan suficientes días sueltos' + (extra && extra.disponibles !== undefined ? ' (disponibles: ' + extra.disponibles + ')' : '') + '.',
+    tipo_bloque_invalido:   'Elige el tipo de bloque permitido para tu cuota.',
+    max_periodos_alcanzado: 'Ya alcanzaste tu máximo de ' + ((extra && extra.max_periodos) || '') + ' periodos.',
+    periodos_juntos:        'Tus periodos no pueden ir pegados: deja al menos ' + ((extra && extra.min_separacion) || 1) + ' día(s) de separación.',
+    empalme_propio:         'Esas fechas se empalman con otro periodo tuyo.',
+    fecha_ocupada:          'Esas fechas ya están aprobadas' + (extra && extra.por ? ' para ' + extra.por : '') + ' (prioridad a quien pidió primero).',
+    no_disponible:          'Esta solicitud ya no está pendiente.',
+    nombre_invalido:        'Escribe un nombre corto para la fecha restringida.',
+  };
+  return mapa[cod] || String(cod || 'No se pudo completar la operación.');
+}
+function vacDiasEntre_(fi, ff) {
+  const m1 = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(fi || ''));
+  const m2 = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(ff || ''));
+  if (!m1 || !m2) return 0;
+  const d1 = new Date(Number(m1[1]), Number(m1[2]) - 1, Number(m1[3]));
+  const d2 = new Date(Number(m2[1]), Number(m2[2]) - 1, Number(m2[3]));
+  const diff = Math.round((d2 - d1) / 86400000) + 1;
+  return diff > 0 ? diff : 0;
+}
+function vacFechaLarga_(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+  if (!m) return String(iso || '');
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return d.getDate() + ' ' + ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][d.getMonth()];
+}
+function vacHoraCorta_(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  if (isNaN(d.getTime())) return '';
+  const mes = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][d.getMonth()];
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return d.getDate() + ' ' + mes + ' ' + hh + ':' + mm;
+}
+function vacReglaTexto_(s) {
+  if (!s) return '';
+  const partes = [];
+  if (Array.isArray(s.bloques_fijos) && s.bloques_fijos.length) {
+    partes.push(s.bloques_fijos.length + ' periodos de ' + s.bloques_fijos[0] + ' días');
+  }
+  if (Number(s.dias_sueltos) > 0) {
+    partes.push(s.dias_sueltos + ' día(s) suelto(s) (juntos o separados)');
+  }
+  if (!partes.length && s.max_periodos) {
+    partes.push('Hasta ' + s.max_periodos + ' periodos');
+  } else if (!partes.length) {
+    partes.push('Bloques libres');
+  }
+  if (Number(s.min_separacion) > 0) {
+    partes.push('mínimo ' + s.min_separacion + ' día(s) de separación entre periodos');
+  }
+  return partes.join(' · ');
+}
+function vacTipoSugerido_(mi) {
+  if (!mi) return 'libre';
+  const fijos = Array.isArray(mi.bloques_fijos) ? mi.bloques_fijos.length : 0;
+  if (fijos > 0) {
+    if (Number(mi.periodos6_usados || 0) < fijos) return 'periodo6';
+    if (Number(mi.dias_sueltos || 0) > Number(mi.sueltos_usados || 0)) return 'suelto';
+    return 'periodo6';
+  }
+  return mi.max_periodos ? 'periodo' : 'libre';
+}
+function vacValidarLocal_(fi, ff, tipo) {
+  const d = _vac.datos;
+  if (!d || !fi || !ff) return null;
+  const dias = vacDiasEntre_(fi, ff);
+  if (dias <= 0) return { ok: false, txt: 'La fecha de fin debe ser igual o posterior a la de inicio.' };
+  const bloqs = (d.bloqueos || []).filter(b => b.activo);
+  const blq = bloqs.find(b => fi <= b.fecha_fin && ff >= b.fecha_inicio);
+  if (blq) return { ok: false, txt: 'Fecha restringida: ' + blq.nombre + '.' };
+  const mi = d.mi_saldo;
+  if (!mi) return { ok: false, txt: 'Aún no tienes cuota cargada para ' + _vac.anio + '.' };
+  const disp = Math.max(0, Number(mi.dias_total) - Number(mi.dias_aprobados || 0) - Number(mi.dias_pendientes || 0));
+  if (dias > disp) return { ok: false, txt: 'Seleccionaste ' + dias + ' día(s) y te quedan ' + disp + ' disponibles.' };
+  const fijos = Array.isArray(mi.bloques_fijos) ? mi.bloques_fijos.length : 0;
+  if (fijos > 0) {
+    if (tipo === 'periodo6' && dias !== 6) return { ok: false, txt: 'Este periodo debe ser exactamente de 6 días (ahora llevas ' + dias + ').' };
+    if (tipo === 'suelto') {
+      const restSueltos = Math.max(0, Number(mi.dias_sueltos || 0) - Number(mi.sueltos_usados || 0));
+      if (dias > restSueltos) return { ok: false, txt: 'Te quedan ' + restSueltos + ' día(s) suelto(s).' };
+    }
+  }
+  const sols = d.solicitudes || [];
+  const aprobOtro = sols.find(x => !x.es_mia && x.estado === 'aprobada' && fi <= x.fecha_fin && ff >= x.fecha_inicio);
+  if (aprobOtro) return { ok: false, txt: 'Ya está aprobado para ' + aprobOtro.nombre + ' (tiene prioridad).' };
+  const pendOtro = sols.find(x => !x.es_mia && x.estado === 'pendiente' && fi <= x.fecha_fin && ff >= x.fecha_inicio);
+  if (pendOtro) return { ok: true, warn: true, txt: 'Ojo: ' + pendOtro.nombre + ' ya pidió esas fechas antes (' + vacHoraCorta_(pendOtro.creada_en) + ') y tiene prioridad.' };
+  return { ok: true, warn: false, txt: dias + ' día(s) seleccionados · fechas libres.' };
+}
+function vacNavMes_(delta) {
+  let m = _vac.mes + delta;
+  if (m < 0) m = 0;
+  if (m > 11) m = 11;
+  _vac.mes = m;
+  pintarPanelVac_();
+}
+function vacClickDia_(iso, bloq, pasado) {
+  if (bloq || pasado) return;
+  const mi = _vac.datos && _vac.datos.mi_saldo;
+  if (!_vac.tipoBloque) _vac.tipoBloque = vacTipoSugerido_(mi);
+  if (!_vac.selInicio || (_vac.selInicio && _vac.selFin && _vac.selFin !== _vac.selInicio)) {
+    _vac.selInicio = iso;
+    if (_vac.tipoBloque === 'periodo6') {
+      const p = iso.split('-').map(Number);
+      const fin = new Date(p[0], p[1] - 1, p[2] + 5);
+      _vac.selFin = (fin.getFullYear() === _vac.anio) ? fechaLocal_(fin) : iso;
+    } else {
+      _vac.selFin = iso;
+    }
+  } else {
+    if (iso < _vac.selInicio) { _vac.selFin = _vac.selInicio; _vac.selInicio = iso; }
+    else { _vac.selFin = iso; }
+  }
+  _vac.formAbierto = true;
+  _vac.msgForm = '';
+  pintarPanelVac_();
+}
+function vacCambiarTipo_(val) {
+  _vac.tipoBloque = val;
+  if (val === 'periodo6' && _vac.selInicio) {
+    const p = _vac.selInicio.split('-').map(Number);
+    const fin = new Date(p[0], p[1] - 1, p[2] + 5);
+    if (fin.getFullYear() === _vac.anio) _vac.selFin = fechaLocal_(fin);
+  }
+  pintarPanelVac_();
+}
+function vacSetFechas_(campo, val) {
+  if (campo === 'ini') _vac.selInicio = val;
+  if (campo === 'fin') _vac.selFin = val;
+  if (campo === 'nota') _vac.nota = val;
+  pintarPanelVac_();
+}
+function vacToggleForm_(abrir) {
+  _vac.formAbierto = (abrir === undefined) ? !_vac.formAbierto : !!abrir;
+  _vac.msgForm = '';
+  const mi = _vac.datos && _vac.datos.mi_saldo;
+  if (_vac.formAbierto && !_vac.tipoBloque) _vac.tipoBloque = vacTipoSugerido_(mi);
+  pintarPanelVac_();
+}
+function vacCalMesHtml_() {
+  const d = _vac.datos || {};
+  const bloqs = (d.bloqueos || []).filter(b => b.activo);
+  const sols = (d.solicitudes || []).filter(s => s.estado === 'aprobada' || s.estado === 'pendiente');
+  const hoyIso = fechaLocal_(new Date());
+  const anio = _vac.anio;
+  const mes = _vac.mes;
+  const pri = new Date(anio, mes, 1);
+  const numDias = new Date(anio, mes + 1, 0).getDate();
+  const offset = pri.getDay();
+
+  let html = `<div class="vac-mes-nav">
+    <button type="button" onclick="vacNavMes_(-1)"${mes <= 0 ? ' disabled' : ''}>‹</button>
+    <div class="vac-mes-tit">${VAC_MESES[mes]} ${anio}</div>
+    <button type="button" onclick="vacNavMes_(1)"${mes >= 11 ? ' disabled' : ''}>›</button>
+  </div>`;
+  html += `<div class="vac-cal">`;
+  ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'].forEach(w => { html += `<div class="vac-dow">${w}</div>`; });
+  for (let i = 0; i < offset; i++) html += `<div class="vac-cel vacio"></div>`;
+  for (let dia = 1; dia <= numDias; dia++) {
+    const iso = `${anio}-${String(mes + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+    const blq = bloqs.find(b => iso >= b.fecha_inicio && iso <= b.fecha_fin);
+    const delDia = sols.filter(s => iso >= s.fecha_inicio && iso <= s.fecha_fin);
+    const pasado = iso < hoyIso;
+    const sel = !!(_vac.selInicio && _vac.selFin && iso >= _vac.selInicio && iso <= _vac.selFin);
+    const cls = ['vac-cel'];
+    if (blq) cls.push('bloq');
+    else if (pasado) cls.push('pasado');
+    if (sel) cls.push('sel');
+    let tags = '';
+    if (blq) {
+      tags += `<span class="vac-tag bloq" title="${escH_(blq.nombre)}">${escH_(blq.nombre.replace(/\s*2027.*/, ''))}</span>`;
+    }
+    delDia.slice(0, 2).forEach((s, idx) => {
+      const tCls = s.estado === 'aprobada' ? 'aprob' : 'pend';
+      const prio = (delDia.length > 1 && s.estado === 'pendiente') ? '#' + (idx + 1) + ' ' : '';
+      tags += `<span class="vac-tag ${tCls}" title="${escH_(s.nombre + ' · ' + s.estado)}">${escH_(prio + s.nombre)}</span>`;
+    });
+    if (delDia.length > 2) tags += `<span class="vac-tag pend">+${delDia.length - 2}</span>`;
+    const tit = blq ? blq.nombre : (pasado ? 'Fecha pasada' : 'Toca para elegir');
+    html += `<button type="button" class="${cls.join(' ')}" title="${escH_(tit)}" onclick="vacClickDia_('${iso}',${!!blq},${pasado})">
+      <span class="vac-d">${dia}</span>${tags}
+    </button>`;
+  }
+  html += `</div>`;
+  html += `<div class="vac-leg">
+    <span><i style="background:var(--ok-bg);border:1px solid var(--ok)"></i>Aprobada</span>
+    <span><i style="background:var(--atencion-bg);border:1px solid var(--atencion)"></i>Pendiente (prioridad #1 primero)</span>
+    <span><i style="background:var(--alerta-bg);border:1px solid var(--alerta)"></i>Restringida</span>
+  </div>`;
+  return html;
+}
+function vacFormHtml_(mi) {
+  const fijos = mi && Array.isArray(mi.bloques_fijos) ? mi.bloques_fijos.length : 0;
+  const sueltos = mi ? Number(mi.dias_sueltos || 0) : 0;
+  const tipo = _vac.tipoBloque || vacTipoSugerido_(mi);
+  let tipoHtml = '';
+  if (fijos > 0) {
+    tipoHtml = `<label class="sol-full">Tipo de bloque
+      <select id="vac-tipo" onchange="vacCambiarTipo_(this.value)">
+        <option value="periodo6"${tipo === 'periodo6' ? ' selected' : ''}>Periodo de 6 días (${mi.periodos6_usados || 0}/${fijos} usados)</option>
+        ${sueltos > 0 ? `<option value="suelto"${tipo === 'suelto' ? ' selected' : ''}>Días sueltos (${mi.sueltos_usados || 0}/${sueltos} usados)</option>` : ''}
+      </select>
+    </label>`;
+  }
+  const val = vacValidarLocal_(_vac.selInicio, _vac.selFin, tipo);
+  const valHtml = val ? `<div class="${val.ok ? (val.warn ? 'vac-warn' : 'sol-msg ok') : 'sol-msg'}">${escH_(val.txt)}</div>` : '';
+  return `<div class="sol-form" id="vac-form">
+    ${tipoHtml}
+    <label>Desde<input type="date" id="vac-ini" min="${_vac.anio}-01-01" max="${_vac.anio}-12-31" value="${escH_(_vac.selInicio)}" onchange="vacSetFechas_('ini',this.value)"></label>
+    <label>Hasta<input type="date" id="vac-fin" min="${_vac.anio}-01-01" max="${_vac.anio}-12-31" value="${escH_(_vac.selFin)}" onchange="vacSetFechas_('fin',this.value)"></label>
+    <label class="sol-full">Nota (opcional)
+      <input type="text" id="vac-nota" maxlength="200" value="${escH_(_vac.nota)}" placeholder="Ej. Viaje familiar" oninput="_vac.nota=this.value">
+    </label>
+    ${valHtml}
+    <div class="sol-form-acc">
+      <button type="button" class="sol-btn" id="vac-btn-enviar" onclick="vacEnviar_(this)"${_vac.enviando || (val && !val.ok) ? ' disabled' : ''}>Enviar solicitud</button>
+      <button type="button" class="sol-btn sec" onclick="vacToggleForm_(false)">Cancelar</button>
+    </div>
+    ${_vac.msgForm ? `<div class="sol-msg${_vac.msgFormOk ? ' ok' : ''}">${escH_(_vac.msgForm)}</div>` : ''}
+  </div>`;
+}
+function vacToggleBloqueos_() {
+  _vac.verBloqueos = !_vac.verBloqueos;
+  _vac.bloqEditId = null;
+  pintarPanelVac_();
+}
+function vacEditarBloqueo_(id) {
+  _vac.bloqEditId = (_vac.bloqEditId === id) ? null : id;
+  pintarPanelVac_();
+}
+async function vacGuardarBloqueo_(id, btn) {
+  const nom = (document.getElementById('vbl-nom')?.value || '').trim();
+  const fi  = (document.getElementById('vbl-fi')?.value || '').trim();
+  const ff  = (document.getElementById('vbl-ff')?.value || '').trim();
+  const tnt = !!document.getElementById('vbl-tent')?.checked;
+  const act = !!document.getElementById('vbl-act')?.checked;
+  if (!nom || !fi || !ff) { _vac.error = 'Completa nombre y fechas del bloqueo.'; pintarPanelVac_(); return; }
+  if (btn) btn.disabled = true;
+  try {
+    const { data, error } = await _sb.rpc('vacaciones_bloqueo_guardar', {
+      p_store: _tienda.store_id,
+      p_token: tokenTienda_() || '',
+      p_id:    id || null,
+      p_anio:  _vac.anio,
+      p_nombre: nom,
+      p_inicio: fi,
+      p_fin:    ff,
+      p_tentativo: tnt,
+      p_activo:    act,
+    });
+    if (error) throw error;
+    if (!data || data.ok !== true) { _vac.error = vacErrorTexto_(data && data.error, data); pintarPanelVac_(); return; }
+    _vac.bloqEditId = null;
+    _vac.aviso = 'Fecha restringida actualizada ✓';
+    await cargarVacaciones_(true);
+  } catch (e) {
+    _vac.error = 'No se pudo guardar: ' + ((e && e.message) || e);
+    pintarPanelVac_();
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+function pintarPanelVac_() {
+  const cont = document.getElementById('panel-vac');
+  if (!cont) return;
+  if (!vacPosible_()) { cont.innerHTML = ''; return; }
+  if (_vac.sinSql) {
+    cont.innerHTML = `<div class="tar-panel"><div class="tar-head"><span>🌴 Calendario de vacaciones ${_vac.anio}</span></div>
+      <div class="tar-vacia">El calendario de vacaciones aún no está activado en Supabase. Ejecuta <code>vacaciones.sql</code> desde tu carpeta <b>SQL Celular</b> en Drive.</div></div>`;
+    return;
+  }
+  const d = _vac.datos;
+  const mi = d && d.mi_saldo;
+  const sols = (d && d.solicitudes) || [];
+  const mias = (d && d.mis_solicitudes) || [];
+  const bloqs = (d && d.bloqueos) || [];
+  const saldos = (d && d.saldos) || [];
+  const esGer = esGerenteTienda_();
+  const puedePedir = !!(d && d.tiene_ficha);
+
+  let html = `<div class="tar-panel"><div class="tar-head">
+    <div class="sol-head-row">
+      <span>🌴 Vacaciones ${_vac.anio}</span>
+      <div class="sol-head-acc">
+        ${puedePedir && mi ? `<button type="button" class="sol-btn-head prim" onclick="vacToggleForm_()">${_vac.formAbierto ? '✕ Cerrar' : '+ Pedir vacaciones'}</button>` : ''}
+        <button type="button" class="sol-btn-head" onclick="cargarVacaciones_(true)" title="Actualizar">↻</button>
+      </div>
+    </div>
+    <small>Prioridad a quien haga su solicitud primero · fechas restringidas bloqueadas</small>
+  </div>`;
+
+  if (_vac.aviso) html += `<div class="tar-nota">${escH_(_vac.aviso)}</div>`;
+  if (_vac.error) html += `<div class="tar-nota">⚠ ${escH_(_vac.error)}</div>`;
+
+  if (_vac.cargando && !_vac.cargado) {
+    html += `<div class="tar-vacia">Cargando calendario de vacaciones…</div></div>`;
+    cont.innerHTML = html;
+    return;
+  }
+
+  if (mi) {
+    const disp = Math.max(0, Number(mi.dias_total) - Number(mi.dias_aprobados || 0) - Number(mi.dias_pendientes || 0));
+    html += `<div class="vac-kpis">
+      <div class="vac-kpi disp"><b>${disp}</b><span>Disponibles</span></div>
+      <div class="vac-kpi ok"><b>${Number(mi.dias_aprobados || 0)}</b><span>Aprobados</span></div>
+      <div class="vac-kpi pend"><b>${Number(mi.dias_pendientes || 0)}</b><span>Pendientes</span></div>
+    </div>
+    <div class="vac-regla">Tu cuota ${_vac.anio}: <b>${mi.dias_total} días</b> · ${escH_(vacReglaTexto_(mi))}</div>`;
+  } else if (puedePedir) {
+    html += `<div class="tar-nota">Aún no tienes cuota de vacaciones cargada para ${_vac.anio}.</div>`;
+  }
+
+  if (_vac.formAbierto && puedePedir && mi) html += vacFormHtml_(mi);
+  html += vacCalMesHtml_();
+
+  // Gerencia: resumen de saldos + pendientes ordenadas por prioridad
+  if (_puedeEditar) {
+    if (saldos.length) {
+      html += `<table class="vac-saldos-tbl"><thead><tr><th>Equipo</th><th class="num">Total</th><th class="num">Aprob.</th><th class="num">Pend.</th><th class="num">Resta</th></tr></thead><tbody>`;
+      saldos.forEach(s => {
+        const rest = Math.max(0, Number(s.dias_total) - Number(s.dias_aprobados || 0) - Number(s.dias_pendientes || 0));
+        html += `<tr><td>${escH_(s.nombre)}</td><td class="num">${s.dias_total}</td><td class="num">${s.dias_aprobados || 0}</td><td class="num">${s.dias_pendientes || 0}</td><td class="num"><b>${rest}</b></td></tr>`;
+      });
+      html += `</tbody></table>`;
+    }
+    const pend = sols.filter(x => x.estado === 'pendiente');
+    html += `<div class="tar-head" style="margin-top:8px"><span>Solicitudes pendientes (${pend.length})</span><small>Ordenadas por prioridad (primero en pedir arriba)</small></div>`;
+    if (!pend.length) {
+      html += `<div class="tar-vacia">Sin solicitudes de vacaciones pendientes.</div>`;
+    } else {
+      html += `<div class="sol-lista">` + pend.map((s, idx) => {
+        const id = Number(s.id);
+        const esMia = !!s.es_mia;
+        const prio = `<span class="vac-prio">#${idx + 1} · ${escH_(vacHoraCorta_(s.creada_en))}</span>`;
+        let pie = '';
+        if (esMia && !esGer) {
+          pie = `<div class="sol-resp">Tu solicitud · esperando respuesta del gerente</div>
+            <div class="sol-acc"><button type="button" class="sol-btn sec" onclick="vacCancelar_(${id},this)">Cancelar</button></div>`;
+        } else {
+          pie = `<div class="sol-acc">
+            <input type="text" class="sol-nota-inp" id="vac-nota-${id}" maxlength="200" placeholder="Nota opcional…">
+            <button type="button" class="sol-btn ok" onclick="vacResolver_(${id},'aprobada',this)">✓ Aprobar</button>
+            <button type="button" class="sol-btn no" onclick="vacResolver_(${id},'rechazada',this)">✕ Rechazar</button>
+          </div>`;
+        }
+        return `<div class="sol-card est-pendiente">
+          <div class="sol-top">
+            <div>
+              <div class="sol-tit">${escH_(s.nombre)} ${prio}</div>
+              <div class="sol-sub">${escH_(vacFechaLarga_(s.fecha_inicio))} – ${escH_(vacFechaLarga_(s.fecha_fin))} · ${s.dias} día(s)</div>
+            </div>
+            <span class="sol-est est-pendiente">Pendiente</span>
+          </div>
+          ${s.nota ? `<div class="sol-det">${escH_(s.nota)}</div>` : ''}${pie}
+        </div>`;
+      }).join('') + `</div>`;
+    }
+  } else if (mias.length) {
+    html += `<div class="tar-head" style="margin-top:8px"><span>Mis solicitudes ${_vac.anio}</span></div><div class="sol-lista">`;
+    html += mias.map(s => {
+      const id = Number(s.id);
+      const cls = ['pendiente','aprobada','rechazada','cancelada'].includes(s.estado) ? s.estado : 'cancelada';
+      const acc = s.estado === 'pendiente'
+        ? `<div class="sol-acc"><button type="button" class="sol-btn sec" onclick="vacCancelar_(${id},this)">Cancelar solicitud</button></div>`
+        : '';
+      const resp = (s.estado === 'aprobada' || s.estado === 'rechazada') && s.nota_gerencia
+        ? `<div class="sol-resp"><b>Nota:</b> ${escH_(s.nota_gerencia)}</div>` : '';
+      return `<div class="sol-card est-${cls}">
+        <div class="sol-top">
+          <div>
+            <div class="sol-tit">${escH_(vacFechaLarga_(s.fecha_inicio))} – ${escH_(vacFechaLarga_(s.fecha_fin))} · ${s.dias} día(s)</div>
+            <div class="sol-sub">Pedida el ${escH_(vacHoraCorta_(s.creada_en))}</div>
+          </div>
+          <span class="sol-est est-${cls}">${escH_(VAC_ESTADOS[s.estado] || s.estado)}</span>
+        </div>
+        ${s.nota ? `<div class="sol-det">${escH_(s.nota)}</div>` : ''}${resp}${acc}
+      </div>`;
+    }).join('') + `</div>`;
+  }
+
+  // Fechas restringidas (ver / editar gerencia)
+  html += `<button type="button" class="sol-hist-btn" onclick="vacToggleBloqueos_()">${_vac.verBloqueos ? '▲ Ocultar fechas restringidas' : '▼ Ver fechas restringidas'} (${bloqs.filter(b => b.activo).length})</button>`;
+  if (_vac.verBloqueos) {
+    html += bloqs.map(b => {
+      const btnEd = _puedeEditar ? `<button type="button" class="sol-btn-head" onclick="vacEditarBloqueo_(${b.id})">✎</button>` : '';
+      if (_puedeEditar && _vac.bloqEditId === b.id) {
+        return `<div class="sol-form" style="margin-bottom:6px">
+          <label class="sol-full">Nombre<input type="text" id="vbl-nom" value="${escH_(b.nombre)}"></label>
+          <label>Inicio<input type="date" id="vbl-fi" value="${escH_(b.fecha_inicio)}"></label>
+          <label>Fin<input type="date" id="vbl-ff" value="${escH_(b.fecha_fin)}"></label>
+          <label><input type="checkbox" id="vbl-tent"${b.tentativo ? ' checked' : ''}> Tentativo</label>
+          <label><input type="checkbox" id="vbl-act"${b.activo ? ' checked' : ''}> Activo</label>
+          <div class="sol-form-acc">
+            <button type="button" class="sol-btn" onclick="vacGuardarBloqueo_(${b.id},this)">Guardar</button>
+            <button type="button" class="sol-btn sec" onclick="vacEditarBloqueo_(null)">Cancelar</button>
+          </div>
+        </div>`;
+      }
+      return `<div class="vac-bloq-row${b.activo ? '' : ' inactivo'}">
+        <div><b>${escH_(b.nombre)}</b>${b.tentativo ? ' <small>(tentativo)</small>' : ''}<br><small>${escH_(vacFechaLarga_(b.fecha_inicio))} – ${escH_(vacFechaLarga_(b.fecha_fin))}</small></div>
+        ${btnEd}
+      </div>`;
+    }).join('');
+  }
+  html += `</div>`;
+  cont.innerHTML = html;
+  actualizarHorTabs_();
+}
+async function cargarVacaciones_(forzar) {
+  if (!vacPosible_()) return;
+  if (_vac.cargando || (_vac.cargado && !forzar)) { pintarPanelVac_(); return; }
+  _vac.cargando = true;
+  if (!_vac.cargado) pintarPanelVac_();
+  try {
+    const { data, error } = await _sb.rpc('vacaciones_resumen', {
+      p_store: _tienda.store_id,
+      p_token: tokenTienda_() || '',
+      p_anio:  _vac.anio,
+    });
+    if (error) {
+      if (solNoInstalado_(error)) { _vac.sinSql = true; _vac.error = ''; return; }
+      throw error;
+    }
+    _vac.sinSql = false;
+    _vac.datos = data || null;
+    _vac.error = '';
+    _vac.cargado = true;
+  } catch (e) {
+    _vac.error = 'No se pudo cargar vacaciones: ' + ((e && e.message) || e);
+  } finally {
+    _vac.cargando = false;
+    pintarPanelVac_();
+  }
+}
+function renderPanelVac_(forzar) {
+  if (!vacPosible_()) return;
+  if (forzar || !_vac.cargado) cargarVacaciones_(!!forzar);
+  else pintarPanelVac_();
+}
+async function vacEnviar_(btn) {
+  if (_vac.enviando || !_vac.selInicio || !_vac.selFin) return;
+  const mi = _vac.datos && _vac.datos.mi_saldo;
+  const tipo = _vac.tipoBloque || vacTipoSugerido_(mi);
+  _vac.enviando = true; _vac.msgForm = ''; _vac.aviso = ''; _vac.error = '';
+  if (btn) btn.disabled = true;
+  try {
+    const { data, error } = await _sb.rpc('vacaciones_solicitar', {
+      p_store:  _tienda.store_id,
+      p_token:  tokenTienda_() || '',
+      p_inicio: _vac.selInicio,
+      p_fin:    _vac.selFin,
+      p_tipo:   tipo,
+      p_nota:   (_vac.nota || '').trim() || null,
+    });
+    if (error) throw error;
+    if (!data || data.ok !== true) {
+      _vac.msgForm = vacErrorTexto_(data && data.error, data);
+      _vac.msgFormOk = false;
+      pintarPanelVac_();
+      return;
+    }
+    _vac.formAbierto = false;
+    _vac.selInicio = ''; _vac.selFin = ''; _vac.nota = '';
+    _vac.aviso = data.prioridad_aviso
+      ? 'Solicitud enviada ✓ Ojo: ' + data.antes_que_tu + ' pidió esas fechas antes y tiene prioridad.'
+      : 'Solicitud de vacaciones enviada ✓ (' + data.dias + ' día(s)).';
+    await cargarVacaciones_(true);
+  } catch (e) {
+    _vac.msgForm = 'No se pudo enviar: ' + ((e && e.message) || e);
+    _vac.msgFormOk = false;
+    pintarPanelVac_();
+  } finally {
+    _vac.enviando = false;
+    if (btn) btn.disabled = false;
+  }
+}
+async function vacCancelar_(id, btn) {
+  if (!confirm('¿Cancelar esta solicitud de vacaciones?')) return;
+  if (btn) btn.disabled = true;
+  _vac.aviso = ''; _vac.error = '';
+  try {
+    const { data, error } = await _sb.rpc('vacaciones_cancelar', {
+      p_store: _tienda.store_id,
+      p_token: tokenTienda_() || '',
+      p_id:    id,
+    });
+    if (error) throw error;
+    if (!data || data.ok !== true) { _vac.error = vacErrorTexto_(data && data.error, data); pintarPanelVac_(); return; }
+    _vac.aviso = 'Solicitud cancelada.';
+    await cargarVacaciones_(true);
+  } catch (e) {
+    _vac.error = 'No se pudo cancelar: ' + ((e && e.message) || e);
+    pintarPanelVac_();
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+async function vacResolver_(id, estado, btn) {
+  if (!_puedeEditar) return;
+  const nota = (document.getElementById('vac-nota-' + id)?.value || '').trim();
+  if (btn) btn.disabled = true;
+  _vac.aviso = ''; _vac.error = '';
+  try {
+    const { data, error } = await _sb.rpc('vacaciones_resolver', {
+      p_store:  _tienda.store_id,
+      p_token:  tokenTienda_() || '',
+      p_id:     id,
+      p_estado: estado,
+      p_nota:   nota || null,
+    });
+    if (error) throw error;
+    if (!data || data.ok !== true) { _vac.error = vacErrorTexto_(data && data.error, data); pintarPanelVac_(); return; }
+    _vac.aviso = estado === 'aprobada' ? 'Vacaciones aprobadas ✓' : 'Vacaciones rechazadas ✓';
+    await cargarVacaciones_(true);
+  } catch (e) {
+    _vac.error = 'No se pudo guardar la respuesta: ' + ((e && e.message) || e);
+    pintarPanelVac_();
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 setInterval(() => {
   const cont = document.getElementById('panel-sol');

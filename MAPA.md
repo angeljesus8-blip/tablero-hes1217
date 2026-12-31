@@ -6494,3 +6494,14 @@ Regla de visibilidad en `comisiones_lista`, `comisiones.html` y `admin.html` («
   - En `comisiones.html`, `SOY_SUBGERENTE` y `soloLoMio_` limpian además cualquier copia vieja de la fila del gerente guardada en `localStorage`, manteniendo `PUESTOS_GESTION_C` intacto para `r_puestos_gestion`.
 - **Asesor:** solo ve su propia fila, sin cambios.
 - **Prueba:** `pruebas/comisiones_solo_mia.js` (bloque 11).
+
+## Calendario y solicitudes de vacaciones — solo 1217 *(31-dic-2026, v388)*
+
+Sub-pestaña **🌴 Vacaciones** dentro de **📥 Solicitudes** en `horarios.html` (solo tienda 1217).
+
+- **Base (`supabase_vacaciones.sql`; en Drive `SQL Celular/vacaciones.sql`, `deshacer_vacaciones.sql` y `vacaciones_saldos_2027_plantilla.sql`):**
+  - Tablas privadas con RLS cerrada: `vacaciones_saldo` (cuota anual, `bloques_fijos`, `dias_sueltos`, `max_periodos`, `min_separacion`), `vacaciones_bloqueos` (fechas restringidas editables por gerencia) y `vacaciones_solicitudes` (`creada_en` define prioridad).
+  - 5 RPCs con sesión de PIN / `es_gerencia_`: `vacaciones_resumen`, `vacaciones_solicitar`, `vacaciones_cancelar`, `vacaciones_resolver`, `vacaciones_bloqueo_guardar`.
+  - **Sin nombres ni cuotas personales en GitHub:** los saldos viven únicamente en Supabase.
+- **Reglas:** prioridad a quien pidió primero (bloquea si ya hay aprobada de otro; avisa si hay pendiente previa), fechas restringidas 2027 (Semana Santa, Hot Sale, Back to School tentativo, Buen Fin tentativo, Diciembre), bloques fijos / días sueltos y separación mínima entre periodos propios.
+- **Prueba:** `pruebas/horario_vacaciones.js`.
