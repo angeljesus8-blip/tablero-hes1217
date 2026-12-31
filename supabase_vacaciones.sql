@@ -466,7 +466,7 @@ BEGIN
     (p_store, v_emp, v_anio, p_inicio, p_fin, v_dias, v_tipo, v_nota)
   RETURNING id INTO v_id;
 
-  -- Aviso push opcional a gerencia
+  -- Aviso push solo a gerente (si OneSignal está configurado)
   BEGIN
     SELECT coalesce(split_part(btrim(nombre), ' ', 1), v_emp) INTO v_nom
       FROM public.empleados
@@ -476,14 +476,14 @@ BEGIN
      WHERE store_id = p_store
        AND activo = true
        AND empno <> v_emp
-       AND (admin = true OR lower(coalesce(puesto, '')) LIKE 'gerente%' OR lower(coalesce(puesto, '')) LIKE 'subgerente%');
+       AND lower(btrim(coalesce(puesto, ''))) LIKE 'gerente%';
     IF v_gers IS NOT NULL AND array_length(v_gers, 1) > 0 THEN
       PERFORM public.avisar_a_(
         p_store,
         v_gers,
-        'Nueva solicitud de vacaciones',
         coalesce(v_nom, 'Equipo') || ' pidió ' || v_dias || ' día(s) del ' ||
           to_char(p_inicio, 'DD/MM') || ' al ' || to_char(p_fin, 'DD/MM') || '.',
+        'Nueva solicitud de vacaciones',
         'https://angeljesus8-blip.github.io/tablero-hes1217/horarios.html#sol'
       );
     END IF;
@@ -619,9 +619,9 @@ BEGIN
     PERFORM public.avisar_a_(
       p_store,
       ARRAY[v_sol.empno],
-      CASE WHEN p_estado = 'aprobada' THEN 'Vacaciones aprobadas' ELSE 'Vacaciones rechazadas' END,
       'Del ' || to_char(v_sol.fecha_inicio, 'DD/MM') || ' al ' || to_char(v_sol.fecha_fin, 'DD/MM') ||
         coalesce(': ' || v_nota, '.'),
+      CASE WHEN p_estado = 'aprobada' THEN 'Vacaciones aprobadas' ELSE 'Vacaciones rechazadas' END,
       'https://angeljesus8-blip.github.io/tablero-hes1217/horarios.html#sol'
     );
   EXCEPTION WHEN OTHERS THEN
